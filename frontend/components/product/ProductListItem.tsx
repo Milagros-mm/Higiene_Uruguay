@@ -37,7 +37,7 @@ export function ProductListItem({ product }: ProductListItemProps) {
       sku: product.sku,
       brand: product.brand,
       bulkPresentation: product.content,
-    } as any);
+    });
 
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 1400);

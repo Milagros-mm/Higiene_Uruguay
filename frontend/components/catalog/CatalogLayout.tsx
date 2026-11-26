@@ -105,7 +105,7 @@ export function CatalogLayout({
       });
 
       setCatalogData(data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
       setError(LABELS.errorMessage);
     } finally {

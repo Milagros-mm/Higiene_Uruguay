@@ -83,7 +83,7 @@ export function ProductDetailClient({
       sku: product.sku,
       brand: product.brand,
       bulkPresentation: product.content,
-    } as any, quantity);
+    }, quantity);
 
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 1600);

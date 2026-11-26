@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "db:seed": "tsx middleware/scripts/seed.ts",
     "store:explore": "tsx middleware/scripts/explore-store-db.ts"
   },

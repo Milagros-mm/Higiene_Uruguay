@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   LayoutGrid,
   Award,
@@ -30,6 +31,7 @@ const CATEGORY_ICONS: Record<string, React.ElementType> = {
 };
 
 export function QuickNav() {
+  const router = useRouter();
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -74,7 +76,7 @@ export function QuickNav() {
 
     const element = document.getElementById(targetId);
     if (!element) {
-      window.location.href = `/#${targetId}`;
+      router.push(`/#${targetId}`);
       return;
     }
 
@@ -97,7 +99,7 @@ export function QuickNav() {
     // Desplazar a la sección general de categorías
     const element = document.getElementById('categorias');
     if (!element) {
-      window.location.href = `/#categorias`;
+      router.push('/#categorias');
       return;
     }
 

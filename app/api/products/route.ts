@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getBackendCatalog } from '@/backend/services/catalogService';
+import { BackendCatalogFilters } from '@/backend/types/catalog';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
     const precioMin = searchParams.get('precio_min') ? Number(searchParams.get('precio_min')) : undefined;
     const precioMax = searchParams.get('precio_max') ? Number(searchParams.get('precio_max')) : undefined;
     const q = searchParams.get('q') || undefined;
-    const orden = (searchParams.get('orden') as any) || undefined;
+    const orden = (searchParams.get('orden') as BackendCatalogFilters['orden']) || undefined;
     const pagina = searchParams.get('pagina') ? Number(searchParams.get('pagina')) : 1;
     const limite = searchParams.get('limite') ? Number(searchParams.get('limite')) : 12;
 

@@ -4,13 +4,18 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { FrontendProduct } from '@/frontend/adapters/productAdapter';
+import { Product } from '@/types';
 import { LABELS } from '@/frontend/constants/labels';
 import { money } from '@/lib/store';
 import { useCart } from '@/frontend/context/CartContext';
 import { ShoppingCart, Check, Package, Star } from 'lucide-react';
 
+type ProductCardItem =
+  | (FrontendProduct & Partial<Product>)
+  | (Product & Partial<FrontendProduct>);
+
 interface ProductCardProps {
-  product: FrontendProduct | any;
+  product: ProductCardItem;
 }
 
 export function ProductCard({ product }: ProductCardProps) {
@@ -42,7 +47,7 @@ export function ProductCard({ product }: ProductCardProps) {
       sku: product.sku,
       brand: product.brand,
       bulkPresentation: product.content || product.bulkPresentation,
-    } as any);
+    });
 
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 1400);

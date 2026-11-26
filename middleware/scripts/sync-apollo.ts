@@ -57,9 +57,18 @@ async function syncApolloToEcommerce() {
         AND TRIM(ADES) != ''
     `;
 
+    interface ApolloArticleRow {
+      sku: string;
+      name: string;
+      price: string;
+      stock: string;
+      barcode?: string | null;
+      shortDesc?: string | null;
+    }
+
     console.log('📥 Obteniendo artículos desde MySQL...');
     const [rows] = await mysqlConn.execute(query);
-    const articles = rows as any[];
+    const articles = rows as ApolloArticleRow[];
     console.log(`📦 Se encontraron ${articles.length} artículos activos para sincronizar.`);
 
     let createdCount = 0;

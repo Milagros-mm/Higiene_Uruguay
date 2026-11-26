@@ -1,6 +1,7 @@
 import React from 'react';
 import { notFound } from 'next/navigation';
 import { getProductDetailFromApi } from '@/frontend/services/productApi';
+import { FrontendProduct } from '@/frontend/adapters/productAdapter';
 import { Header } from '@/frontend/components/layout/Header';
 import { Footer } from '@/frontend/components/layout/Footer';
 import { WhatsAppFloatingBtn } from '@/frontend/components/layout/WhatsAppFloatingBtn';
@@ -40,7 +41,7 @@ export async function generateMetadata({ params }: Props) {
 export default async function ProductDetailPage({ params }: Props) {
   const { slug } = await params;
 
-  let productData: { product: any; related: any[] } | null = null;
+  let productData: { product: FrontendProduct; related: FrontendProduct[] } | null = null;
   try {
     productData = await getProductDetailFromApi(slug);
   } catch {
