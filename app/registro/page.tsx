@@ -24,6 +24,7 @@ function RegisterFormContent() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -46,6 +47,11 @@ function RegisterFormContent() {
 
     if (formData.password.length < 6) {
       setErrorMessage('La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+
+    if (!acceptedPrivacy) {
+      setErrorMessage('Debés aceptar la Política de Privacidad para crear tu cuenta.');
       return;
     }
 
@@ -230,6 +236,27 @@ function RegisterFormContent() {
             </button>
           </div>
         </div>
+
+        {/* Aceptación de Política de Privacidad */}
+        <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer pt-1">
+          <input
+            type="checkbox"
+            checked={acceptedPrivacy}
+            onChange={(e) => setAcceptedPrivacy(e.target.checked)}
+            className="mt-0.5 rounded border-slate-300 text-[#06b6d4] focus:ring-[#06b6d4]"
+          />
+          <span>
+            Acepto la{' '}
+            <Link href="/privacidad" className="text-[#0891b2] font-semibold hover:underline">
+              Política de Privacidad
+            </Link>{' '}
+            y los{' '}
+            <Link href="/terminos" className="text-[#0891b2] font-semibold hover:underline">
+              Términos y Condiciones
+            </Link>
+            .
+          </span>
+        </label>
 
         {/* Botón Crear Cuenta (Estilo Cápsula Oficial) */}
         <div className="pt-2">

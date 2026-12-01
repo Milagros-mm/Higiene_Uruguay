@@ -67,7 +67,7 @@ export default async function ProductDetailPage({ params }: Props) {
 
       {/* 3. Footer Oficial */}
       <Footer />
-      <WhatsAppFloatingBtn />
+      <WhatsAppFloatingBtn productName={productData.product.name} />
     </div>
   );
 }

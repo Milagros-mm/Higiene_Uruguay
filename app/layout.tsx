@@ -23,6 +23,7 @@ export const metadata: Metadata = {
 import { CartProvider } from "@/frontend/context/CartContext";
 import { CartDrawer } from "@/frontend/components/cart/CartDrawer";
 import { AuthProvider } from "@/frontend/context/AuthProvider";
+import { AdminCatalogProvider } from "@/frontend/context/AdminCatalogContext";
 
 export default function RootLayout({
   children,
@@ -33,10 +34,12 @@ export default function RootLayout({
     <html lang="es" className={`${inter.variable} ${plusJakarta.variable} antialiased`}>
       <body className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-brand-cyan selection:text-white">
         <AuthProvider>
-          <CartProvider>
-            {children}
-            <CartDrawer />
-          </CartProvider>
+          <AdminCatalogProvider>
+            <CartProvider>
+              {children}
+              <CartDrawer />
+            </CartProvider>
+          </AdminCatalogProvider>
         </AuthProvider>
       </body>
     </html>

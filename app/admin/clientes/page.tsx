@@ -23,13 +23,37 @@ export default function AdminClientesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState<AdminCustomer | null>(null);
 
-  const filteredClientes = clientes.filter((c) => {
+  // Combina clientes registrados e invitados que hayan realizado pedidos
+  const allClientes: AdminCustomer[] = React.useMemo(() => {
+    const map = new Map<string, AdminCustomer>();
+    for (const c of clientes) {
+      map.set(c.id, c);
+    }
+    for (const ord of pedidos) {
+      if (!map.has(ord.clienteId)) {
+        map.set(ord.clienteId, {
+          id: ord.clienteId,
+          nombre: ord.clienteNombre,
+          telefono: ord.clienteTelefono,
+          email: ord.clienteEmail || "",
+          direccion: ord.direccionEntrega,
+          tipoCliente: "Particular",
+          tieneCuenta: false,
+          fechaAlta: ord.fecha.split(" ")[0] || ord.fecha,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [clientes, pedidos]);
+
+  const filteredClientes = allClientes.filter((c) => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return true;
     return (
       c.nombre.toLowerCase().includes(q) ||
       c.telefono.toLowerCase().includes(q) ||
-      c.email.toLowerCase().includes(q)
+      c.email.toLowerCase().includes(q) ||
+      (c.razonSocial || "").toLowerCase().includes(q)
     );
   });
 
@@ -48,7 +72,7 @@ export default function AdminClientesPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar por nombre, teléfono o correo..."
+              placeholder="Buscar por nombre, teléfono, correo o razón social..."
               className="w-full pl-9 pr-3.5 py-2 bg-white border border-slate-300 rounded-md text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0f172a] outline-none"
             />
           </div>
@@ -61,7 +85,8 @@ export default function AdminClientesPage() {
               <table className="w-full text-left text-sm border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
-                    <th className="py-3 px-5">Nombre</th>
+                    <th className="py-3 px-5">Cliente</th>
+                    <th className="py-3 px-5">Tipo y cuenta</th>
                     <th className="py-3 px-5">Contacto</th>
                     <th className="py-3 px-5">Pedidos</th>
                     <th className="py-3 px-5 text-right">Acción</th>
@@ -76,7 +101,36 @@ export default function AdminClientesPage() {
                         onClick={() => setSelectedCustomer(cliente)}
                         className="hover:bg-slate-50 cursor-pointer transition-colors"
                       >
-                        <td className="py-3.5 px-5 font-medium text-slate-900">{cliente.nombre}</td>
+                        <td className="py-3.5 px-5">
+                          <div className="font-medium text-slate-900">{cliente.nombre}</div>
+                          {cliente.razonSocial && (
+                            <div className="text-xs text-slate-500 mt-0.5">
+                              {cliente.razonSocial}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded-md text-xs font-medium border ${
+                                cliente.tipoCliente === "Empresa"
+                                  ? "bg-slate-100 text-slate-800 border-slate-200"
+                                  : "bg-white text-slate-700 border-slate-200"
+                              }`}
+                            >
+                              {cliente.tipoCliente}
+                            </span>
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded-md text-xs font-medium border ${
+                                cliente.tieneCuenta
+                                  ? "bg-cyan-50 text-cyan-800 border-cyan-200"
+                                  : "bg-slate-50 text-slate-600 border-slate-200"
+                              }`}
+                            >
+                              {cliente.tieneCuenta ? "Con cuenta" : "Invitado"}
+                            </span>
+                          </div>
+                        </td>
                         <td className="py-3.5 px-5" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center gap-2">
                             <a
@@ -95,12 +149,14 @@ export default function AdminClientesPage() {
                               <MessageCircle className="w-3.5 h-3.5" />
                             </a>
                           </div>
-                          <a
-                            href={`mailto:${cliente.email}`}
-                            className="text-xs text-slate-500 hover:text-slate-800 hover:underline block"
-                          >
-                            {cliente.email}
-                          </a>
+                          {cliente.email && (
+                            <a
+                              href={`mailto:${cliente.email}`}
+                              className="text-xs text-slate-500 hover:text-slate-800 hover:underline block"
+                            >
+                              {cliente.email}
+                            </a>
+                          )}
                         </td>
                         <td className="py-3.5 px-5 text-slate-700">
                           {pedidosCliente.length}{" "}
@@ -141,8 +197,32 @@ export default function AdminClientesPage() {
           <div className="space-y-6">
             <div className="space-y-2 text-sm">
               <h3 className="text-sm font-semibold text-slate-900 pb-2 border-b border-slate-100">
-                Datos de contacto
+                Datos del cliente
               </h3>
+              <div className="flex justify-between py-1">
+                <span className="text-slate-500">Tipo:</span>
+                <span className="font-medium text-slate-900">{selectedCustomer.tipoCliente}</span>
+              </div>
+              <div className="flex justify-between py-1">
+                <span className="text-slate-500">Cuenta:</span>
+                <span className="font-medium text-slate-900">
+                  {selectedCustomer.tieneCuenta ? "Con cuenta" : "Invitado"}
+                </span>
+              </div>
+              {selectedCustomer.razonSocial && (
+                <div className="flex justify-between py-1 gap-4">
+                  <span className="text-slate-500 shrink-0">Razón social:</span>
+                  <span className="font-medium text-slate-900 text-right">
+                    {selectedCustomer.razonSocial}
+                  </span>
+                </div>
+              )}
+              {selectedCustomer.cuit && (
+                <div className="flex justify-between py-1">
+                  <span className="text-slate-500">CUIT:</span>
+                  <span className="text-slate-800">{selectedCustomer.cuit}</span>
+                </div>
+              )}
               <div className="flex justify-between py-1">
                 <span className="text-slate-500">Teléfono:</span>
                 <div className="flex items-center gap-2">
@@ -162,15 +242,17 @@ export default function AdminClientesPage() {
                   </a>
                 </div>
               </div>
-              <div className="flex justify-between py-1">
-                <span className="text-slate-500">Correo:</span>
-                <a
-                  href={`mailto:${selectedCustomer.email}`}
-                  className="text-[#0f172a] hover:underline"
-                >
-                  {selectedCustomer.email}
-                </a>
-              </div>
+              {selectedCustomer.email && (
+                <div className="flex justify-between py-1">
+                  <span className="text-slate-500">Correo:</span>
+                  <a
+                    href={`mailto:${selectedCustomer.email}`}
+                    className="text-[#0f172a] hover:underline"
+                  >
+                    {selectedCustomer.email}
+                  </a>
+                </div>
+              )}
               {selectedCustomer.direccion && (
                 <div className="flex justify-between py-1 gap-4">
                   <span className="text-slate-500 shrink-0">Dirección:</span>

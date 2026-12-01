@@ -24,6 +24,86 @@ export const money = (n: number) =>
     maximumFractionDigits: 0,
   }).format(n);
 
+/**
+ * Divide horarios configurados con "|" o saltos de línea en líneas limpias individuales.
+ */
+export function formatHoursLines(raw?: string | null): string[] {
+  if (!raw || !raw.trim()) {
+    return [STORE.hours.weekdays, STORE.hours.saturday];
+  }
+  return raw
+    .split(/\||\n/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Calcula el precio con descuento por transferencia bancaria.
+ * Criterio de redondeo único para toda la tienda: peso entero más cercano (Math.round).
+ */
+export function calculateTransferPrice(price: number, discountPercent?: number | null): number {
+  if (!discountPercent || discountPercent <= 0 || discountPercent >= 100) {
+    return Math.round(price);
+  }
+  return Math.round(price * (1 - discountPercent / 100));
+}
+
+export interface ProductViewEvent {
+  productId: string;
+  timestamp: string;
+}
+
+export const PRODUCT_VIEWS_STORAGE_KEY = "higiene_uruguay_product_views";
+
+export function getStoredProductViews(): ProductViewEvent[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(PRODUCT_VIEWS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveStoredProductViews(views: ProductViewEvent[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(PRODUCT_VIEWS_STORAGE_KEY, JSON.stringify(views));
+    window.dispatchEvent(new Event("product-views-updated"));
+  } catch (e) {
+    console.error("Error guardando vistas de productos", e);
+  }
+}
+
+export function recordProductView(productId: string): void {
+  if (typeof window === "undefined" || !productId) return;
+  const current = getStoredProductViews();
+  const next: ProductViewEvent[] = [
+    ...current,
+    { productId, timestamp: new Date().toISOString() },
+  ].slice(-2000);
+  saveStoredProductViews(next);
+}
+
+export function countProductViewsInPeriod(
+  views: ProductViewEvent[],
+  productId: string,
+  days: number,
+): number {
+  const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
+  let count = 0;
+  for (const v of views) {
+    if (v.productId !== productId) continue;
+    const ts = Date.parse(v.timestamp);
+    if (!Number.isNaN(ts) && ts >= cutoffMs) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 import type { CartItem, CheckoutFormData } from "@/types";
 
 export interface StorePromotionConfig {
@@ -85,13 +165,19 @@ export const VALID_COUPONS: Record<string, CouponItem> = {
   },
 };
 
+export const GUEST_CHECKOUT_STORAGE_KEY = "higiene_uruguay_guest_checkout";
+export const WHOLESALE_LIST_STORAGE_KEY = "higiene_uruguay_wholesale_list";
+
+const MAX_WHATSAPP_ENCODED_LENGTH = 1800;
+
 export function buildWhatsAppOrderMessage(
   data: CheckoutFormData,
   items: CartItem[],
   subtotal: number,
+  compact = false,
 ): string {
   const orderHeader = data.orderNumber
-    ? `🛒 *NUEVO PEDIDO #${data.orderNumber} - HIGIENE URUGUAY*`
+    ? `🛒 *PEDIDO #${data.orderNumber} - HIGIENE URUGUAY*`
     : `🛒 *NUEVO PEDIDO - HIGIENE URUGUAY*`;
 
   const lines: string[] = [
@@ -102,41 +188,43 @@ export function buildWhatsAppOrderMessage(
   ];
 
   if (data.deliveryType === "PICKUP") {
-    lines.push(`🏪 *Modalidad:* Retiro en el local (14 de Julio 14)`);
+    lines.push(
+      `🏪 *Entrega:* Retiro en el local (${data.storeAddress || STORE.address})`,
+    );
     if (data.pickupTimeSlot) {
-      lines.push(`⏰ *Horario estimado de retiro:* ${data.pickupTimeSlot}`);
-    }
-  } else if (data.deliveryType === "BUYER_SHIPPING") {
-    lines.push(`🛵 *Modalidad:* Envío a coordinar (a cargo del comprador / cadetería)`);
-    if (data.address?.trim()) {
-      lines.push(
-        `📍 *Dirección de entrega:* ${data.address.trim()}${data.cornerStreet ? ` (${data.cornerStreet.trim()})` : ""}`,
-      );
+      lines.push(`⏰ *Franja estimada:* ${data.pickupTimeSlot}`);
     }
   } else {
-    lines.push(`🚚 *Modalidad:* Envío a domicilio`);
+    lines.push(`🚚 *Entrega:* Envío a domicilio`);
     lines.push(
       `📍 *Dirección:* ${data.address?.trim() || "A coordinar"}${data.cornerStreet ? ` (${data.cornerStreet.trim()})` : ""}`,
     );
   }
 
-  lines.push(
-    `💳 *Forma de Pago (informativa):* ${data.paymentMethod === "TRANSFERENCIA" ? "Transferencia Bancaria" : "Efectivo"}`,
-  );
+  const paymentLabel =
+    data.paymentMethodLabel ||
+    (data.paymentMethod === "TRANSFERENCIA" ? "Transferencia bancaria" : "Efectivo");
+  lines.push(`💳 *Medio de pago:* ${paymentLabel}`);
   lines.push(`----------------------------------------`);
-  lines.push(`📦 *DETALLE DE ARTÍCULOS:*`);
+  lines.push(`📦 *PRODUCTOS (${items.length}):*`);
 
-  items.forEach((item) => {
-    const unitText = item.selectedUnit ? ` (${item.selectedUnit})` : "";
-    const bulkTag = item.product.isBulk ? " [Suelto: confirmar disponibilidad]" : "";
-    const itemDiscount =
-      item.product.originalPrice && item.product.originalPrice > item.price
-        ? ` (con descuento aplicado)`
-        : "";
-    lines.push(
-      `• *${item.quantity}x* ${item.product.name}${unitText}${bulkTag}${itemDiscount} — ${money(item.totalPrice)}`,
-    );
-  });
+  if (compact) {
+    items.forEach((item) => {
+      const bulkTag = item.product.isBulk ? " [Suelto]" : "";
+      lines.push(`• ${item.quantity}x ${item.product.name}${bulkTag} (${money(item.totalPrice)})`);
+    });
+    if (data.orderNumber) {
+      lines.push(`_(Detalle completo registrado en Pedido #${data.orderNumber})_`);
+    }
+  } else {
+    items.forEach((item) => {
+      const unitText = item.selectedUnit ? ` (${item.selectedUnit})` : "";
+      const bulkTag = item.product.isBulk ? " [Suelto: confirmar disponibilidad]" : "";
+      lines.push(
+        `• *${item.quantity}x* ${item.product.name}${unitText}${bulkTag} — ${money(item.totalPrice)}`,
+      );
+    });
+  }
 
   lines.push(`----------------------------------------`);
   lines.push(`Subtotal: ${money(subtotal)}`);
@@ -146,15 +234,27 @@ export function buildWhatsAppOrderMessage(
   }
 
   if (data.spendDiscount && data.spendDiscount > 0) {
-    lines.push(`🎁 *Descuento por Monto del carrito:* -${money(data.spendDiscount)}`);
+    lines.push(`🎁 *Promoción del carrito:* -${money(data.spendDiscount)}`);
+  }
+
+  if (data.transferDiscount && data.transferDiscount > 0) {
+    lines.push(
+      `🏦 *Descuento por transferencia${data.transferDiscountPercent ? ` (${data.transferDiscountPercent}%)` : ""}:* -${money(data.transferDiscount)}`,
+    );
   }
 
   if (data.couponDiscount && data.couponDiscount > 0) {
     lines.push(`🏷️ *Cupón (${data.couponCode}):* -${money(data.couponDiscount)}`);
   }
 
+  if (data.deliveryType !== "PICKUP") {
+    const shippingText =
+      data.shippingCost && data.shippingCost > 0 ? money(data.shippingCost) : "Gratis";
+    lines.push(`🚚 *Envío:* ${shippingText}`);
+  }
+
   const final = data.finalTotal !== undefined ? data.finalTotal : subtotal;
-  lines.push(`💰 *TOTAL ESTIMADO: ${money(final)}*`);
+  lines.push(`💰 *TOTAL: ${money(final)}*`);
 
   const hasInquiry = items.some((item) => item.product.requiresStockInquiry || item.product.isBulk);
   if (hasInquiry) {
@@ -165,11 +265,8 @@ export function buildWhatsAppOrderMessage(
   }
 
   if (data.notes && data.notes.trim()) {
-    lines.push(`📝 *Observaciones:* ${data.notes.trim()}`);
+    lines.push(`📝 *Notas:* ${data.notes.trim()}`);
   }
-
-  lines.push(`----------------------------------------`);
-  lines.push(`¡Hola! Quiero confirmar este pedido realizado en la tienda online.`);
 
   return lines.join("\n");
 }
@@ -179,6 +276,14 @@ export function getWhatsAppOrderUrl(
   items: CartItem[],
   subtotal: number,
 ): string {
-  const text = buildWhatsAppOrderMessage(data, items, subtotal);
-  return `https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent(text)}`;
+  const phone = (data.whatsappNumber || STORE.whatsapp).replace(/\D/g, "");
+  let text = buildWhatsAppOrderMessage(data, items, subtotal, false);
+  let encoded = encodeURIComponent(text);
+
+  if (encoded.length > MAX_WHATSAPP_ENCODED_LENGTH) {
+    text = buildWhatsAppOrderMessage(data, items, subtotal, true);
+    encoded = encodeURIComponent(text);
+  }
+
+  return `https://wa.me/${phone}?text=${encoded}`;
 }

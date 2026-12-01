@@ -1,9 +1,22 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+} from "react";
 import { CheckCircle2, AlertTriangle, X, Info, Package } from "lucide-react";
 import { allProducts } from "@/frontend/mock/mock-data";
-import { STORE } from "@/frontend/utils/store";
+import {
+  STORE,
+  ProductViewEvent,
+  getStoredProductViews,
+  saveStoredProductViews,
+  countProductViewsInPeriod,
+} from "@/frontend/utils/store";
 
 // ============================================================================
 // Tipos de Datos del Panel Administrativo
@@ -59,6 +72,7 @@ export interface AdminProduct {
   marcaId?: string;
   imagenes: string[];
   activo: boolean;
+  destacado: boolean;
   sincronizado: boolean;
   posibleDuplicadoSku?: string;
   ventas30d: number;
@@ -121,12 +135,18 @@ export interface AdminOrder {
   estado: OrderStatus;
 }
 
+export type CustomerType = "Particular" | "Empresa";
+
 export interface AdminCustomer {
   id: string;
   nombre: string;
   telefono: string;
   email: string;
   direccion?: string;
+  tipoCliente: CustomerType;
+  razonSocial?: string;
+  cuit?: string;
+  tieneCuenta: boolean;
   fechaAlta: string;
 }
 
@@ -180,6 +200,22 @@ export interface AdminPanelUser {
   activo: boolean;
 }
 
+export interface AdminHomeCard {
+  id: string;
+  titulo: string;
+  texto: string;
+}
+
+export interface AdminHomeConfig {
+  heroTitulo: string;
+  heroTexto: string;
+  heroFotoUrl: string;
+  tarjetas: AdminHomeCard[];
+  nuestraTiendaTexto: string;
+  nuestraTiendaFotoUrl: string;
+  avisoBarraSuperior: string;
+}
+
 export interface AdminStoreConfig {
   nombre: string;
   logoUrl: string;
@@ -187,6 +223,7 @@ export interface AdminStoreConfig {
   whatsapp: string;
   email: string;
   direccion: string;
+  mapsUrl: string;
   horarios: string;
   instagram: string;
   facebook: string;
@@ -197,10 +234,12 @@ export interface AdminStoreConfig {
   aclaracionEnvio: string;
   pagoTransferenciaHabilitado: boolean;
   pagoEfectivoHabilitado: boolean;
+  descuentoTransferenciaPorcentaje?: number | null;
   mediosPago: AdminPaymentMethodItem[];
   aclaracionPago: string;
   cuentasBancarias: AdminBankAccount[];
   usuariosPanel: AdminPanelUser[];
+  home: AdminHomeConfig;
 }
 
 interface ToastMessage {
@@ -222,6 +261,8 @@ interface AdminCatalogContextType {
   syncLogs: AdminSyncLog[];
   isSyncing: boolean;
   storeConfig: AdminStoreConfig;
+  productViews: ProductViewEvent[];
+  getProductViewsCount: (productId: string, days: number) => number;
 
   // Rubros
   saveRubro: (
@@ -258,9 +299,42 @@ interface AdminCatalogContextType {
   deleteDescuento: (id: string) => Promise<void>;
 
   // Pedidos y Consultas
+  registerStoreOrder: (input: {
+    clienteNombre: string;
+    clienteTelefono: string;
+    clienteEmail?: string;
+    tipoCliente?: CustomerType;
+    razonSocial?: string;
+    cuit?: string;
+    tieneCuenta?: boolean;
+    modalidadEntrega: "Retiro en local" | "Envío a domicilio";
+    direccionEntrega?: string;
+    metodoPago: string;
+    notas?: string;
+    preferenciaSuelto?: "Consultar reemplazo" | "Quitar del pedido";
+    items: AdminOrderItem[];
+    subtotal: number;
+    descuentoProductos: number;
+    descuentoCarrito: number;
+    total: number;
+  }) => AdminOrder;
+  upsertStoreCustomer: (input: {
+    nombre: string;
+    telefono: string;
+    email?: string;
+    direccion?: string;
+    tipoCliente?: CustomerType;
+    razonSocial?: string;
+    cuit?: string;
+    tieneCuenta?: boolean;
+  }) => AdminCustomer;
   updatePedidoStatus: (id: string, estado: OrderStatus) => void;
   updatePedidoPagoStatus: (id: string, pagoEstado: PaymentStatus) => void;
-  updatePedidoAdjustment: (id: string, items: AdminOrderItem[], notaAjusteInterno: string) => void;
+  updatePedidoAdjustment: (
+    id: string,
+    items: AdminOrderItem[],
+    notaAjusteInterno: string,
+  ) => void;
   toggleConsultaRespondida: (id: string) => void;
 
   // Sincronización
@@ -524,6 +598,7 @@ const INITIAL_PRODUCTOS: AdminProduct[] = [
       marcaId: p.brand ? BRAND_NAME_TO_ID[p.brand] : "mar-01",
       imagenes: p.images || [],
       activo: true,
+      destacado: idx < 8,
       sincronizado: true,
       ventas30d: ventasValues[idx % ventasValues.length],
       consultas30d: consultasValues[idx % consultasValues.length],
@@ -547,6 +622,7 @@ const INITIAL_PRODUCTOS: AdminProduct[] = [
     marcaId: "mar-01",
     imagenes: [],
     activo: true,
+    destacado: false,
     sincronizado: true,
     ventas30d: 35,
     consultas30d: 92,
@@ -585,14 +661,20 @@ const INITIAL_CLIENTES: AdminCustomer[] = [
     telefono: "03442 15-412398",
     email: "martin.rodriguez@gmail.com",
     direccion: "9 de Julio 842, Concepción del Uruguay",
+    tipoCliente: "Particular",
+    tieneCuenta: true,
     fechaAlta: "12/08/2026",
   },
   {
     id: "cli-02",
-    nombre: "Gastronomía Río Uruguay SRL",
+    nombre: "Carlos Benítez",
     telefono: "03442 15-589120",
     email: "compras@riouruguay.com.ar",
     direccion: "Av. Paysandú 1240, Concepción del Uruguay",
+    tipoCliente: "Empresa",
+    razonSocial: "Gastronomía Río Uruguay SRL",
+    cuit: "30-71548291-4",
+    tieneCuenta: true,
     fechaAlta: "03/06/2026",
   },
   {
@@ -601,14 +683,20 @@ const INITIAL_CLIENTES: AdminCustomer[] = [
     telefono: "03442 15-623411",
     email: "luciafernandez.cdelu@hotmail.com",
     direccion: "Galarza 512, Concepción del Uruguay",
+    tipoCliente: "Particular",
+    tieneCuenta: false,
     fechaAlta: "21/09/2026",
   },
   {
     id: "cli-04",
-    nombre: "Club Atlético Regatas",
+    nombre: "Jorge Martínez",
     telefono: "03442 42-5510",
     email: "intendencia@clubregatas.org.ar",
     direccion: "Costanera Norte s/n, Concepción del Uruguay",
+    tipoCliente: "Empresa",
+    razonSocial: "Club Atlético Regatas",
+    cuit: "30-53120489-2",
+    tieneCuenta: true,
     fechaAlta: "15/05/2026",
   },
   {
@@ -617,6 +705,8 @@ const INITIAL_CLIENTES: AdminCustomer[] = [
     telefono: "03442 15-490877",
     email: "valesosa@gmail.com",
     direccion: "San Martín 1105, Concepción del Uruguay",
+    tipoCliente: "Particular",
+    tieneCuenta: false,
     fechaAlta: "02/11/2026",
   },
 ];
@@ -881,6 +971,34 @@ const INITIAL_SYNC_LOGS: AdminSyncLog[] = [
   },
 ];
 
+const INITIAL_HOME_CONFIG: AdminHomeConfig = {
+  heroTitulo: "Productos de limpieza, desinfección y aromatización",
+  heroTexto:
+    "Venta directa para hogares, comercios e instituciones en Concepción del Uruguay. Armá tu pedido online y coordiná la entrega o el retiro en el local por WhatsApp.",
+  heroFotoUrl: "/banners/hero-1.jpg",
+  tarjetas: [
+    {
+      id: "card-1",
+      titulo: "Retiro en local",
+      texto: "14 de Julio 14, sin costo adicional",
+    },
+    {
+      id: "card-2",
+      titulo: "Minorista y mayorista",
+      texto: "Hogar, comercios, clubes e instituciones",
+    },
+    {
+      id: "card-3",
+      titulo: "Envíos en la ciudad",
+      texto: "Coordinamos entrega a domicilio por WhatsApp",
+    },
+  ],
+  nuestraTiendaTexto:
+    "Somos tus aliados en limpieza, higiene y desinfección, orientados a comercios, industrias, instituciones y hogares particulares. Visitanos y recibí asesoramiento personalizado para encontrar la solución que mejor se adapte a tu espacio y necesidad.",
+  nuestraTiendaFotoUrl: "/showroom/local.jpg",
+  avisoBarraSuperior: "",
+};
+
 const INITIAL_STORE_CONFIG: AdminStoreConfig = {
   nombre: STORE.name,
   logoUrl: "/logotipo.png",
@@ -888,6 +1006,7 @@ const INITIAL_STORE_CONFIG: AdminStoreConfig = {
   whatsapp: STORE.whatsapp,
   email: "contacto@higieneuruguay.com.ar",
   direccion: STORE.address,
+  mapsUrl: STORE.mapsUrl,
   horarios: `${STORE.hours.weekdays} | ${STORE.hours.saturday}`,
   instagram: "https://instagram.com/higieneuruguay",
   facebook: "https://facebook.com/higieneuruguay",
@@ -895,15 +1014,18 @@ const INITIAL_STORE_CONFIG: AdminStoreConfig = {
   retiroLocalHabilitado: true,
   costoEnvioBase: 1500,
   envioGratisDesde: 25000,
-  aclaracionEnvio: "Envíos sin cargo en Concepción del Uruguay superando los $ 25.000.",
+  aclaracionEnvio:
+    "Envíos sin cargo en Concepción del Uruguay superando los $ 25.000.",
   pagoTransferenciaHabilitado: true,
   pagoEfectivoHabilitado: true,
+  descuentoTransferenciaPorcentaje: 10,
   mediosPago: [
     { id: "efectivo", nombre: "Efectivo", habilitado: true },
     { id: "transferencia", nombre: "Transferencia bancaria", habilitado: true },
     { id: "debito", nombre: "Tarjeta de débito (en local)", habilitado: false },
   ],
-  aclaracionPago: "El pago se coordina directamente por WhatsApp una vez confirmado el pedido.",
+  aclaracionPago:
+    "El pago se coordina directamente por WhatsApp una vez confirmado el pedido.",
   cuentasBancarias: [
     {
       id: "bank-01",
@@ -930,6 +1052,7 @@ const INITIAL_STORE_CONFIG: AdminStoreConfig = {
       activo: true,
     },
   ],
+  home: INITIAL_HOME_CONFIG,
 };
 
 function slugify(text: string): string {
@@ -972,33 +1095,72 @@ function loadInitialState() {
       const parsed = JSON.parse(saved);
       const migratedOrders: AdminOrder[] = Array.isArray(parsed.pedidos)
         ? parsed.pedidos.map((ord: Omit<AdminOrder, "estado"> & { estado: string }) => ({
-            ...ord,
-            estado: (ord.estado === "Nuevo" ? "Pendiente" : ord.estado) as OrderStatus,
-            pagoEstado: ord.pagoEstado || "Pendiente",
-            subtotal: typeof ord.subtotal === "number" ? ord.subtotal : ord.total,
-            descuentoProductos: ord.descuentoProductos || 0,
-            descuentoCarrito: ord.descuentoCarrito || 0,
-          }))
+          ...ord,
+          estado: (ord.estado === "Nuevo" ? "Pendiente" : ord.estado) as OrderStatus,
+          pagoEstado: ord.pagoEstado || "Pendiente",
+          subtotal: typeof ord.subtotal === "number" ? ord.subtotal : ord.total,
+          descuentoProductos: ord.descuentoProductos || 0,
+          descuentoCarrito: ord.descuentoCarrito || 0,
+        }))
         : defaults.pedidos;
 
       const migratedConfig: AdminStoreConfig = parsed.storeConfig
         ? {
-            ...defaults.storeConfig,
-            ...parsed.storeConfig,
-            mediosPago: Array.isArray(parsed.storeConfig.mediosPago)
-              ? parsed.storeConfig.mediosPago
-              : defaults.storeConfig.mediosPago,
-          }
+          ...defaults.storeConfig,
+          ...parsed.storeConfig,
+          mapsUrl: parsed.storeConfig.mapsUrl || defaults.storeConfig.mapsUrl,
+          descuentoTransferenciaPorcentaje:
+            parsed.storeConfig.descuentoTransferenciaPorcentaje !== undefined
+              ? parsed.storeConfig.descuentoTransferenciaPorcentaje
+              : defaults.storeConfig.descuentoTransferenciaPorcentaje,
+          mediosPago: Array.isArray(parsed.storeConfig.mediosPago)
+            ? parsed.storeConfig.mediosPago
+            : defaults.storeConfig.mediosPago,
+          home: parsed.storeConfig.home
+            ? {
+              ...defaults.storeConfig.home,
+              ...parsed.storeConfig.home,
+              tarjetas:
+                Array.isArray(parsed.storeConfig.home.tarjetas) &&
+                  parsed.storeConfig.home.tarjetas.length === 3
+                  ? parsed.storeConfig.home.tarjetas
+                  : defaults.storeConfig.home.tarjetas,
+            }
+            : defaults.storeConfig.home,
+        }
         : defaults.storeConfig;
+
+      const migratedProducts: AdminProduct[] = Array.isArray(parsed.productos)
+        ? parsed.productos.map((prod: Partial<AdminProduct>, idx: number) => ({
+          ...prod,
+          imagenes: Array.isArray(prod.imagenes)
+            ? prod.imagenes.map((img) =>
+              typeof img === "string" &&
+                (img.includes("/images/media_") || img.includes("/images/uploaded_media_"))
+                ? "/images/products/bidon.svg"
+                : img,
+            )
+            : [],
+          destacado: typeof prod.destacado === "boolean" ? prod.destacado : idx < 8,
+        }))
+        : defaults.productos;
+
+      const migratedCustomers: AdminCustomer[] = Array.isArray(parsed.clientes)
+        ? parsed.clientes.map((c: Partial<AdminCustomer>) => ({
+          ...c,
+          tipoCliente: c.tipoCliente === "Empresa" ? "Empresa" : "Particular",
+          tieneCuenta: typeof c.tieneCuenta === "boolean" ? c.tieneCuenta : true,
+        }))
+        : defaults.clientes;
 
       return {
         rubros: Array.isArray(parsed.rubros) ? parsed.rubros : defaults.rubros,
         subrubros: Array.isArray(parsed.subrubros) ? parsed.subrubros : defaults.subrubros,
         marcas: Array.isArray(parsed.marcas) ? parsed.marcas : defaults.marcas,
-        productos: Array.isArray(parsed.productos) ? parsed.productos : defaults.productos,
+        productos: migratedProducts,
         descuentos: Array.isArray(parsed.descuentos) ? parsed.descuentos : defaults.descuentos,
         pedidos: migratedOrders,
-        clientes: Array.isArray(parsed.clientes) ? parsed.clientes : defaults.clientes,
+        clientes: migratedCustomers,
         consultas: Array.isArray(parsed.consultas) ? parsed.consultas : defaults.consultas,
         syncLogs: Array.isArray(parsed.syncLogs) ? parsed.syncLogs : defaults.syncLogs,
         storeConfig: migratedConfig,
@@ -1008,6 +1170,42 @@ function loadInitialState() {
     // Fallback a valores por defecto
   }
   return defaults;
+}
+
+function buildInitialProductViews(): ProductViewEvent[] {
+  const now = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const seedSpec: Array<{ productId: string; last7d: number; last30d: number; last90d: number }> = [
+    { productId: "p7", last7d: 18, last30d: 32, last90d: 45 },
+    { productId: "p1", last7d: 15, last30d: 26, last90d: 38 },
+    { productId: "p15", last7d: 12, last30d: 22, last90d: 31 },
+    { productId: "p5", last7d: 10, last30d: 19, last90d: 27 },
+    { productId: "p6", last7d: 8, last30d: 15, last90d: 22 },
+    { productId: "p2", last7d: 7, last30d: 14, last90d: 20 },
+  ];
+
+  const events: ProductViewEvent[] = [];
+  for (const spec of seedSpec) {
+    for (let i = 0; i < spec.last7d; i++) {
+      events.push({
+        productId: spec.productId,
+        timestamp: new Date(now - ((i % 6) + 1) * dayMs).toISOString(),
+      });
+    }
+    for (let i = 0; i < spec.last30d - spec.last7d; i++) {
+      events.push({
+        productId: spec.productId,
+        timestamp: new Date(now - (8 + (i % 20)) * dayMs).toISOString(),
+      });
+    }
+    for (let i = 0; i < spec.last90d - spec.last30d; i++) {
+      events.push({
+        productId: spec.productId,
+        timestamp: new Date(now - (32 + (i % 50)) * dayMs).toISOString(),
+      });
+    }
+  }
+  return events;
 }
 
 export function AdminCatalogProvider({ children }: { children: React.ReactNode }) {
@@ -1021,6 +1219,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   const [consultas, setConsultas] = useState<AdminInquiry[]>(INITIAL_CONSULTAS);
   const [syncLogs, setSyncLogs] = useState<AdminSyncLog[]>(INITIAL_SYNC_LOGS);
   const [storeConfig, setStoreConfig] = useState<AdminStoreConfig>(INITIAL_STORE_CONFIG);
+  const [productViews, setProductViews] = useState<ProductViewEvent[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -1039,9 +1238,29 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
       setConsultas(loaded.consultas);
       setSyncLogs(loaded.syncLogs);
       setStoreConfig(loaded.storeConfig);
+
+      const storedViews = getStoredProductViews();
+      if (storedViews.length > 0) {
+        setProductViews(storedViews);
+      } else {
+        const seeded = buildInitialProductViews();
+        saveStoredProductViews(seeded);
+        setProductViews(seeded);
+      }
       setIsHydrated(true);
     });
-    return () => cancelAnimationFrame(rafId);
+
+    const handleViewsUpdate = () => {
+      setProductViews(getStoredProductViews());
+    };
+    window.addEventListener("product-views-updated", handleViewsUpdate);
+    window.addEventListener("storage", handleViewsUpdate);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("product-views-updated", handleViewsUpdate);
+      window.removeEventListener("storage", handleViewsUpdate);
+    };
   }, []);
 
   useEffect(() => {
@@ -1119,12 +1338,12 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         prev.map((r) =>
           r.id === data.id
             ? {
-                ...r,
-                nombre: data.nombre.trim(),
-                slug,
-                descripcion: data.descripcion?.trim() || "",
-                activo: data.activo,
-              }
+              ...r,
+              nombre: data.nombre.trim(),
+              slug,
+              descripcion: data.descripcion?.trim() || "",
+              activo: data.activo,
+            }
             : r,
         ),
       );
@@ -1180,13 +1399,13 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         prev.map((s) =>
           s.id === data.id
             ? {
-                ...s,
-                rubroId: data.rubroId,
-                nombre: data.nombre.trim(),
-                slug,
-                descripcion: data.descripcion?.trim() || "",
-                activo: data.activo,
-              }
+              ...s,
+              rubroId: data.rubroId,
+              nombre: data.nombre.trim(),
+              slug,
+              descripcion: data.descripcion?.trim() || "",
+              activo: data.activo,
+            }
             : s,
         ),
       );
@@ -1242,12 +1461,12 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         prev.map((m) =>
           m.id === data.id
             ? {
-                ...m,
-                nombre: data.nombre.trim(),
-                slug,
-                logoUrl: data.logoUrl?.trim() || "",
-                activo: data.activo,
-              }
+              ...m,
+              nombre: data.nombre.trim(),
+              slug,
+              logoUrl: data.logoUrl?.trim() || "",
+              activo: data.activo,
+            }
             : m,
         ),
       );
@@ -1297,15 +1516,15 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         prev.map((p) =>
           p.id === data.id
             ? {
-                ...p,
-                ...data,
-                stock: normalizedStock,
-                stockSinDato: data.esSuelto ? false : data.stockSinDato,
-                activo: finalActivo,
-                id: p.id,
-                ventas30d: p.ventas30d,
-                consultas30d: p.consultas30d,
-              }
+              ...p,
+              ...data,
+              stock: normalizedStock,
+              stockSinDato: data.esSuelto ? false : data.stockSinDato,
+              activo: finalActivo,
+              id: p.id,
+              ventas30d: p.ventas30d,
+              consultas30d: p.consultas30d,
+            }
             : p,
         ),
       );
@@ -1327,7 +1546,9 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
       };
       setProductos((prev) => [newProd, ...prev]);
       showToast(
-        hasValidPrice ? "Producto creado" : "Producto guardado como oculto hasta que tenga precio",
+        hasValidPrice
+          ? "Producto creado"
+          : "Producto guardado como oculto hasta que tenga precio",
         hasValidPrice ? "success" : "warning",
       );
     }
@@ -1349,7 +1570,9 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     if (productIds.length === 0) return;
     setProductos((prev) =>
       prev.map((p) =>
-        productIds.includes(p.id) ? { ...p, esSuelto: true, stock: 0, stockSinDato: false } : p,
+        productIds.includes(p.id)
+          ? { ...p, esSuelto: true, stock: 0, stockSinDato: false }
+          : p,
       ),
     );
     showToast(
@@ -1481,11 +1704,10 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
       conAviso: avisosProductos.length,
       detalleAviso:
         avisosProductos.length > 0
-          ? `${avisosProductos.length} ${
-              avisosProductos.length === 1
-                ? "producto llegó sin stock válido."
-                : "productos llegaron sin stock válido."
-            }`
+          ? `${avisosProductos.length} ${avisosProductos.length === 1
+            ? "producto llegó sin stock válido."
+            : "productos llegaron sin stock válido."
+          }`
           : undefined,
       avisosProductos,
     };
@@ -1502,6 +1724,110 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     showToast("Cambios guardados");
   };
 
+  // --- Integración Tienda -> Panel (Pedidos y Clientes) ---
+  const upsertStoreCustomer: AdminCatalogContextType["upsertStoreCustomer"] = (input) => {
+    const normalizedEmail = (input.email || "").trim().toLowerCase();
+    const normalizedPhone = input.telefono.replace(/\D/g, "");
+    const existing = clientes.find(
+      (c) =>
+        (normalizedEmail && c.email.toLowerCase() === normalizedEmail) ||
+        (normalizedPhone && c.telefono.replace(/\D/g, "") === normalizedPhone),
+    );
+
+    const today = new Date().toLocaleDateString("es-AR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
+
+    if (existing) {
+      const updated: AdminCustomer = {
+        ...existing,
+        nombre: input.nombre.trim() || existing.nombre,
+        telefono: input.telefono.trim() || existing.telefono,
+        email: input.email?.trim() || existing.email,
+        direccion: input.direccion?.trim() || existing.direccion,
+        tipoCliente: input.tipoCliente || existing.tipoCliente,
+        razonSocial: input.razonSocial !== undefined ? input.razonSocial.trim() : existing.razonSocial,
+        cuit: input.cuit !== undefined ? input.cuit.trim() : existing.cuit,
+        tieneCuenta: input.tieneCuenta ?? existing.tieneCuenta,
+      };
+      setClientes((prev) => prev.map((c) => (c.id === existing.id ? updated : c)));
+      return updated;
+    }
+
+    const created: AdminCustomer = {
+      id: `cli-${Date.now()}`,
+      nombre: input.nombre.trim(),
+      telefono: input.telefono.trim(),
+      email: input.email?.trim() || "",
+      direccion: input.direccion?.trim() || undefined,
+      tipoCliente: input.tipoCliente || "Particular",
+      razonSocial: input.razonSocial?.trim() || undefined,
+      cuit: input.cuit?.trim() || undefined,
+      tieneCuenta: Boolean(input.tieneCuenta),
+      fechaAlta: today,
+    };
+    setClientes((prev) => [created, ...prev]);
+    return created;
+  };
+
+  const registerStoreOrder: AdminCatalogContextType["registerStoreOrder"] = (input) => {
+    const customer = upsertStoreCustomer({
+      nombre: input.clienteNombre,
+      telefono: input.clienteTelefono,
+      email: input.clienteEmail,
+      direccion: input.direccionEntrega,
+      tipoCliente: input.tipoCliente,
+      razonSocial: input.razonSocial,
+      cuit: input.cuit,
+      tieneCuenta: input.tieneCuenta,
+    });
+
+    const maxNum = pedidos.reduce((acc, p) => {
+      const parsed = Number.parseInt(p.numero, 10);
+      return Number.isNaN(parsed) ? acc : Math.max(acc, parsed);
+    }, 1045);
+    const nextNumber = String(maxNum + 1);
+    const now = new Date();
+    const fecha = `${now.toLocaleDateString("es-AR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    })} ${now.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}`;
+
+    const newOrder: AdminOrder = {
+      id: `ord-${nextNumber}`,
+      numero: nextNumber,
+      fecha,
+      diasAtras: 0,
+      clienteId: customer.id,
+      clienteNombre: customer.nombre,
+      clienteTelefono: customer.telefono,
+      clienteEmail: customer.email || undefined,
+      modalidadEntrega: input.modalidadEntrega,
+      direccionEntrega: input.direccionEntrega,
+      metodoPago: input.metodoPago,
+      pagoEstado: "Pendiente",
+      notas: input.notas,
+      preferenciaSuelto: input.preferenciaSuelto,
+      items: input.items,
+      subtotal: input.subtotal,
+      descuentoProductos: input.descuentoProductos,
+      descuentoCarrito: input.descuentoCarrito,
+      total: input.total,
+      estado: "Pendiente",
+    };
+
+    setPedidos((prev) => [newOrder, ...prev]);
+    return newOrder;
+  };
+
+  const getProductViewsCount = useCallback(
+    (productId: string, days: number) => countProductViewsInPeriod(productViews, productId, days),
+    [productViews],
+  );
+
   return (
     <AdminCatalogContext.Provider
       value={{
@@ -1516,6 +1842,8 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         syncLogs,
         isSyncing,
         storeConfig,
+        productViews,
+        getProductViewsCount,
         saveRubro,
         toggleRubroStatus,
         deleteRubro,
@@ -1532,6 +1860,8 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         saveDescuento,
         toggleDescuentoStatus,
         deleteDescuento,
+        registerStoreOrder,
+        upsertStoreCustomer,
         updatePedidoStatus,
         updatePedidoPagoStatus,
         updatePedidoAdjustment,
@@ -1634,11 +1964,10 @@ export function AdminTabs({
               key={tab.id}
               type="button"
               onClick={() => onChange(tab.id)}
-              className={`py-3 px-1 border-b-2 text-sm font-medium whitespace-nowrap transition-colors ${
-                isActive
-                  ? "border-[#0f172a] text-[#0f172a] font-semibold"
-                  : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
-              }`}
+              className={`py-3 px-1 border-b-2 text-sm font-medium whitespace-nowrap transition-colors ${isActive
+                ? "border-[#0f172a] text-[#0f172a] font-semibold"
+                : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+                }`}
             >
               {tab.label}
             </button>
@@ -1747,11 +2076,7 @@ export function OrderStatusBadge({ status }: { status: string }) {
       </span>
     );
   }
-  if (
-    status === "En preparación" ||
-    status === "Confirmado" ||
-    status === "Listo para retirar o enviar"
-  ) {
+  if (status === "En preparación" || status === "Confirmado" || status === "Listo para retirar o enviar") {
     return (
       <span className="inline-flex px-2.5 py-0.5 rounded-md text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200">
         {status}
@@ -1838,14 +2163,12 @@ export function AdminToggle({
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-150 focus:outline-none ${
-          checked ? "bg-[#0f172a]" : "bg-slate-300"
-        }`}
+        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-150 focus:outline-none ${checked ? "bg-[#0f172a]" : "bg-slate-300"
+          }`}
       >
         <span
-          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white transition duration-150 ${
-            checked ? "translate-x-5" : "translate-x-0"
-          }`}
+          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white transition duration-150 ${checked ? "translate-x-5" : "translate-x-0"
+            }`}
         />
       </button>
     </div>

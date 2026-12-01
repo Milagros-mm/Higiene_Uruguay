@@ -1,54 +1,71 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { SectionTitle } from '@/components/ui/SectionTitle';
-
-const BRANDS = [
-  { id: '1', name: 'Aromanza', logoUrl: '/brands/aromanza.svg' },
-  { id: '2', name: 'Sagrada Madre', logoUrl: '/brands/sagrada-madre.svg' },
-];
+import React, { useMemo } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { SectionTitle } from "@/components/ui/SectionTitle";
+import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
+import { getVisibleBrands } from "@/frontend/services/storeData";
 
 export function BrandGrid() {
-  // Duplicar las marcas para hacer el efecto de scroll infinito suave
-  const infiniteBrands = [...BRANDS, ...BRANDS, ...BRANDS, ...BRANDS, ...BRANDS, ...BRANDS];
+  const { marcas, productos } = useAdminCatalog();
+  const visibleBrands = useMemo(() => getVisibleBrands(marcas, productos), [marcas, productos]);
+
+  if (visibleBrands.length === 0) return null;
+
+  const infiniteBrands = [...visibleBrands, ...visibleBrands, ...visibleBrands, ...visibleBrands];
 
   return (
-    <section id="marcas" className="scroll-mt-32 py-20 md:py-32 bg-slate-900 border-b border-slate-800 overflow-hidden">
-      <div className="container mx-auto px-4">
-        
-        <div className="text-center max-w-xl mx-auto mb-8">
-          <span className="text-xs md:text-sm font-bold uppercase tracking-widest text-brand-cyan mb-1 block">
-            Calidad Garantizada
-          </span>
-          <h2 className="text-2xl md:text-3xl font-display font-bold text-white mb-2">Marcas Oficiales</h2>
-          <p className="text-slate-400 text-sm md:text-base">Trabajamos con marcas líderes en higiene y limpieza profesional.</p>
+    <section
+      id="marcas"
+      className="scroll-mt-24 py-12 sm:py-16 bg-white border-b border-slate-200 overflow-hidden"
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7">
+          <SectionTitle
+            title="Marcas"
+            subtitle="Trabajamos con marcas líderes en higiene y limpieza profesional."
+            className="mb-0"
+          />
+
+          <Link
+            href="/marcas"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-cyan hover:underline self-start sm:self-auto shrink-0"
+          >
+            <span>Ver todas</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
         </div>
 
-        {/* Marquee Animation Container */}
-        <div className="relative max-w-7xl mx-auto flex overflow-hidden">
-          {/* Gradient masks for smooth fade in/out on edges */}
-          <div className="absolute left-0 top-0 bottom-0 w-16 md:w-32 bg-gradient-to-r from-slate-900 to-transparent z-10 pointer-events-none" />
-          <div className="absolute right-0 top-0 bottom-0 w-16 md:w-32 bg-gradient-to-l from-slate-900 to-transparent z-10 pointer-events-none" />
+        {/* Carrusel infinito sobre fondo claro coherente con el resto del sitio */}
+        <div className="relative flex overflow-hidden">
+          <div className="absolute left-0 top-0 bottom-0 w-12 sm:w-24 bg-gradient-to-r from-white to-transparent z-10 pointer-events-none" />
+          <div className="absolute right-0 top-0 bottom-0 w-12 sm:w-24 bg-gradient-to-l from-white to-transparent z-10 pointer-events-none" />
 
-          {/* Animated scrolling track */}
-          <div className="flex items-center gap-6 md:gap-10 animate-scroll pause-hover py-2 pl-6 md:pl-10">
+          <div className="flex items-center gap-4 sm:gap-6 animate-scroll pause-hover py-2 pl-4 sm:pl-6">
             {infiniteBrands.map((brand, idx) => (
-              <div
+              <Link
                 key={`${brand.id}-${idx}`}
-                className="group bg-white/5 hover:bg-white/10 px-4 py-2 rounded-xl border border-white/10 hover:border-brand-cyan/40 hover:shadow-[0_0_15px_rgba(0,180,216,0.3)] transition-all duration-300 flex items-center justify-center text-center h-20 min-w-[140px] md:min-w-[160px] cursor-pointer shrink-0"
+                href={`/catalogo?marca=${encodeURIComponent(brand.slug)}`}
+                className="group bg-slate-50 hover:bg-white px-5 py-3 rounded-xl border border-slate-200 hover:border-brand-cyan shadow-2xs hover:shadow-sm transition-all duration-200 flex items-center justify-center text-center h-20 min-w-[155px] sm:min-w-[180px] cursor-pointer shrink-0"
               >
-                <img 
-                  src={brand.logoUrl} 
-                  alt={brand.name} 
-                  className="w-auto h-12 md:h-14 object-contain opacity-50 group-hover:opacity-100 transition-opacity grayscale group-hover:grayscale-0 brightness-200 group-hover:brightness-100"
-                />
-              </div>
+                {brand.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={brand.logoUrl}
+                    alt={brand.name}
+                    className="w-auto max-h-11 max-w-[140px] object-contain"
+                  />
+                ) : (
+                  <span className="font-display font-semibold text-sm sm:text-base text-[#0f172a] group-hover:text-brand-cyan transition-colors whitespace-nowrap">
+                    {brand.name}
+                  </span>
+                )}
+              </Link>
             ))}
           </div>
         </div>
-
       </div>
     </section>
   );
 }
-

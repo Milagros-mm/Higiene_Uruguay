@@ -56,6 +56,7 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
 
   // 5. Visibilidad
   const [activo, setActivo] = useState<boolean>(initialProduct?.activo ?? true);
+  const [destacado, setDestacado] = useState<boolean>(initialProduct?.destacado ?? false);
 
   // Control de cambios sin guardar y confirmación
   const [isDirty, setIsDirty] = useState(false);
@@ -150,6 +151,7 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
         marcaId: marcaId || undefined,
         imagenes,
         activo: parsedPrice > 0 ? activo : false,
+        destacado,
         sincronizado,
       });
       setIsDirty(false);
@@ -643,6 +645,18 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
             label="Mostrar producto en la tienda"
             description="Si lo desactivás, queda oculto para los clientes pero sigue recibiendo actualizaciones de precio."
           />
+
+          <div className="pt-4 border-t border-slate-100">
+            <AdminToggle
+              checked={destacado}
+              onChange={(val) => {
+                setDestacado(val);
+                markDirty();
+              }}
+              label="Destacado"
+              description="Aparece en la portada de la tienda"
+            />
+          </div>
 
           {!isNew && initialProduct && !sincronizado && (
             <div className="pt-4 border-t border-slate-100 flex items-center justify-end">

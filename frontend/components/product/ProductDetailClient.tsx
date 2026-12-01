@@ -1,14 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { FrontendProduct } from '@/frontend/adapters/productAdapter';
 import { LABELS } from '@/frontend/constants/labels';
 import { Breadcrumbs } from '@/frontend/components/ui/Breadcrumbs';
 import { ProductCard } from '@/components/product/ProductCard';
-import { STORE, money } from '@/lib/store';
+import { STORE, money, recordProductView } from '@/frontend/utils/store';
 import { useCart } from '@/frontend/context/CartContext';
+import { useAdminCatalog } from '@/frontend/context/AdminCatalogContext';
 import {
   ShoppingCart,
   Check,
@@ -34,6 +35,14 @@ export function ProductDetailClient({
   relatedProducts,
 }: ProductDetailClientProps) {
   const { addItem } = useCart();
+  const { storeConfig } = useAdminCatalog();
+
+  // Registra vista anónima del producto para "Productos más vistos" del panel (/admin)
+  useEffect(() => {
+    if (product?.id) {
+      recordProductView(product.id);
+    }
+  }, [product?.id]);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [isAdded, setIsAdded] = useState(false);
@@ -89,23 +98,24 @@ export function ProductDetailClient({
     setTimeout(() => setIsAdded(false), 1600);
   };
 
-  const whatsappUrl = `https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent(
+  const whatsappDigits = (storeConfig.whatsapp || STORE.whatsapp).replace(/\D/g, '');
+  const whatsappUrl = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
     LABELS.whatsappMessage(product.name, money(product.price))
   )}`;
 
-  // Breadcrumbs oficiales con categoría y subcategoría
+  // Breadcrumbs oficiales: Inicio > Catálogo > Rubro > Subrubro > Producto
   const breadcrumbItems = [
     { label: 'Inicio', href: '/' },
-    { label: LABELS.categories, href: '/productos' },
+    { label: 'Catálogo', href: '/catalogo' },
     {
       label: product.category.name,
-      href: `/categoria/${product.category.slug}`,
+      href: `/catalogo?rubro=${encodeURIComponent(product.category.slug)}`,
     },
     ...(product.subcategory
       ? [
           {
             label: product.subcategory.name,
-            href: `/categoria/${product.category.slug}/${product.subcategory.slug}`,
+            href: `/catalogo?rubro=${encodeURIComponent(product.category.slug)}&subrubro=${encodeURIComponent(product.subcategory.slug)}`,
           },
         ]
       : []),
