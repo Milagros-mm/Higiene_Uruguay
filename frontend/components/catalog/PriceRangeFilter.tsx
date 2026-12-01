@@ -72,7 +72,10 @@ export function PriceRangeFilter({
         <form onSubmit={handleApply} className="mt-3 space-y-2.5">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor="price-from" className="text-[11px] font-medium text-slate-500 block mb-1">
+              <label
+                htmlFor="price-from"
+                className="text-[11px] font-medium text-slate-500 block mb-1"
+              >
                 Desde
               </label>
               <div className="relative">
@@ -95,7 +98,10 @@ export function PriceRangeFilter({
             </div>
 
             <div>
-              <label htmlFor="price-to" className="text-[11px] font-medium text-slate-500 block mb-1">
+              <label
+                htmlFor="price-to"
+                className="text-[11px] font-medium text-slate-500 block mb-1"
+              >
                 Hasta
               </label>
               <div className="relative">

@@ -236,7 +236,9 @@ export function mapAdminProductToStoreProduct(
   const marca = prod.marcaId ? marcas.find((m) => m.id === prod.marcaId && m.activo) : undefined;
 
   const activeDisc = getProductActiveDiscount(prod, descuentos);
-  const finalPrice = activeDisc ? Math.round(activeDisc.finalPrice) : Math.round(prod.precioSistema);
+  const finalPrice = activeDisc
+    ? Math.round(activeDisc.finalPrice)
+    : Math.round(prod.precioSistema);
   const hasProductDiscount = Boolean(activeDisc && finalPrice < prod.precioSistema);
   const originalPrice = hasProductDiscount ? Math.round(prod.precioSistema) : undefined;
   const discountPercentage =
@@ -316,12 +318,7 @@ export function mapStoreProductToCartProduct(product: StoreProduct): Product {
 }
 
 export type CatalogSortOption =
-  | "destacados"
-  | "precio_asc"
-  | "precio_desc"
-  | "nombre_asc"
-  | "nombre_desc"
-  | "mas_nuevo";
+  "destacados" | "precio_asc" | "precio_desc" | "nombre_asc" | "nombre_desc" | "mas_nuevo";
 
 export interface CatalogFilterParams {
   rubro?: string;

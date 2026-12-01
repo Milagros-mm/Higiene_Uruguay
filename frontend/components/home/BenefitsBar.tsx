@@ -1,7 +1,7 @@
-import React from 'react';
-import { benefits } from '@/lib/mock-data';
-import * as Icons from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/Card';
+import React from "react";
+import { benefits } from "@/lib/mock-data";
+import * as Icons from "lucide-react";
+import { Card, CardContent } from "@/components/ui/Card";
 
 export function BenefitsBar() {
   return (
@@ -13,13 +13,20 @@ export function BenefitsBar() {
               // Map icon string to actual Lucide component
               const Icon = Icons[benefit.icon as keyof typeof Icons] as React.ElementType;
               return (
-                <div key={benefit.id} className="flex items-center gap-4 pt-4 md:pt-0 md:pl-6 first:pl-0 first:pt-0">
+                <div
+                  key={benefit.id}
+                  className="flex items-center gap-4 pt-4 md:pt-0 md:pl-6 first:pl-0 first:pt-0"
+                >
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-cyan-50 text-brand-cyan border border-cyan-100/50">
                     {Icon ? <Icon className="h-6 w-6" /> : <Icons.Check className="h-6 w-6" />}
                   </div>
                   <div>
-                    <h3 className="font-semibold text-sm md:text-base text-slate-800 leading-tight">{benefit.title}</h3>
-                    <p className="text-xs md:text-sm text-slate-500 mt-0.5 leading-snug">{benefit.description}</p>
+                    <h3 className="font-semibold text-sm md:text-base text-slate-800 leading-tight">
+                      {benefit.title}
+                    </h3>
+                    <p className="text-xs md:text-sm text-slate-500 mt-0.5 leading-snug">
+                      {benefit.description}
+                    </p>
                   </div>
                 </div>
               );

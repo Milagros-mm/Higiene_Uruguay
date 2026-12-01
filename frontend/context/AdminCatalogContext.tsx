@@ -1,13 +1,6 @@
 "use client";
 
-import React, {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useCallback,
-  useRef,
-} from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { CheckCircle2, AlertTriangle, X, Info, Package } from "lucide-react";
 import { allProducts } from "@/frontend/mock/mock-data";
 import {
@@ -330,11 +323,7 @@ interface AdminCatalogContextType {
   }) => AdminCustomer;
   updatePedidoStatus: (id: string, estado: OrderStatus) => void;
   updatePedidoPagoStatus: (id: string, pagoEstado: PaymentStatus) => void;
-  updatePedidoAdjustment: (
-    id: string,
-    items: AdminOrderItem[],
-    notaAjusteInterno: string,
-  ) => void;
+  updatePedidoAdjustment: (id: string, items: AdminOrderItem[], notaAjusteInterno: string) => void;
   toggleConsultaRespondida: (id: string) => void;
 
   // Sincronización
@@ -1014,8 +1003,7 @@ const INITIAL_STORE_CONFIG: AdminStoreConfig = {
   retiroLocalHabilitado: true,
   costoEnvioBase: 1500,
   envioGratisDesde: 25000,
-  aclaracionEnvio:
-    "Envíos sin cargo en Concepción del Uruguay superando los $ 25.000.",
+  aclaracionEnvio: "Envíos sin cargo en Concepción del Uruguay superando los $ 25.000.",
   pagoTransferenciaHabilitado: true,
   pagoEfectivoHabilitado: true,
   descuentoTransferenciaPorcentaje: 10,
@@ -1024,8 +1012,7 @@ const INITIAL_STORE_CONFIG: AdminStoreConfig = {
     { id: "transferencia", nombre: "Transferencia bancaria", habilitado: true },
     { id: "debito", nombre: "Tarjeta de débito (en local)", habilitado: false },
   ],
-  aclaracionPago:
-    "El pago se coordina directamente por WhatsApp una vez confirmado el pedido.",
+  aclaracionPago: "El pago se coordina directamente por WhatsApp una vez confirmado el pedido.",
   cuentasBancarias: [
     {
       id: "bank-01",
@@ -1095,62 +1082,62 @@ function loadInitialState() {
       const parsed = JSON.parse(saved);
       const migratedOrders: AdminOrder[] = Array.isArray(parsed.pedidos)
         ? parsed.pedidos.map((ord: Omit<AdminOrder, "estado"> & { estado: string }) => ({
-          ...ord,
-          estado: (ord.estado === "Nuevo" ? "Pendiente" : ord.estado) as OrderStatus,
-          pagoEstado: ord.pagoEstado || "Pendiente",
-          subtotal: typeof ord.subtotal === "number" ? ord.subtotal : ord.total,
-          descuentoProductos: ord.descuentoProductos || 0,
-          descuentoCarrito: ord.descuentoCarrito || 0,
-        }))
+            ...ord,
+            estado: (ord.estado === "Nuevo" ? "Pendiente" : ord.estado) as OrderStatus,
+            pagoEstado: ord.pagoEstado || "Pendiente",
+            subtotal: typeof ord.subtotal === "number" ? ord.subtotal : ord.total,
+            descuentoProductos: ord.descuentoProductos || 0,
+            descuentoCarrito: ord.descuentoCarrito || 0,
+          }))
         : defaults.pedidos;
 
       const migratedConfig: AdminStoreConfig = parsed.storeConfig
         ? {
-          ...defaults.storeConfig,
-          ...parsed.storeConfig,
-          mapsUrl: parsed.storeConfig.mapsUrl || defaults.storeConfig.mapsUrl,
-          descuentoTransferenciaPorcentaje:
-            parsed.storeConfig.descuentoTransferenciaPorcentaje !== undefined
-              ? parsed.storeConfig.descuentoTransferenciaPorcentaje
-              : defaults.storeConfig.descuentoTransferenciaPorcentaje,
-          mediosPago: Array.isArray(parsed.storeConfig.mediosPago)
-            ? parsed.storeConfig.mediosPago
-            : defaults.storeConfig.mediosPago,
-          home: parsed.storeConfig.home
-            ? {
-              ...defaults.storeConfig.home,
-              ...parsed.storeConfig.home,
-              tarjetas:
-                Array.isArray(parsed.storeConfig.home.tarjetas) &&
-                  parsed.storeConfig.home.tarjetas.length === 3
-                  ? parsed.storeConfig.home.tarjetas
-                  : defaults.storeConfig.home.tarjetas,
-            }
-            : defaults.storeConfig.home,
-        }
+            ...defaults.storeConfig,
+            ...parsed.storeConfig,
+            mapsUrl: parsed.storeConfig.mapsUrl || defaults.storeConfig.mapsUrl,
+            descuentoTransferenciaPorcentaje:
+              parsed.storeConfig.descuentoTransferenciaPorcentaje !== undefined
+                ? parsed.storeConfig.descuentoTransferenciaPorcentaje
+                : defaults.storeConfig.descuentoTransferenciaPorcentaje,
+            mediosPago: Array.isArray(parsed.storeConfig.mediosPago)
+              ? parsed.storeConfig.mediosPago
+              : defaults.storeConfig.mediosPago,
+            home: parsed.storeConfig.home
+              ? {
+                  ...defaults.storeConfig.home,
+                  ...parsed.storeConfig.home,
+                  tarjetas:
+                    Array.isArray(parsed.storeConfig.home.tarjetas) &&
+                    parsed.storeConfig.home.tarjetas.length === 3
+                      ? parsed.storeConfig.home.tarjetas
+                      : defaults.storeConfig.home.tarjetas,
+                }
+              : defaults.storeConfig.home,
+          }
         : defaults.storeConfig;
 
       const migratedProducts: AdminProduct[] = Array.isArray(parsed.productos)
         ? parsed.productos.map((prod: Partial<AdminProduct>, idx: number) => ({
-          ...prod,
-          imagenes: Array.isArray(prod.imagenes)
-            ? prod.imagenes.map((img) =>
-              typeof img === "string" &&
-                (img.includes("/images/media_") || img.includes("/images/uploaded_media_"))
-                ? "/images/products/bidon.svg"
-                : img,
-            )
-            : [],
-          destacado: typeof prod.destacado === "boolean" ? prod.destacado : idx < 8,
-        }))
+            ...prod,
+            imagenes: Array.isArray(prod.imagenes)
+              ? prod.imagenes.map((img) =>
+                  typeof img === "string" &&
+                  (img.includes("/images/media_") || img.includes("/images/uploaded_media_"))
+                    ? "/images/products/bidon.svg"
+                    : img,
+                )
+              : [],
+            destacado: typeof prod.destacado === "boolean" ? prod.destacado : idx < 8,
+          }))
         : defaults.productos;
 
       const migratedCustomers: AdminCustomer[] = Array.isArray(parsed.clientes)
         ? parsed.clientes.map((c: Partial<AdminCustomer>) => ({
-          ...c,
-          tipoCliente: c.tipoCliente === "Empresa" ? "Empresa" : "Particular",
-          tieneCuenta: typeof c.tieneCuenta === "boolean" ? c.tieneCuenta : true,
-        }))
+            ...c,
+            tipoCliente: c.tipoCliente === "Empresa" ? "Empresa" : "Particular",
+            tieneCuenta: typeof c.tieneCuenta === "boolean" ? c.tieneCuenta : true,
+          }))
         : defaults.clientes;
 
       return {
@@ -1338,12 +1325,12 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         prev.map((r) =>
           r.id === data.id
             ? {
-              ...r,
-              nombre: data.nombre.trim(),
-              slug,
-              descripcion: data.descripcion?.trim() || "",
-              activo: data.activo,
-            }
+                ...r,
+                nombre: data.nombre.trim(),
+                slug,
+                descripcion: data.descripcion?.trim() || "",
+                activo: data.activo,
+              }
             : r,
         ),
       );
@@ -1399,13 +1386,13 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         prev.map((s) =>
           s.id === data.id
             ? {
-              ...s,
-              rubroId: data.rubroId,
-              nombre: data.nombre.trim(),
-              slug,
-              descripcion: data.descripcion?.trim() || "",
-              activo: data.activo,
-            }
+                ...s,
+                rubroId: data.rubroId,
+                nombre: data.nombre.trim(),
+                slug,
+                descripcion: data.descripcion?.trim() || "",
+                activo: data.activo,
+              }
             : s,
         ),
       );
@@ -1461,12 +1448,12 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         prev.map((m) =>
           m.id === data.id
             ? {
-              ...m,
-              nombre: data.nombre.trim(),
-              slug,
-              logoUrl: data.logoUrl?.trim() || "",
-              activo: data.activo,
-            }
+                ...m,
+                nombre: data.nombre.trim(),
+                slug,
+                logoUrl: data.logoUrl?.trim() || "",
+                activo: data.activo,
+              }
             : m,
         ),
       );
@@ -1516,15 +1503,15 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         prev.map((p) =>
           p.id === data.id
             ? {
-              ...p,
-              ...data,
-              stock: normalizedStock,
-              stockSinDato: data.esSuelto ? false : data.stockSinDato,
-              activo: finalActivo,
-              id: p.id,
-              ventas30d: p.ventas30d,
-              consultas30d: p.consultas30d,
-            }
+                ...p,
+                ...data,
+                stock: normalizedStock,
+                stockSinDato: data.esSuelto ? false : data.stockSinDato,
+                activo: finalActivo,
+                id: p.id,
+                ventas30d: p.ventas30d,
+                consultas30d: p.consultas30d,
+              }
             : p,
         ),
       );
@@ -1546,9 +1533,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
       };
       setProductos((prev) => [newProd, ...prev]);
       showToast(
-        hasValidPrice
-          ? "Producto creado"
-          : "Producto guardado como oculto hasta que tenga precio",
+        hasValidPrice ? "Producto creado" : "Producto guardado como oculto hasta que tenga precio",
         hasValidPrice ? "success" : "warning",
       );
     }
@@ -1570,9 +1555,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     if (productIds.length === 0) return;
     setProductos((prev) =>
       prev.map((p) =>
-        productIds.includes(p.id)
-          ? { ...p, esSuelto: true, stock: 0, stockSinDato: false }
-          : p,
+        productIds.includes(p.id) ? { ...p, esSuelto: true, stock: 0, stockSinDato: false } : p,
       ),
     );
     showToast(
@@ -1704,10 +1687,11 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
       conAviso: avisosProductos.length,
       detalleAviso:
         avisosProductos.length > 0
-          ? `${avisosProductos.length} ${avisosProductos.length === 1
-            ? "producto llegó sin stock válido."
-            : "productos llegaron sin stock válido."
-          }`
+          ? `${avisosProductos.length} ${
+              avisosProductos.length === 1
+                ? "producto llegó sin stock válido."
+                : "productos llegaron sin stock válido."
+            }`
           : undefined,
       avisosProductos,
     };
@@ -1748,7 +1732,8 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         email: input.email?.trim() || existing.email,
         direccion: input.direccion?.trim() || existing.direccion,
         tipoCliente: input.tipoCliente || existing.tipoCliente,
-        razonSocial: input.razonSocial !== undefined ? input.razonSocial.trim() : existing.razonSocial,
+        razonSocial:
+          input.razonSocial !== undefined ? input.razonSocial.trim() : existing.razonSocial,
         cuit: input.cuit !== undefined ? input.cuit.trim() : existing.cuit,
         tieneCuenta: input.tieneCuenta ?? existing.tieneCuenta,
       };
@@ -1964,10 +1949,11 @@ export function AdminTabs({
               key={tab.id}
               type="button"
               onClick={() => onChange(tab.id)}
-              className={`py-3 px-1 border-b-2 text-sm font-medium whitespace-nowrap transition-colors ${isActive
-                ? "border-[#0f172a] text-[#0f172a] font-semibold"
-                : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
-                }`}
+              className={`py-3 px-1 border-b-2 text-sm font-medium whitespace-nowrap transition-colors ${
+                isActive
+                  ? "border-[#0f172a] text-[#0f172a] font-semibold"
+                  : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+              }`}
             >
               {tab.label}
             </button>
@@ -2076,7 +2062,11 @@ export function OrderStatusBadge({ status }: { status: string }) {
       </span>
     );
   }
-  if (status === "En preparación" || status === "Confirmado" || status === "Listo para retirar o enviar") {
+  if (
+    status === "En preparación" ||
+    status === "Confirmado" ||
+    status === "Listo para retirar o enviar"
+  ) {
     return (
       <span className="inline-flex px-2.5 py-0.5 rounded-md text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200">
         {status}
@@ -2163,12 +2153,14 @@ export function AdminToggle({
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-150 focus:outline-none ${checked ? "bg-[#0f172a]" : "bg-slate-300"
-          }`}
+        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-150 focus:outline-none ${
+          checked ? "bg-[#0f172a]" : "bg-slate-300"
+        }`}
       >
         <span
-          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white transition duration-150 ${checked ? "translate-x-5" : "translate-x-0"
-            }`}
+          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white transition duration-150 ${
+            checked ? "translate-x-5" : "translate-x-0"
+          }`}
         />
       </button>
     </div>

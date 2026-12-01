@@ -1,1 +1,1 @@
-export { CatalogLayout as CatalogView } from './CatalogLayout';
+export { CatalogLayout as CatalogView } from "./CatalogLayout";

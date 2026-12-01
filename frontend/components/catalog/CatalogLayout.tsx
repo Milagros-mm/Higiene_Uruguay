@@ -42,10 +42,7 @@ const SORT_OPTIONS: Array<{ value: CatalogSortOption; label: string }> = [
   { value: "mas_nuevo", label: "Más nuevos" },
 ];
 
-export function CatalogLayout({
-  initialCategorySlug,
-  initialSubcategorySlug,
-}: CatalogLayoutProps) {
+export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: CatalogLayoutProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -64,7 +61,10 @@ export function CatalogLayout({
   const categoryParam =
     searchParams.get("rubro") || searchParams.get("categoria") || initialCategorySlug || "";
   const subcategoryParam =
-    searchParams.get("subrubro") || searchParams.get("subcategoria") || initialSubcategorySlug || "";
+    searchParams.get("subrubro") ||
+    searchParams.get("subcategoria") ||
+    initialSubcategorySlug ||
+    "";
   const marcaRaw = searchParams.get("marca") || searchParams.get("marcas") || "";
   const selectedBrands = useMemo(
     () =>
@@ -213,13 +213,13 @@ export function CatalogLayout({
 
   const hasActiveFilters = Boolean(
     categoryParam ||
-      subcategoryParam ||
-      selectedBrands.length > 0 ||
-      precioMinParam !== undefined ||
-      precioMaxParam !== undefined ||
-      qParam ||
-      destacadosParam ||
-      ofertasParam,
+    subcategoryParam ||
+    selectedBrands.length > 0 ||
+    precioMinParam !== undefined ||
+    precioMaxParam !== undefined ||
+    qParam ||
+    destacadosParam ||
+    ofertasParam,
   );
 
   const pageTitle = destacadosParam
@@ -380,9 +380,7 @@ export function CatalogLayout({
           {openBrands && (
             <div className="mt-2 space-y-1.5">
               {displayedBrands.map((brand) => {
-                const checked = selectedBrands.some(
-                  (b) => b.toLowerCase() === brand.toLowerCase(),
-                );
+                const checked = selectedBrands.some((b) => b.toLowerCase() === brand.toLowerCase());
                 return (
                   <button
                     key={brand}

@@ -23,9 +23,7 @@ export default function MarcasPage() {
           className="mb-6"
         />
         <div className="mb-8">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0f172a]">
-            Marcas
-          </h1>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0f172a]">Marcas</h1>
           <p className="text-sm text-slate-600 mt-1">
             Elegí una marca para ver todos sus productos disponibles en el catálogo.
           </p>
@@ -55,9 +53,7 @@ export default function MarcasPage() {
           </div>
         ) : (
           <div className="bg-white border border-slate-200 rounded-lg p-12 text-center">
-            <p className="text-sm font-medium text-slate-900">
-              Todavía no hay marcas cargadas.
-            </p>
+            <p className="text-sm font-medium text-slate-900">Todavía no hay marcas cargadas.</p>
             <Link
               href="/catalogo"
               className="inline-block mt-4 px-4 py-2 rounded-md bg-[#0f172a] text-white text-sm font-medium"

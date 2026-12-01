@@ -23,7 +23,7 @@ export interface BackendRubro {
 
 export interface BackendProductVariant {
   id: string;
-  tipo: 'tamaño' | 'fragancia' | 'presentacion';
+  tipo: "tamaño" | "fragancia" | "presentacion";
   nombre: string;
   precio?: number;
   enStock: boolean;
@@ -49,7 +49,7 @@ export interface BackendProduct {
   modoDeUso?: string;
   advertencias?: string;
   superficiesAptas?: string;
-  
+
   // Nomenclatura del sistema de origen
   rubroId: string;
   rubroNombre: string;
@@ -73,7 +73,7 @@ export interface BackendProduct {
   imagenEsIlustrativa?: boolean;
 
   // Insignias reales del sistema
-  insignia?: 'oferta' | 'nuevo' | 'sin_stock';
+  insignia?: "oferta" | "nuevo" | "sin_stock";
 
   // Variantes y reseñas reales
   variantes?: BackendProductVariant[];
@@ -89,7 +89,15 @@ export interface BackendCatalogFilters {
   precioMin?: number;
   precioMax?: number;
   q?: string;
-  orden?: 'precio_asc' | 'precio_desc' | 'nombre_asc' | 'nombre_desc' | 'mas_nuevo' | 'mas_viejo' | 'destacado' | 'mas_vendidos';
+  orden?:
+    | "precio_asc"
+    | "precio_desc"
+    | "nombre_asc"
+    | "nombre_desc"
+    | "mas_nuevo"
+    | "mas_viejo"
+    | "destacado"
+    | "mas_vendidos";
   pagina?: number;
   limite?: number;
 }

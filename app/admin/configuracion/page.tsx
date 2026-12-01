@@ -750,9 +750,7 @@ export default function TiendaConfigPage() {
                                 setFormData({
                                   ...formData,
                                   descuentoTransferenciaPorcentaje:
-                                    raw === ""
-                                      ? null
-                                      : Math.min(99, Math.max(0, Number(raw) || 0)),
+                                    raw === "" ? null : Math.min(99, Math.max(0, Number(raw) || 0)),
                                 });
                               }}
                               placeholder="Sin descuento"
@@ -845,7 +843,10 @@ export default function TiendaConfigPage() {
                           onChange={(e) =>
                             setPromoConfig({
                               ...promoConfig,
-                              discountPercent: Math.min(99, Math.max(0, Number(e.target.value) || 0)),
+                              discountPercent: Math.min(
+                                99,
+                                Math.max(0, Number(e.target.value) || 0),
+                              ),
                             })
                           }
                           className="w-full px-3.5 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#0f172a] outline-none"

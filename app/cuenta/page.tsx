@@ -24,10 +24,7 @@ import {
   AdminOrder,
 } from "@/frontend/context/AdminCatalogContext";
 import { useCart } from "@/frontend/context/CartContext";
-import {
-  GUEST_CHECKOUT_STORAGE_KEY,
-  money,
-} from "@/frontend/utils/store";
+import { GUEST_CHECKOUT_STORAGE_KEY, money } from "@/frontend/utils/store";
 import {
   DEFAULT_PRODUCT_PLACEHOLDER,
   mapAdminProductToStoreProduct,
@@ -76,8 +73,7 @@ function MiCuentaContent() {
   const [activeTab, setActiveTab] = useState<"datos" | "pedidos">(initialTab);
 
   const sessionUser = session?.user as
-    | { name?: string | null; email?: string | null; phone?: string | null }
-    | undefined;
+    { name?: string | null; email?: string | null; phone?: string | null } | undefined;
   const isLoading = status === "loading";
   const isAuthenticated = status === "authenticated" && Boolean(sessionUser);
 
@@ -501,9 +497,7 @@ function MiCuentaContent() {
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          setExpandedOrderId(isExpanded ? null : order.id)
-                        }
+                        onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
                         className="p-1.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
                         aria-label="Ver detalle del pedido"
                       >

@@ -8,12 +8,7 @@ interface SectionTitleProps {
   className?: string;
 }
 
-export function SectionTitle({
-  title,
-  subtitle,
-  centered = false,
-  className,
-}: SectionTitleProps) {
+export function SectionTitle({ title, subtitle, centered = false, className }: SectionTitleProps) {
   return (
     <div className={cn("mb-6 sm:mb-8", centered && "text-center", className)}>
       <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-normal text-[#0f172a]">

@@ -1,9 +1,9 @@
-import React, { Suspense } from 'react';
-import { Header } from '@/frontend/components/layout/Header';
-import { Footer } from '@/frontend/components/layout/Footer';
-import { CatalogLayout } from '@/frontend/components/catalog/CatalogLayout';
-import { WhatsAppFloatingBtn } from '@/frontend/components/layout/WhatsAppFloatingBtn';
-import { Loader2 } from 'lucide-react';
+import React, { Suspense } from "react";
+import { Header } from "@/frontend/components/layout/Header";
+import { Footer } from "@/frontend/components/layout/Footer";
+import { CatalogLayout } from "@/frontend/components/catalog/CatalogLayout";
+import { WhatsAppFloatingBtn } from "@/frontend/components/layout/WhatsAppFloatingBtn";
+import { Loader2 } from "lucide-react";
 
 interface Props {
   params: Promise<{ slug: string[] }>;
@@ -11,14 +11,14 @@ interface Props {
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const categorySlug = slug?.[0] || '';
-  const subcategorySlug = slug?.[1] || '';
+  const categorySlug = slug?.[0] || "";
+  const subcategorySlug = slug?.[1] || "";
 
   const cleanName = (text: string) =>
     text
-      .split('-')
+      .split("-")
       .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(' ');
+      .join(" ");
 
   const title = subcategorySlug
     ? `${cleanName(subcategorySlug)} - ${cleanName(categorySlug)} | Higiene Uruguay`

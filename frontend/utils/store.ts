@@ -188,9 +188,7 @@ export function buildWhatsAppOrderMessage(
   ];
 
   if (data.deliveryType === "PICKUP") {
-    lines.push(
-      `🏪 *Entrega:* Retiro en el local (${data.storeAddress || STORE.address})`,
-    );
+    lines.push(`🏪 *Entrega:* Retiro en el local (${data.storeAddress || STORE.address})`);
     if (data.pickupTimeSlot) {
       lines.push(`⏰ *Franja estimada:* ${data.pickupTimeSlot}`);
     }

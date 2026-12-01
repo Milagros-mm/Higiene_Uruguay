@@ -49,8 +49,8 @@ export default function ComoComprarPage() {
             Cómo comprar
           </h1>
           <p className="text-sm sm:text-base text-slate-600">
-            Comprar en Higiene Uruguay es simple y directo, sin registros obligatorios ni
-            pasarelas complejas.
+            Comprar en Higiene Uruguay es simple y directo, sin registros obligatorios ni pasarelas
+            complejas.
           </p>
         </div>
 

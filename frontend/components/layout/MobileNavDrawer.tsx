@@ -37,8 +37,7 @@ export function MobileNavDrawer({ isOpen, onClose, triggerRef }: MobileNavDrawer
 
   // Misma fuente que escritorio: rubros activos con productos visibles, orden alfabético, sin cantidades ni "Otros"
   const categories = useMemo(
-    () =>
-      getVisibleCategoriesWithProducts(rubros, subrubros, productos).filter((c) => !c.isOther),
+    () => getVisibleCategoriesWithProducts(rubros, subrubros, productos).filter((c) => !c.isOther),
     [rubros, subrubros, productos],
   );
 

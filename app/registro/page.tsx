@@ -1,33 +1,33 @@
-'use client';
+"use client";
 
-import React, { useState, Suspense } from 'react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { signIn } from 'next-auth/react';
-import { Header } from '@/frontend/components/layout/Header';
-import { Footer } from '@/frontend/components/layout/Footer';
-import { Breadcrumbs } from '@/frontend/components/ui/Breadcrumbs';
-import { Eye, EyeOff, AlertCircle, Loader2, CheckCircle2, ShieldCheck } from 'lucide-react';
+import React, { useState, Suspense } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { signIn } from "next-auth/react";
+import { Header } from "@/frontend/components/layout/Header";
+import { Footer } from "@/frontend/components/layout/Footer";
+import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
+import { Eye, EyeOff, AlertCircle, Loader2, CheckCircle2 } from "lucide-react";
 
 function RegisterFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get('callbackUrl') || '/cuenta';
+  const callbackUrl = searchParams.get("callbackUrl") || "/cuenta";
 
   const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    password: '',
-    confirmPassword: '',
+    name: "",
+    email: "",
+    phone: "",
+    password: "",
+    confirmPassword: "",
   });
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData((prev) => ({
@@ -38,44 +38,44 @@ function RegisterFormContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage('');
+    setErrorMessage("");
 
     if (formData.password !== formData.confirmPassword) {
-      setErrorMessage('Las contraseñas no coinciden.');
+      setErrorMessage("Las contraseñas no coinciden.");
       return;
     }
 
     if (formData.password.length < 6) {
-      setErrorMessage('La contraseña debe tener al menos 6 caracteres.');
+      setErrorMessage("La contraseña debe tener al menos 6 caracteres.");
       return;
     }
 
     if (!acceptedPrivacy) {
-      setErrorMessage('Debés aceptar la Política de Privacidad para crear tu cuenta.');
+      setErrorMessage("Debés aceptar la Política de Privacidad para crear tu cuenta.");
       return;
     }
 
     setIsLoading(true);
 
     try {
-      const response = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        setErrorMessage(data.error || 'Ocurrió un error al registrarse.');
+        setErrorMessage(data.error || "Ocurrió un error al registrarse.");
         setIsLoading(false);
         return;
       }
 
-      setSuccessMessage('¡Cuenta creada con éxito! Iniciando sesión...');
+      setSuccessMessage("¡Cuenta creada con éxito! Iniciando sesión...");
 
       // Iniciar sesión automáticamente
-      const loginRes = await signIn('credentials', {
+      const loginRes = await signIn("credentials", {
         email: formData.email.trim().toLowerCase(),
         password: formData.password,
         redirect: false,
@@ -90,8 +90,8 @@ function RegisterFormContent() {
         router.push(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
       }
     } catch (err) {
-      console.error('Error registrando usuario:', err);
-      setErrorMessage('Ocurrió un error inesperado de conexión. Por favor, intentá nuevamente.');
+      console.error("Error registrando usuario:", err);
+      setErrorMessage("Ocurrió un error inesperado de conexión. Por favor, intentá nuevamente.");
       setIsLoading(false);
     }
   };
@@ -102,9 +102,9 @@ function RegisterFormContent() {
       <div className="mb-6">
         <Breadcrumbs
           items={[
-            { label: 'Inicio', href: '/' },
-            { label: 'Mi Cuenta', href: '/cuenta' },
-            { label: 'Crear Cuenta' },
+            { label: "Inicio", href: "/" },
+            { label: "Mi Cuenta", href: "/cuenta" },
+            { label: "Crear Cuenta" },
           ]}
         />
       </div>
@@ -194,7 +194,7 @@ function RegisterFormContent() {
             <input
               id="password"
               name="password"
-              type={showPassword ? 'text' : 'password'}
+              type={showPassword ? "text" : "password"}
               required
               value={formData.password}
               onChange={handleChange}
@@ -204,7 +204,7 @@ function RegisterFormContent() {
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1"
-              aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+              aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
             >
               {showPassword ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
             </button>
@@ -220,7 +220,7 @@ function RegisterFormContent() {
             <input
               id="confirmPassword"
               name="confirmPassword"
-              type={showConfirmPassword ? 'text' : 'password'}
+              type={showConfirmPassword ? "text" : "password"}
               required
               value={formData.confirmPassword}
               onChange={handleChange}
@@ -230,7 +230,7 @@ function RegisterFormContent() {
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1"
-              aria-label={showConfirmPassword ? 'Ocultar confirmación' : 'Ver confirmación'}
+              aria-label={showConfirmPassword ? "Ocultar confirmación" : "Ver confirmación"}
             >
               {showConfirmPassword ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
             </button>
@@ -246,11 +246,11 @@ function RegisterFormContent() {
             className="mt-0.5 rounded border-slate-300 text-[#06b6d4] focus:ring-[#06b6d4]"
           />
           <span>
-            Acepto la{' '}
+            Acepto la{" "}
             <Link href="/privacidad" className="text-[#0891b2] font-semibold hover:underline">
               Política de Privacidad
-            </Link>{' '}
-            y los{' '}
+            </Link>{" "}
+            y los{" "}
             <Link href="/terminos" className="text-[#0891b2] font-semibold hover:underline">
               Términos y Condiciones
             </Link>
@@ -279,9 +279,9 @@ function RegisterFormContent() {
         {/* Enlace a Iniciar Sesión */}
         <div className="text-center pt-2">
           <p className="text-sm text-slate-600">
-            ¿Ya tenés una cuenta?{' '}
+            ¿Ya tenés una cuenta?{" "}
             <Link
-              href={`/login${callbackUrl !== '/cuenta' ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : ''}`}
+              href={`/login${callbackUrl !== "/cuenta" ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : ""}`}
               className="text-brand-cyan font-bold hover:underline"
             >
               Iniciá sesión

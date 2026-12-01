@@ -1,19 +1,19 @@
-import { NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
-import { z } from 'zod';
-import { prisma } from '@/backend/db/prisma';
+import { NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { prisma } from "@/backend/db/prisma";
 
 const registerSchema = z
   .object({
-    name: z.string().min(2, 'El nombre y apellido debe tener al menos 2 caracteres'),
-    email: z.string().email('Ingresá un correo electrónico válido'),
+    name: z.string().min(2, "El nombre y apellido debe tener al menos 2 caracteres"),
+    email: z.string().email("Ingresá un correo electrónico válido"),
     phone: z.string().optional(),
-    password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres'),
-    confirmPassword: z.string().min(1, 'Confirmá tu contraseña'),
+    password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres"),
+    confirmPassword: z.string().min(1, "Confirmá tu contraseña"),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: 'Las contraseñas no coinciden',
-    path: ['confirmPassword'],
+    message: "Las contraseñas no coinciden",
+    path: ["confirmPassword"],
   });
 
 export async function POST(req: Request) {
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     const result = registerSchema.safeParse(body);
 
     if (!result.success) {
-      const errorMsg = result.error.issues[0]?.message || 'Datos inválidos';
+      const errorMsg = result.error.issues[0]?.message || "Datos inválidos";
       return NextResponse.json({ error: errorMsg }, { status: 400 });
     }
 
@@ -36,8 +36,8 @@ export async function POST(req: Request) {
 
     if (existingUser) {
       return NextResponse.json(
-        { error: 'Ya existe una cuenta registrada con este correo electrónico.' },
-        { status: 409 }
+        { error: "Ya existe una cuenta registrada con este correo electrónico." },
+        { status: 409 },
       );
     }
 
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
         email: normalizedEmail,
         phone: phone?.trim() || null,
         password: hashedPassword,
-        role: 'CUSTOMER',
+        role: "CUSTOMER",
       },
       select: {
         id: true,
@@ -65,16 +65,16 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         success: true,
-        message: '¡Cuenta creada con éxito!',
+        message: "¡Cuenta creada con éxito!",
         user: newUser,
       },
-      { status: 201 }
+      { status: 201 },
     );
   } catch (error) {
-    console.error('Error registrando usuario:', error);
+    console.error("Error registrando usuario:", error);
     return NextResponse.json(
-      { error: 'Ocurrió un error al procesar el registro. Por favor, intentá nuevamente.' },
-      { status: 500 }
+      { error: "Ocurrió un error al procesar el registro. Por favor, intentá nuevamente." },
+      { status: 500 },
     );
   }
 }

@@ -11,8 +11,7 @@ export function Footer() {
   const { storeConfig, rubros, subrubros, productos } = useAdminCatalog();
 
   const visibleCategories = useMemo(
-    () =>
-      getVisibleCategoriesWithProducts(rubros, subrubros, productos).filter((c) => !c.isOther),
+    () => getVisibleCategoriesWithProducts(rubros, subrubros, productos).filter((c) => !c.isOther),
     [rubros, subrubros, productos],
   );
 

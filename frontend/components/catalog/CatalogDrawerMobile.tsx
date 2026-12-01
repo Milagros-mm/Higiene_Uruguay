@@ -1,12 +1,12 @@
-'use client';
+"use client";
 
-import React, { useEffect, useRef } from 'react';
-import { LABELS } from '@/frontend/constants/labels';
-import { FrontendCategory } from '@/frontend/adapters/productAdapter';
-import { CategoryFilterTree } from './CategoryFilterTree';
-import { BrandFilterAccordion } from './BrandFilterAccordion';
-import { PriceRangeFilter } from './PriceRangeFilter';
-import { X, Filter, RotateCcw } from 'lucide-react';
+import React, { useEffect, useRef } from "react";
+import { LABELS } from "@/frontend/constants/labels";
+import { FrontendCategory } from "@/frontend/adapters/productAdapter";
+import { CategoryFilterTree } from "./CategoryFilterTree";
+import { BrandFilterAccordion } from "./BrandFilterAccordion";
+import { PriceRangeFilter } from "./PriceRangeFilter";
+import { X, Filter, RotateCcw } from "lucide-react";
 
 interface CatalogDrawerMobileProps {
   isOpen: boolean;
@@ -20,8 +20,8 @@ interface CatalogDrawerMobileProps {
   onChangeBrands: (brands: string[]) => void;
   minPrice: number;
   maxPrice: number;
-  selectedMinPrice?: number | '';
-  selectedMaxPrice?: number | '';
+  selectedMinPrice?: number | "";
+  selectedMaxPrice?: number | "";
   onApplyPrice: (min?: number, max?: number) => void;
   totalResults: number;
   onClearAll: () => void;
@@ -52,18 +52,18 @@ export function CatalogDrawerMobile({
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         onClose();
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
     // Bloquear scroll de la página mientras el drawer está abierto
-    document.body.style.overflow = 'hidden';
+    document.body.style.overflow = "hidden";
 
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'unset';
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = "unset";
     };
   }, [isOpen, onClose]);
 

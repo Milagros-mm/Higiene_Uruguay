@@ -1,14 +1,14 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('🌱 Iniciando script de Seed...');
-  
+  console.log("🌱 Iniciando script de Seed...");
+
   // Aquí habíamos dejado los comentarios y la lógica para el archivo excel
   // y para popular datos base de prueba.
 
-  console.log('✅ Seeding completado.');
+  console.log("✅ Seeding completado.");
 }
 
 main()

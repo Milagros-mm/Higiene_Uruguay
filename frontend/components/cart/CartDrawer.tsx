@@ -1,12 +1,11 @@
-'use client';
+"use client";
 
-import React, { useEffect } from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useCart } from '@/frontend/context/CartContext';
-import { useAdminCatalog } from '@/frontend/context/AdminCatalogContext';
-import { money } from '@/frontend/utils/store';
+import React, { useEffect } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useCart } from "@/frontend/context/CartContext";
+import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
+import { money } from "@/frontend/utils/store";
 import {
   X,
   ShoppingBag,
@@ -18,7 +17,7 @@ import {
   Sparkles,
   AlertCircle,
   Tag,
-} from 'lucide-react';
+} from "lucide-react";
 
 export function CartDrawer() {
   const {
@@ -55,23 +54,23 @@ export function CartDrawer() {
   // Cerrar con tecla Escape
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === "Escape" && isOpen) {
         closeCart();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, closeCart]);
 
   // Evitar scroll del body cuando el drawer está visible
   useEffect(() => {
     if (isOpen) {
-      document.body.style.overflow = 'hidden';
+      document.body.style.overflow = "hidden";
     } else {
-      document.body.style.overflow = '';
+      document.body.style.overflow = "";
     }
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = "";
     };
   }, [isOpen]);
 
@@ -79,7 +78,7 @@ export function CartDrawer() {
 
   const handleStartCheckout = () => {
     closeCart();
-    router.push('/carrito');
+    router.push("/carrito");
   };
 
   return (
@@ -92,7 +91,6 @@ export function CartDrawer() {
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
         <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col justify-between border-l border-slate-200">
-          
           {/* 1. CABECERA DEL DRAWER */}
           <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
             <div className="flex items-center gap-2.5">
@@ -104,7 +102,8 @@ export function CartDrawer() {
                   Carrito de Compras
                 </h2>
                 <p className="text-xs text-slate-500">
-                  {totalItems} {totalItems === 1 ? 'producto seleccionado' : 'productos seleccionados'}
+                  {totalItems}{" "}
+                  {totalItems === 1 ? "producto seleccionado" : "productos seleccionados"}
                 </p>
               </div>
             </div>
@@ -188,8 +187,9 @@ export function CartDrawer() {
                   </span>
                 ) : (
                   <span className="text-slate-700">
-                    Te faltan <strong className="text-brand-cyan">{money(shippingRemaining)}</strong>{" "}
-                    para envío gratis
+                    Te faltan{" "}
+                    <strong className="text-brand-cyan">{money(shippingRemaining)}</strong> para
+                    envío gratis
                   </span>
                 )}
                 <span className="text-[11px] font-semibold text-slate-600">{shippingPct}%</span>
@@ -229,7 +229,10 @@ export function CartDrawer() {
                   const hasDiscount =
                     item.product.originalPrice && item.product.originalPrice > item.price;
                   const discountPct = hasDiscount
-                    ? Math.round(((item.product.originalPrice! - item.price) / item.product.originalPrice!) * 100)
+                    ? Math.round(
+                        ((item.product.originalPrice! - item.price) / item.product.originalPrice!) *
+                          100,
+                      )
                     : 0;
 
                   return (
@@ -286,7 +289,13 @@ export function CartDrawer() {
                           {/* Selector de cantidad */}
                           <div className="flex items-center border border-slate-200 rounded-lg overflow-hidden bg-slate-50">
                             <button
-                              onClick={() => updateQuantity(item.product.id, item.quantity - 1, item.selectedUnit)}
+                              onClick={() =>
+                                updateQuantity(
+                                  item.product.id,
+                                  item.quantity - 1,
+                                  item.selectedUnit,
+                                )
+                              }
                               className="p-1 text-slate-600 hover:bg-slate-200/80 active:bg-slate-300 transition-colors"
                               aria-label="Disminuir cantidad"
                             >
@@ -296,7 +305,13 @@ export function CartDrawer() {
                               {item.quantity}
                             </span>
                             <button
-                              onClick={() => updateQuantity(item.product.id, item.quantity + 1, item.selectedUnit)}
+                              onClick={() =>
+                                updateQuantity(
+                                  item.product.id,
+                                  item.quantity + 1,
+                                  item.selectedUnit,
+                                )
+                              }
                               className="p-1 text-slate-600 hover:bg-slate-200/80 active:bg-slate-300 transition-colors"
                               aria-label="Aumentar cantidad"
                             >
@@ -404,7 +419,6 @@ export function CartDrawer() {
               </div>
             </div>
           )}
-
         </div>
       </div>
     </div>

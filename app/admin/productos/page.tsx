@@ -29,13 +29,7 @@ import {
 } from "@/frontend/utils/store";
 
 type ProductTabId = "productos" | "rubros" | "marcas" | "descuentos";
-type QuickProductFilter =
-  | "TODOS"
-  | "DESTACADOS"
-  | "SIN_STOCK"
-  | "SIN_FOTO"
-  | "OCULTOS"
-  | "SUELTOS";
+type QuickProductFilter = "TODOS" | "DESTACADOS" | "SIN_STOCK" | "SIN_FOTO" | "OCULTOS" | "SUELTOS";
 
 const ITEMS_PER_PAGE = 10;
 

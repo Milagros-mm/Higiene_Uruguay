@@ -1,15 +1,15 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { LABELS } from '@/frontend/constants/labels';
-import { X, RotateCcw } from 'lucide-react';
+import React from "react";
+import { LABELS } from "@/frontend/constants/labels";
+import { X, RotateCcw } from "lucide-react";
 
 interface ActiveFilterChipsProps {
   categoryName?: string;
   subcategoryName?: string;
   brands: string[];
-  minPrice?: number | '';
-  maxPrice?: number | '';
+  minPrice?: number | "";
+  maxPrice?: number | "";
   searchQuery?: string;
   onRemoveCategory: () => void;
   onRemoveSubcategory: () => void;
@@ -33,7 +33,7 @@ export function ActiveFilterChips({
   onRemoveSearchQuery,
   onClearAll,
 }: ActiveFilterChipsProps) {
-  const hasPrice = typeof minPrice === 'number' || typeof maxPrice === 'number';
+  const hasPrice = typeof minPrice === "number" || typeof maxPrice === "number";
   const hasActiveFilters =
     Boolean(categoryName) ||
     Boolean(subcategoryName) ||
@@ -67,7 +67,9 @@ export function ActiveFilterChips({
       {/* Chip de Categoría */}
       {categoryName && (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200 text-xs font-medium text-slate-700 shadow-2xs">
-          <span>{LABELS.category}: <strong>{categoryName}</strong></span>
+          <span>
+            {LABELS.category}: <strong>{categoryName}</strong>
+          </span>
           <button
             type="button"
             onClick={onRemoveCategory}
@@ -82,7 +84,9 @@ export function ActiveFilterChips({
       {/* Chip de Subcategoría */}
       {subcategoryName && (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-50 border border-cyan-200 text-xs font-medium text-cyan-950 shadow-2xs">
-          <span>{LABELS.subcategory}: <strong>{subcategoryName}</strong></span>
+          <span>
+            {LABELS.subcategory}: <strong>{subcategoryName}</strong>
+          </span>
           <button
             type="button"
             onClick={onRemoveSubcategory}
@@ -100,7 +104,9 @@ export function ActiveFilterChips({
           key={brand}
           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200 text-xs font-medium text-slate-700 shadow-2xs"
         >
-          <span>{LABELS.brand}: <strong>{brand}</strong></span>
+          <span>
+            {LABELS.brand}: <strong>{brand}</strong>
+          </span>
           <button
             type="button"
             onClick={() => onRemoveBrand(brand)}
@@ -116,10 +122,10 @@ export function ActiveFilterChips({
       {hasPrice && (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200 text-xs font-medium text-slate-700 shadow-2xs">
           <span>
-            {LABELS.price}:{' '}
+            {LABELS.price}:{" "}
             <strong>
-              {typeof minPrice === 'number' ? `$${minPrice}` : '$0'} -{' '}
-              {typeof maxPrice === 'number' ? `$${maxPrice}` : 'máx.'}
+              {typeof minPrice === "number" ? `$${minPrice}` : "$0"} -{" "}
+              {typeof maxPrice === "number" ? `$${maxPrice}` : "máx."}
             </strong>
           </span>
           <button

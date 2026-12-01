@@ -19,10 +19,7 @@ import { Footer } from "@/frontend/components/layout/Footer";
 import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
 import { WhatsAppFloatingBtn } from "@/frontend/components/layout/WhatsAppFloatingBtn";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
-import {
-  DEFAULT_PRODUCT_PLACEHOLDER,
-  sanitizeImageUrl,
-} from "@/frontend/services/storeData";
+import { DEFAULT_PRODUCT_PLACEHOLDER, sanitizeImageUrl } from "@/frontend/services/storeData";
 import {
   GUEST_CHECKOUT_STORAGE_KEY,
   STORE,
@@ -99,8 +96,7 @@ export default function MayoristasPage() {
 
   const savedContact = useMemo(() => readSavedContact(), []);
   const sessionUser = session?.user as
-    | { name?: string | null; phone?: string | null; email?: string | null }
-    | undefined;
+    { name?: string | null; phone?: string | null; email?: string | null } | undefined;
 
   const [contactName, setContactName] = useState(savedContact.name || "");
   const [company, setCompany] = useState(savedContact.company || "");
@@ -139,10 +135,7 @@ export default function MayoristasPage() {
   const effectivePhone = phone || sessionUser?.phone || "";
 
   // Productos consultables: incluye productos sin stock (es solo consulta)
-  const searchableProducts = useMemo(
-    () => productos.filter((p) => p.activo),
-    [productos],
-  );
+  const searchableProducts = useMemo(() => productos.filter((p) => p.activo), [productos]);
 
   const suggestions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -162,9 +155,7 @@ export default function MayoristasPage() {
     setListItems((prev) => {
       const exists = prev.find((i) => i.productId === prod.id);
       if (exists) {
-        return prev.map((i) =>
-          i.productId === prod.id ? { ...i, quantity: i.quantity + 1 } : i,
-        );
+        return prev.map((i) => (i.productId === prod.id ? { ...i, quantity: i.quantity + 1 } : i));
       }
       return [
         ...prev,
@@ -273,9 +264,7 @@ export default function MayoristasPage() {
       <Header />
 
       <main className="flex-1 container mx-auto max-w-6xl px-4 py-6 sm:py-10 space-y-6">
-        <Breadcrumbs
-          items={[{ label: "Inicio", href: "/" }, { label: "Cotización Mayorista" }]}
-        />
+        <Breadcrumbs items={[{ label: "Inicio", href: "/" }, { label: "Cotización Mayorista" }]} />
         <div className="space-y-2">
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0f172a] tracking-tight">
             Cotización mayorista
@@ -289,9 +278,7 @@ export default function MayoristasPage() {
         {/* Aviso visible sin precios */}
         <div className="p-3.5 rounded-lg bg-cyan-50 border border-cyan-200 text-sm text-[#0f172a] flex items-center gap-2.5">
           <Info className="w-4 h-4 text-[#0891b2] shrink-0" />
-          <span className="font-medium">
-            Los precios por mayor te los informamos por WhatsApp.
-          </span>
+          <span className="font-medium">Los precios por mayor te los informamos por WhatsApp.</span>
         </div>
 
         <form
@@ -301,9 +288,7 @@ export default function MayoristasPage() {
           {/* Izquierda: Buscador con autocompletado y lista */}
           <div className="lg:col-span-7 space-y-4">
             <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-[#0f172a]">
-                1. Buscá y agregá productos
-              </h2>
+              <h2 className="text-sm font-semibold text-[#0f172a]">1. Buscá y agregá productos</h2>
 
               <div className="relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />

@@ -3,15 +3,7 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  LayoutGrid,
-  Award,
-  Store,
-  ChevronDown,
-  ShoppingBag,
-  Tags,
-  X,
-} from "lucide-react";
+import { LayoutGrid, Award, Store, ChevronDown, ShoppingBag, Tags, X } from "lucide-react";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { getVisibleBrands, getVisibleCategoriesWithProducts } from "@/frontend/services/storeData";
 
@@ -30,8 +22,7 @@ export function QuickNav() {
 
   // Misma fuente que el menú lateral: solo rubros visibles con productos visibles, orden alfabético, sin cantidades ni "Otros"
   const categoriesWithSubs = useMemo(
-    () =>
-      getVisibleCategoriesWithProducts(rubros, subrubros, productos).filter((c) => !c.isOther),
+    () => getVisibleCategoriesWithProducts(rubros, subrubros, productos).filter((c) => !c.isOther),
     [rubros, subrubros, productos],
   );
 
@@ -66,7 +57,12 @@ export function QuickNav() {
   // Navegación con flechas dentro del mega-menú
   const handlePanelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (!panelRef.current) return;
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "ArrowRight" && e.key !== "ArrowLeft") {
+    if (
+      e.key !== "ArrowDown" &&
+      e.key !== "ArrowUp" &&
+      e.key !== "ArrowRight" &&
+      e.key !== "ArrowLeft"
+    ) {
       return;
     }
     const links = Array.from(panelRef.current.querySelectorAll<HTMLAnchorElement>("a[href]"));
@@ -109,9 +105,7 @@ export function QuickNav() {
           <button
             ref={catBtnRef}
             type="button"
-            onClick={() =>
-              setOpenMenu((prev) => (prev === "categorias" ? null : "categorias"))
-            }
+            onClick={() => setOpenMenu((prev) => (prev === "categorias" ? null : "categorias"))}
             onKeyDown={(e) => {
               if (e.key === "ArrowDown" && openMenu !== "categorias") {
                 e.preventDefault();

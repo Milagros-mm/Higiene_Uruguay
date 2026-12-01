@@ -1,3 +1,3 @@
-import { handlers } from "@/backend/auth/auth"
+import { handlers } from "@/backend/auth/auth";
 
-export const { GET, POST } = handlers
+export const { GET, POST } = handlers;

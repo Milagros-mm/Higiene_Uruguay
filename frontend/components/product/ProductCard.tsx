@@ -43,9 +43,7 @@ export function ProductCard({ product }: ProductCardProps) {
       ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
       : undefined);
 
-  const hasTransferPrice = Boolean(
-    product.transferPrice && product.transferPrice < product.price,
-  );
+  const hasTransferPrice = Boolean(product.transferPrice && product.transferPrice < product.price);
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();

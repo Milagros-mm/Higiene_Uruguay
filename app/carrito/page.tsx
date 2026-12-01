@@ -93,9 +93,9 @@ export default function CarritoCheckoutPage() {
   const [paymentMethodId, setPaymentMethodId] = useState<string>(
     enabledPaymentMethods[0]?.id || "transferencia",
   );
-  const [bulkPreference, setBulkPreference] = useState<
-    "Consultar reemplazo" | "Quitar del pedido"
-  >("Consultar reemplazo");
+  const [bulkPreference, setBulkPreference] = useState<"Consultar reemplazo" | "Quitar del pedido">(
+    "Consultar reemplazo",
+  );
   const [notes, setNotes] = useState("");
   const [saveGuestForNextTime, setSaveGuestForNextTime] = useState(true);
 
@@ -113,7 +113,8 @@ export default function CarritoCheckoutPage() {
   const [copiedMessage, setCopiedMessage] = useState(false);
 
   // Precarga reactiva desde sesión sin setState dentro de useEffect
-  const sessionUser = session?.user as { name?: string | null; email?: string | null; phone?: string | null } | undefined;
+  const sessionUser = session?.user as
+    { name?: string | null; email?: string | null; phone?: string | null } | undefined;
   const effectiveName = customerName || sessionUser?.name || "";
   const effectivePhone = phone || sessionUser?.phone || "";
   const effectiveEmail = email || sessionUser?.email || "";
@@ -425,7 +426,8 @@ export default function CarritoCheckoutPage() {
                           <div className="flex items-center justify-between text-xs mb-1">
                             {promoProgress.isReached ? (
                               <span className="font-semibold text-emerald-700">
-                                Alcanzaste {promoProgress.discountPercent}% OFF de promoción del carrito
+                                Alcanzaste {promoProgress.discountPercent}% OFF de promoción del
+                                carrito
                               </span>
                             ) : (
                               <span className="text-slate-600">
@@ -541,11 +543,12 @@ export default function CarritoCheckoutPage() {
                           <div className="text-sm font-semibold text-[#0f172a]">
                             {money(item.totalPrice)}
                           </div>
-                          {item.product.originalPrice && item.product.originalPrice > item.price && (
-                            <div className="text-[11px] text-slate-400 line-through">
-                              {money(item.product.originalPrice * item.quantity)}
-                            </div>
-                          )}
+                          {item.product.originalPrice &&
+                            item.product.originalPrice > item.price && (
+                              <div className="text-[11px] text-slate-400 line-through">
+                                {money(item.product.originalPrice * item.quantity)}
+                              </div>
+                            )}
                         </div>
 
                         <button
@@ -566,7 +569,10 @@ export default function CarritoCheckoutPage() {
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h2 className="text-sm font-semibold text-[#0f172a]">Tus datos</h2>
                     {!sessionUser && (
-                      <Link href="/login" className="text-xs font-medium text-[#0891b2] hover:underline">
+                      <Link
+                        href="/login"
+                        className="text-xs font-medium text-[#0891b2] hover:underline"
+                      >
                         ¿Tenés cuenta? Ingresar
                       </Link>
                     )}
@@ -734,8 +740,7 @@ export default function CarritoCheckoutPage() {
                   <div className="space-y-2">
                     {enabledPaymentMethods.map((medio) => {
                       const selected = paymentMethodId === medio.id;
-                      const showTransferBadge =
-                        medio.id === "transferencia" && transferPct > 0;
+                      const showTransferBadge = medio.id === "transferencia" && transferPct > 0;
                       return (
                         <button
                           key={medio.id}
@@ -780,7 +785,9 @@ export default function CarritoCheckoutPage() {
                           }
                           className="w-full px-3 py-1.5 rounded-md border border-amber-300 bg-white text-xs text-slate-900"
                         >
-                          <option value="Consultar reemplazo">Consultar reemplazo por WhatsApp</option>
+                          <option value="Consultar reemplazo">
+                            Consultar reemplazo por WhatsApp
+                          </option>
                           <option value="Quitar del pedido">Quitar del pedido</option>
                         </select>
                       </div>
@@ -860,7 +867,9 @@ export default function CarritoCheckoutPage() {
                   className="w-full py-3 px-4 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  <span>{isSubmitting ? "Enviando pedido..." : "Confirmar y enviar por WhatsApp"}</span>
+                  <span>
+                    {isSubmitting ? "Enviando pedido..." : "Confirmar y enviar por WhatsApp"}
+                  </span>
                 </button>
 
                 <p className="text-[11px] text-slate-500 text-center">

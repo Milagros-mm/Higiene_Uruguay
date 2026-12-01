@@ -24,8 +24,7 @@ export function HeroBanner() {
       imageUrl: home?.heroFotoUrl || "/banners/hero-1.jpg",
       title: home?.heroTitulo || "Productos de limpieza, desinfección y aromatización",
       subtitle:
-        home?.heroTexto ||
-        "Para hogares, comercios e instituciones en Concepción del Uruguay.",
+        home?.heroTexto || "Para hogares, comercios e instituciones en Concepción del Uruguay.",
       ctaLabel: "Ver catálogo",
       ctaHref: "/catalogo",
     };
@@ -67,10 +66,7 @@ export function HeroBanner() {
         </div>
 
         {/* Filtro en celular para legibilidad */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-[#0f172a]/62 sm:hidden"
-        />
+        <div aria-hidden="true" className="absolute inset-0 bg-[#0f172a]/62 sm:hidden" />
 
         {/* Texto a la izquierda sobre azul marino limpio */}
         <div className="relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8">

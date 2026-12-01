@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
-import { FrontendProduct } from '@/frontend/adapters/productAdapter';
-import { LABELS } from '@/frontend/constants/labels';
-import { ShoppingCart, Package, Check } from 'lucide-react';
-import { money } from '@/lib/store';
-import { useCart } from '@/frontend/context/CartContext';
+import React, { useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { FrontendProduct } from "@/frontend/adapters/productAdapter";
+import { LABELS } from "@/frontend/constants/labels";
+import { ShoppingCart, Package, Check } from "lucide-react";
+import { money } from "@/lib/store";
+import { useCart } from "@/frontend/context/CartContext";
 
 interface ProductListItemProps {
   product: FrontendProduct;
@@ -138,10 +138,10 @@ export function ProductListItem({ product }: ProductListItemProps) {
           disabled={!product.inStock}
           className={`h-9 px-4 rounded-full font-bold text-xs uppercase tracking-wider text-white flex items-center justify-center gap-1.5 transition-all shadow-xs hover:shadow-md cursor-pointer ${
             !product.inStock
-              ? 'bg-slate-300 text-slate-500 cursor-not-allowed shadow-none'
+              ? "bg-slate-300 text-slate-500 cursor-not-allowed shadow-none"
               : isAdded
-              ? 'bg-emerald-600 hover:bg-emerald-700'
-              : 'bg-brand-cyan hover:bg-brand-cyan-dark active:scale-[0.99]'
+                ? "bg-emerald-600 hover:bg-emerald-700"
+                : "bg-brand-cyan hover:bg-brand-cyan-dark active:scale-[0.99]"
           }`}
         >
           {!product.inStock ? (
