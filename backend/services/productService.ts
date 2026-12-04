@@ -1,5 +1,7 @@
-import { Product, Category } from "@/types";
-import { allProducts, categories as mockCategories } from "@/frontend/mock/mock-data";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/backend/db/prisma";
+import { Category, Product } from "@/types";
+import { computeVisualStock, getPendingReservedStockMap } from "./stockAvailability";
 
 export interface ProductFilterOptions {
   query?: string;
@@ -38,44 +40,67 @@ export interface ProductsResponse {
   };
 }
 
-/**
- * Enriquecer producto con datos de categoría legibles y sanitizar
- * para asegurar que nunca se expongan campos internos o sensibles.
- */
-function enrichAndSanitize(product: Product): Product {
-  const cat = mockCategories.find(
-    (c) => c.id === product.categoryId || c.slug === product.categoryId,
+const DEFAULT_PLACEHOLDER_IMAGE = "/images/products/placeholder.svg";
+
+const PRODUCT_INCLUDE = {
+  category: true,
+  brand: true,
+  images: { orderBy: { order: "asc" as const } },
+} satisfies Prisma.ProductInclude;
+
+type ProductWithRelations = Prisma.ProductGetPayload<{ include: typeof PRODUCT_INCLUDE }>;
+
+function mapRecordToProduct(record: ProductWithRelations, reservedQty: number): Product {
+  const { availableStock, inStock } = computeVisualStock(
+    record.stock,
+    record.trackStock,
+    reservedQty,
   );
 
+  const images: string[] = [];
+  if (record.imageUrl) images.push(record.imageUrl);
+  for (const img of record.images) {
+    if (img.url && !images.includes(img.url)) images.push(img.url);
+  }
+  if (images.length === 0) images.push(DEFAULT_PLACEHOLDER_IMAGE);
+
+  const compareAtPrice =
+    record.compareAtPrice && record.compareAtPrice > record.price
+      ? record.compareAtPrice
+      : undefined;
+
+  const badges: string[] = [];
+  if (compareAtPrice) badges.push("OFERTA");
+  if (record.isBulk) badges.push("SUELTO");
+  if (!inStock) badges.push("SIN STOCK");
+
   return {
-    id: product.id,
-    slug: product.slug,
-    name: product.name,
-    description: product.description,
-    price: product.price,
-    originalPrice: product.originalPrice,
-    compareAtPrice: product.compareAtPrice,
-    categoryId: product.categoryId,
-    categoryName: cat ? cat.name : "General",
-    categorySlug: cat ? cat.slug : "general",
-    images: product.images || [],
-    inStock: product.inStock,
-    badges: product.badges || [],
-    sku: product.sku,
-    brand: product.brand,
-    isBulk: product.isBulk,
-    bulkUnit: product.bulkUnit,
-    bulkPresentation: product.bulkPresentation,
-    dilutionInstructions: product.dilutionInstructions,
-    suitableSurfaces: product.suitableSurfaces,
-    yieldInfo: product.yieldInfo,
-    precautions: product.precautions,
+    id: record.id,
+    slug: record.slug,
+    name: record.name,
+    description: record.description || "",
+    price: record.price,
+    originalPrice: compareAtPrice,
+    compareAtPrice,
+    categoryId: record.categoryId || "general",
+    categoryName: record.category?.name || "General",
+    categorySlug: record.category?.slug || "general",
+    images,
+    inStock,
+    badges,
+    sku: record.sku || undefined,
+    barcode: record.barcode || undefined,
+    brand: record.brand?.name || undefined,
+    isBulk: record.isBulk,
+    bulkPresentation: record.unit || undefined,
+    stock: availableStock,
+    isOnSale: Boolean(compareAtPrice),
+    dilutionInstructions: record.usageInstructions || undefined,
+    suitableSurfaces: record.suitableSurfaces || undefined,
+    precautions: record.warnings || undefined,
   };
 }
 
-/**
- * Servicio de productos backend que centraliza la búsqueda y filtrado.
- */
 export async function getProducts(options: ProductFilterOptions = {}): Promise<ProductsResponse> {
   const {
     query,
@@ -91,167 +116,179 @@ export async function getProducts(options: ProductFilterOptions = {}): Promise<P
     offset = 0,
   } = options;
 
-  let filtered = allProducts.map(enrichAndSanitize);
-
-  // 1. Filtro por categoría (id o slug)
-  if (category && category.trim() !== "" && category.toLowerCase() !== "todas") {
-    const catLower = category.toLowerCase().trim();
-    filtered = filtered.filter(
-      (p) =>
-        p.categoryId.toLowerCase() === catLower ||
-        (p.categorySlug && p.categorySlug.toLowerCase() === catLower),
-    );
-  }
-
-  // 2. Filtro por búsqueda textual (nombre, descripción, marca, categoría)
-  if (query && query.trim() !== "") {
-    const q = query.toLowerCase().trim();
-    filtered = filtered.filter((product) => {
-      const matchName = product.name.toLowerCase().includes(q);
-      const matchDesc = product.description.toLowerCase().includes(q);
-      const matchBrand = product.brand ? product.brand.toLowerCase().includes(q) : false;
-      const matchCategory = product.categoryName
-        ? product.categoryName.toLowerCase().includes(q)
-        : false;
-      const matchSku = product.sku ? product.sku.toLowerCase().includes(q) : false;
-      const matchBadges = product.badges.some((b) => b.toLowerCase().includes(q));
-      return matchName || matchDesc || matchBrand || matchCategory || matchSku || matchBadges;
-    });
-  }
-
-  // 3. Filtro por Marca
-  if (brand) {
-    const selectedBrands = Array.isArray(brand) ? brand : [brand];
-    if (selectedBrands.length > 0 && !selectedBrands.includes("todas")) {
-      filtered = filtered.filter((p) => p.brand && selectedBrands.includes(p.brand));
-    }
-  }
-
-  // 4. Filtro por Tipo de producto: Suelto vs Envasado
-  if (typeof isBulk === "boolean") {
-    filtered = filtered.filter((p) => (isBulk ? !!p.isBulk : !p.isBulk));
-  }
-
-  // 5. Filtro por Ofertas
-  if (onSale) {
-    filtered = filtered.filter((p) => p.originalPrice && p.originalPrice > p.price);
-  }
-
-  // 6. Filtro por Disponibilidad
-  if (inStockOnly) {
-    filtered = filtered.filter((p) => p.inStock);
-  }
-
-  // 7. Filtro por Rango de Precio
-  if (typeof minPrice === "number" && !isNaN(minPrice)) {
-    filtered = filtered.filter((p) => p.price >= minPrice);
-  }
-  if (typeof maxPrice === "number" && !isNaN(maxPrice)) {
-    filtered = filtered.filter((p) => p.price <= maxPrice);
-  }
-
-  // 8. Ordenamiento
-  switch (sortBy) {
-    case "price_asc":
-      filtered.sort((a, b) => a.price - b.price);
-      break;
-    case "price_desc":
-      filtered.sort((a, b) => b.price - a.price);
-      break;
-    case "name_asc":
-      filtered.sort((a, b) => a.name.localeCompare(b.name, "es"));
-      break;
-    case "name_desc":
-      filtered.sort((a, b) => b.name.localeCompare(a.name, "es"));
-      break;
-    case "relevance":
-    default:
-      break;
-  }
-
-  // Categorías con conteos
-  const enrichedAll = allProducts.map(enrichAndSanitize);
-  const categoriesList: CategoryFilterItem[] = mockCategories.map((c) => {
-    const count = enrichedAll.filter(
-      (p) => p.categoryId === c.id || p.categorySlug === c.slug,
-    ).length;
-    return {
-      id: c.id,
-      slug: c.slug,
-      name: c.name,
-      count,
-    };
-  });
-
-  // Marcas con sus conteos
-  const brandCountMap = new Map<string, number>();
-  enrichedAll.forEach((p) => {
-    if (p.brand) {
-      brandCountMap.set(p.brand, (brandCountMap.get(p.brand) || 0) + 1);
-    }
-  });
-
-  const brandsList: BrandFilterItem[] = Array.from(brandCountMap.entries())
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => b.count - a.count);
-
-  // Límites de precio
-  const allPrices = enrichedAll.map((p) => p.price);
-  const priceBounds = {
-    min: Math.min(...allPrices),
-    max: Math.max(...allPrices),
+  const where: Prisma.ProductWhereInput = {
+    erpActive: true,
+    isActive: true,
   };
 
-  const total = filtered.length;
-  const paginated = typeof limit === "number" ? filtered.slice(offset, offset + limit) : filtered;
+  if (category && category.trim() !== "" && category.toLowerCase() !== "todas") {
+    const cleanCat = category.trim();
+    where.category = {
+      is: {
+        OR: [{ id: cleanCat }, { slug: cleanCat }],
+      },
+    };
+  }
+
+  if (query && query.trim() !== "") {
+    const term = query.trim();
+    where.OR = [
+      { name: { contains: term, mode: "insensitive" } },
+      { description: { contains: term, mode: "insensitive" } },
+      { sku: { contains: term, mode: "insensitive" } },
+      { brand: { is: { name: { contains: term, mode: "insensitive" } } } },
+      { category: { is: { name: { contains: term, mode: "insensitive" } } } },
+    ];
+  }
+
+  if (brand) {
+    const selectedBrands = (Array.isArray(brand) ? brand : [brand]).filter(
+      (b) => b && b !== "todas",
+    );
+    if (selectedBrands.length > 0) {
+      where.brand = { is: { name: { in: selectedBrands } } };
+    }
+  }
+
+  if (typeof isBulk === "boolean") {
+    where.isBulk = isBulk;
+  }
+
+  if (onSale) {
+    where.compareAtPrice = { not: null };
+  }
+
+  if (typeof minPrice === "number" && Number.isFinite(minPrice)) {
+    where.price = { ...(where.price as Prisma.FloatFilter | undefined), gte: minPrice };
+  }
+  if (typeof maxPrice === "number" && Number.isFinite(maxPrice)) {
+    where.price = { ...(where.price as Prisma.FloatFilter | undefined), lte: maxPrice };
+  }
+
+  const orderBy: Prisma.ProductOrderByWithRelationInput[] =
+    sortBy === "price_asc"
+      ? [{ price: "asc" }]
+      : sortBy === "price_desc"
+        ? [{ price: "desc" }]
+        : sortBy === "name_asc"
+          ? [{ name: "asc" }]
+          : sortBy === "name_desc"
+            ? [{ name: "desc" }]
+            : [{ isFeatured: "desc" }, { name: "asc" }];
+
+  const [records, categories, brands, priceBounds, reservedMap] = await Promise.all([
+    prisma.product.findMany({ where, include: PRODUCT_INCLUDE, orderBy }),
+    prisma.category.findMany({
+      where: { isActive: true },
+      orderBy: [{ order: "asc" }, { name: "asc" }],
+      include: {
+        _count: { select: { products: { where: { erpActive: true, isActive: true } } } },
+      },
+    }),
+    prisma.brand.findMany({
+      where: { isActive: true },
+      include: {
+        _count: { select: { products: { where: { erpActive: true, isActive: true } } } },
+      },
+    }),
+    prisma.product.aggregate({
+      where: { erpActive: true, isActive: true },
+      _min: { price: true },
+      _max: { price: true },
+    }),
+    getPendingReservedStockMap(),
+  ]);
+
+  let mapped = records.map((record) => mapRecordToProduct(record, reservedMap.get(record.id) || 0));
+  if (inStockOnly) {
+    mapped = mapped.filter((p) => p.inStock);
+  }
+
+  const total = mapped.length;
+  const paginated = typeof limit === "number" ? mapped.slice(offset, offset + limit) : mapped;
 
   return {
     products: paginated,
     total,
-    categories: categoriesList,
-    brands: brandsList,
-    priceBounds,
+    categories: categories.map((c) => ({
+      id: c.id,
+      slug: c.slug,
+      name: c.name,
+      count: c._count.products,
+    })),
+    brands: brands
+      .filter((b) => b._count.products > 0)
+      .map((b) => ({ name: b.name, count: b._count.products }))
+      .sort((a, b) => b.count - a.count),
+    priceBounds: {
+      min: priceBounds._min.price ?? 0,
+      max: priceBounds._max.price ?? 0,
+    },
   };
 }
 
-/**
- * Obtener un producto por su slug o ID sanitizado
- */
 export async function getProductBySlug(slug: string): Promise<Product | null> {
-  const cleanSlug = decodeURIComponent(slug).toLowerCase().trim();
-  const product = allProducts.find(
-    (p) => p.slug.toLowerCase() === cleanSlug || p.id.toLowerCase() === cleanSlug,
-  );
-  if (!product) return null;
-  return enrichAndSanitize(product);
+  const cleanSlug = decodeURIComponent(slug).trim();
+  const [record, reservedMap] = await Promise.all([
+    prisma.product.findFirst({
+      where: {
+        erpActive: true,
+        isActive: true,
+        OR: [{ slug: cleanSlug }, { id: cleanSlug }, { sku: cleanSlug }],
+      },
+      include: PRODUCT_INCLUDE,
+    }),
+    getPendingReservedStockMap(),
+  ]);
+
+  if (!record) return null;
+  return mapRecordToProduct(record, reservedMap.get(record.id) || 0);
 }
 
-/**
- * Obtener productos relacionados
- */
-export async function getRelatedProducts(
-  currentProductId: string,
-  limit: number = 4,
-): Promise<Product[]> {
-  const current = allProducts.find((p) => p.id === currentProductId);
-  if (!current) return allProducts.slice(0, limit).map(enrichAndSanitize);
-
-  const related = allProducts.filter((p) => {
-    if (p.id === currentProductId) return false;
-    return p.categoryId === current.categoryId || (current.brand && p.brand === current.brand);
+export async function getRelatedProducts(currentProductId: string, limit = 4): Promise<Product[]> {
+  const current = await prisma.product.findUnique({
+    where: { id: currentProductId },
+    select: { categoryId: true, brandId: true },
   });
 
-  if (related.length < limit) {
-    const remaining = allProducts.filter((p) => p.id !== currentProductId && !related.includes(p));
-    return [...related, ...remaining].slice(0, limit).map(enrichAndSanitize);
-  }
+  const reservedMap = await getPendingReservedStockMap();
+  const orFilters: Prisma.ProductWhereInput[] = [];
+  if (current?.categoryId) orFilters.push({ categoryId: current.categoryId });
+  if (current?.brandId) orFilters.push({ brandId: current.brandId });
 
-  return related.slice(0, limit).map(enrichAndSanitize);
+  const related = await prisma.product.findMany({
+    where: {
+      erpActive: true,
+      isActive: true,
+      id: { not: currentProductId },
+      ...(orFilters.length > 0 ? { OR: orFilters } : {}),
+    },
+    include: PRODUCT_INCLUDE,
+    take: limit,
+  });
+
+  return related.map((record) => mapRecordToProduct(record, reservedMap.get(record.id) || 0));
 }
 
-/**
- * Obtener todas las categorías públicas
- */
 export async function getAllCategories(): Promise<Category[]> {
-  return mockCategories;
+  const categories = await prisma.category.findMany({
+    where: { isActive: true },
+    orderBy: [{ order: "asc" }, { name: "asc" }],
+    include: {
+      _count: {
+        select: {
+          products: { where: { erpActive: true, isActive: true } },
+        },
+      },
+    },
+  });
+
+  return categories.map((c) => ({
+    id: c.id,
+    slug: c.slug,
+    name: c.name,
+    icon: c.imageUrl || "Package",
+    itemCount: c._count.products,
+    featured: c.order <= 4,
+  }));
 }

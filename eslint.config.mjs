@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "middleware/apollo-agent/dist/**",
+    "middleware/apollo-agent/node_modules/**",
   ]),
 ]);
 

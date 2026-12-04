@@ -1,6 +1,7 @@
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 generator client {
@@ -71,6 +72,7 @@ model Category {
   id            String        @id @default(cuid()) // ID único del rubro en el e-commerce
   name          String                             // Nombre visible (ej: "Limpieza y Químicos", "Piscinas")
   slug          String        @unique              // Texto amigable para la URL (ej: "limpieza-y-quimicos")
+  description   String?       @db.Text             // Descripción comercial del rubro (opcional)
   imageUrl      String?                            // Foto o icono de portada del rubro (opcional)
   order         Int           @default(0)          // Orden de aparición en el menú de la tienda
   isActive      Boolean       @default(true)       // true = visible en la tienda; false = oculto
@@ -86,10 +88,11 @@ model Category {
 }
 
 model SubCategory {
-  id         String    @id @default(cuid()) // ID único del subrubro en el e-commerce
-  name       String                         // Nombre visible (ej: "Cloros", "Desengrasantes")
-  slug       String                         // Texto amigable para la URL (ej: "cloros")
-  order      Int       @default(0)          // Orden de aparición dentro del rubro
+  id          String    @id @default(cuid()) // ID único del subrubro en el e-commerce
+  name        String                         // Nombre visible (ej: "Cloros", "Desengrasantes")
+  slug        String                         // Texto amigable para la URL (ej: "cloros")
+  description String?   @db.Text             // Descripción opcional del subrubro
+  order       Int       @default(0)          // Orden de aparición dentro del rubro
   isActive   Boolean   @default(true)       // true = visible en la tienda; false = oculto
 
   // Código opcional para escalar a futuro si Apollo habilita la tabla de subrubros (ASUB / SCod):
@@ -129,51 +132,64 @@ model Product {
   id                String         @id @default(cuid()) // ID único web del producto
 
   // --- Datos Comerciales Visibles en la Web ---
-  name              String                              // Nombre comercial (en sincronización viene de ADES)
-  slug              String         @unique              // URL amigable (ej: "lavandina-premium-5-lts")
-  description       String?        @db.Text             // Descripción comercial del producto
-  usageInstructions String?        @db.Text             // Modo de uso / instrucciones de dilución
-  warnings          String?        @db.Text             // Advertencias y precauciones de seguridad
-  suitableSurfaces  String?        @db.Text             // Superficies aptas donde se puede aplicar
-  price             Float                               // Precio final de venta directo desde AVENTA (sin cálculos extra)
-  compareAtPrice    Float?                              // Precio anterior tachado (opcional, para mostrar ofertas en la web)
-  unit              String?                             // Presentación o contenido (ej: "Bidón 5L", "2 Lts", "Pack x 3")
-  imageUrl          String?                             // Foto principal del producto (alojada en Supabase Storage)
+  name                  String                              // Nombre comercial visible en la tienda (formateado de ADES y editable en /admin)
+  erpName               String?                             // Nombre original proveniente de Apolo (ADES, solo lectura en /admin)
+  isNameEdited          Boolean        @default(false)      // true = editado manualmente en /admin, Apolo no sobrescribe `name`
+  slug                  String         @unique              // URL amigable (ej: "lavandina-premium-5-lts")
+  description           String?        @db.Text             // Descripción comercial del producto (100% e-commerce)
+  usageInstructions     String?        @db.Text             // Modo de uso / instrucciones de dilución
+  warnings              String?        @db.Text             // Advertencias y precauciones de seguridad
+  suitableSurfaces      String?        @db.Text             // Superficies aptas donde se puede aplicar
+  price                 Float                               // Precio final de venta directo desde AVENTA (sin cálculos extra)
+  compareAtPrice        Float?                              // Precio anterior tachado (opcional, para mostrar ofertas en la web)
+  unit                  String?                             // Presentación o contenido (ej: "Bidón 5L", "2 Lts", "Pack x 3")
+  imageUrl              String?                             // Foto principal del producto (Cloudinary)
+  imagePublicId         String?                             // Public ID de Cloudinary para borrado limpio
 
   // --- Identificadores del ERP Local (Para sincronizar sin duplicar) ---
-  sku               String?        @unique              // Código único en Apollo (viene de ACOD, ej: "0100003")
-  barcode           String?                             // Código de barras (viene de ABARRA)
+  sku                   String?        @unique              // Código único en Apollo (viene de ACOD, ej: "0100003")
+  barcode               String?                             // Código de barras (viene de ABARRA)
 
   // --- Códigos crudos de Apollo (Solo referencia / escalabilidad futura) ---
   // Guardan el ID que viene en Stock_Articulo sin sobrescribir la clasificación elegida en la web:
-  erpRubroCode      String?                             // Código crudo ARUB de Stock_Articulo
-  erpSubrubroCode   String?                             // Código crudo ASUB de Stock_Articulo
-  erpBrandCode      String?                             // Código crudo AMAR de Stock_Articulo
+  erpRubroCode          String?                             // Código crudo ARUB de Stock_Articulo
+  erpSubrubroCode       String?                             // Código crudo ASUB de Stock_Articulo
+  erpBrandCode          String?                             // Código crudo AMAR de Stock_Articulo
 
-  // --- Control de Stock Flexible (Resuelve sueltos vs envasados desde la web) ---
-  stock             Int            @default(0)          // Existencia física (viene de AEXIS en Apollo)
-  trackStock        Boolean        @default(false)      // false = no frena compra (ej: sueltos o stock condicional); true = frena si stock <= 0
-  isBulk            Boolean        @default(false)      // true = producto a granel/suelto (los dueños lo marcan en /admin)
+  // --- Control de Stock (Solo lectura desde Apolo) ---
+  stock                 Int            @default(0)          // Existencia física (viene de AEXIS en Apollo, normalizada >= 0)
+  stockWithoutValidData Boolean        @default(false)      // true = en Apolo llegó stock <= 0
+  trackStock            Boolean        @default(false)      // false = no frena compra (ej: sueltos o stock sin ordenar); true = valida disponible
+  isBulk                Boolean        @default(false)      // true = producto a granel/suelto (los dueños lo marcan en /admin)
 
-  // --- Control de Publicación (Soberanía Web) ---
-  isActive          Boolean        @default(true)       // true = publicado en la tienda (por defecto entran activos); false = oculto
+  // --- Control de Publicación (Doble baja lógica: Apolo + E-commerce) ---
+  erpActive             Boolean        @default(true)       // Controlado por Apolo (ADESACT = 0 && ANOVENTA = 0 y no eliminado)
+  isActive              Boolean        @default(true)       // Controlado en /admin (baja lógica propia del e-commerce)
+  isFeatured            Boolean        @default(false)      // Producto destacado en la tienda
+  lastSyncedAt          DateTime?                           // Última vez sincronizado desde Apolo
 
   // --- Clasificación del E-commerce e Imágenes ---
-  categoryId        String?                             // Rubro asignado desde el e-commerce
-  category          Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  subCategoryId     String?                             // Subrubro asignado desde el e-commerce
-  subCategory       SubCategory?   @relation(fields: [subCategoryId], references: [id], onDelete: SetNull)
-  brandId           String?                             // Marca asignada desde el e-commerce
-  brand             Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
-  images            ProductImage[]                      // Galería de fotos secundarias del producto
+  categoryId            String?                             // Rubro asignado desde el e-commerce
+  category              Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  subCategoryId         String?                             // Subrubro asignado desde el e-commerce
+  subCategory           SubCategory?   @relation(fields: [subCategoryId], references: [id], onDelete: SetNull)
+  brandId               String?                             // Marca asignada desde el e-commerce
+  brand                 Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  images                ProductImage[]                      // Galería de fotos secundarias del producto
 
-  createdAt         DateTime       @default(now())      // Fecha de creación
-  updatedAt         DateTime       @updatedAt           // Fecha de última modificación
+  createdAt             DateTime       @default(now())      // Fecha de creación
+  updatedAt             DateTime       @updatedAt           // Fecha de última modificación
+
+  @@index([erpActive, isActive])
+  @@index([categoryId])
+  @@index([subCategoryId])
+  @@index([brandId])
 }
 
 model ProductImage {
   id        String   @id @default(cuid()) // ID de la imagen adicional
-  url       String                        // Enlace público de la foto en Supabase Storage
+  url       String                        // Enlace público de la foto en Cloudinary
+  publicId  String?                       // Public ID en Cloudinary para borrado limpio
   alt       String?                       // Texto descriptivo para accesibilidad y SEO
   order     Int      @default(0)          // Orden en la galería de fotos (1, 2, 3...)
   
@@ -214,6 +230,8 @@ model Order {
 
   createdAt       DateTime     @default(now())      // Fecha y hora en que se creó el pedido
   updatedAt       DateTime     @updatedAt
+
+  @@index([status])
 }
 
 // =========================================================================
@@ -259,4 +277,41 @@ model SiteConfig {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// =========================================================================
+// 7. PROMOCIONES POR PRODUCTO / RUBRO Y LOGS DE SINCRONIZACIÓN
+// =========================================================================
+
+model Discount {
+  id         String    @id @default(cuid())
+  name       String
+  targetType String    // "PRODUCT" | "CATEGORY"
+  targetId   String
+  type       String    // "PERCENTAGE" | "FIXED_PRICE"
+  value      Float
+  startsAt   DateTime?
+  endsAt     DateTime?
+  isActive   Boolean   @default(true)
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([targetType, targetId, isActive])
+}
+
+model SyncLog {
+  id               String   @id @default(cuid())
+  trigger          String   @default("AUTO")    // "AUTO" | "CLI"
+  status           String   @default("SUCCESS") // "SUCCESS" | "PARTIAL" | "ERROR"
+  totalRead        Int      @default(0)
+  createdCount     Int      @default(0)
+  updatedCount     Int      @default(0)
+  deactivatedCount Int      @default(0)
+  durationMs       Int      @default(0)
+  errorMessage     String?  @db.Text
+
+  createdAt        DateTime @default(now())
+
+  @@index([createdAt])
 }

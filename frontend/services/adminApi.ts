@@ -1,0 +1,568 @@
+import type {
+  AdminDiscount,
+  AdminMarca,
+  AdminProduct,
+  AdminRubro,
+  AdminSubrubro,
+  AdminSyncLog,
+} from "@/frontend/context/AdminCatalogContext";
+
+interface ApiCategoryItem {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  order: number;
+  isActive: boolean;
+  productCount?: number;
+}
+
+interface ApiSubCategoryItem {
+  id: string;
+  categoryId: string;
+  name: string;
+  slug: string;
+  description?: string;
+  order: number;
+  isActive: boolean;
+  productCount?: number;
+}
+
+interface ApiBrandItem {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl?: string | null;
+  isActive: boolean;
+  productCount?: number;
+}
+
+interface ApiProductImageItem {
+  url: string;
+  publicId?: string | null;
+}
+
+interface ApiProductItem {
+  id: string;
+  sku?: string | null;
+  barcode?: string | null;
+  erpName?: string | null;
+  name: string;
+  description?: string | null;
+  usageInstructions?: string | null;
+  warnings?: string | null;
+  suitableSurfaces?: string | null;
+  unit?: string | null;
+  price: number;
+  stock: number;
+  stockWithoutValidData?: boolean;
+  isBulk: boolean;
+  categoryId?: string | null;
+  subCategoryId?: string | null;
+  brandId?: string | null;
+  imageUrl?: string | null;
+  imagePublicId?: string | null;
+  images?: ApiProductImageItem[];
+  isActive: boolean;
+  erpActive?: boolean;
+  isFeatured?: boolean;
+  lastSyncedAt?: string | null;
+}
+
+interface ApiSyncLogItem {
+  id: string;
+  trigger: string;
+  status: string;
+  totalRead: number;
+  createdCount: number;
+  updatedCount: number;
+  deactivatedCount: number;
+  durationMs: number;
+  errorMessage?: string | null;
+  createdAt: string;
+}
+
+function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(
+    date.getHours(),
+  )}:${pad(date.getMinutes())}`;
+}
+
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers || {}),
+    },
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message =
+      typeof (data as { error?: unknown }).error === "string"
+        ? (data as { error: string }).error
+        : `Error HTTP ${response.status}`;
+    throw new Error(message);
+  }
+  return data as T;
+}
+
+export function mapApiProductToAdmin(item: ApiProductItem): AdminProduct {
+  const imagenes: string[] = [];
+  const imagePublicIds: Record<string, string> = {};
+
+  if (item.imageUrl) {
+    imagenes.push(item.imageUrl);
+    if (item.imagePublicId) {
+      imagePublicIds[item.imageUrl] = item.imagePublicId;
+    }
+  }
+  for (const img of item.images || []) {
+    if (img.url && !imagenes.includes(img.url)) {
+      imagenes.push(img.url);
+    }
+    if (img.url && img.publicId) {
+      imagePublicIds[img.url] = img.publicId;
+    }
+  }
+
+  return {
+    id: item.id,
+    sku: item.sku || "",
+    barcode: item.barcode || "",
+    nombreOriginalSistema: item.erpName || "",
+    nombre: item.name,
+    descripcion: item.description || "",
+    modoDeUso: item.usageInstructions || "",
+    advertencias: item.warnings || "",
+    superficiesAptas: item.suitableSurfaces || "",
+    presentacion: item.unit || "",
+    precioSistema: item.price,
+    stock: item.stock,
+    stockSinDato: Boolean(item.stockWithoutValidData),
+    esSuelto: item.isBulk,
+    rubroId: item.categoryId || "",
+    subrubroId: item.subCategoryId || undefined,
+    marcaId: item.brandId || undefined,
+    imagenes,
+    imagePublicIds,
+    activo: item.isActive,
+    erpActive: item.erpActive ?? true,
+    destacado: Boolean(item.isFeatured),
+    sincronizado: Boolean(item.lastSyncedAt || item.erpName),
+    ventas30d: 0,
+    consultas30d: 0,
+  };
+}
+
+export function mapApiSyncLogToAdmin(log: ApiSyncLogItem): AdminSyncLog {
+  const resultado: AdminSyncLog["resultado"] =
+    log.status === "ERROR" ? "Con avisos" : log.status === "PARTIAL" ? "Con avisos" : "Completada";
+
+  const detailParts: string[] = [];
+  if (log.totalRead > 0) detailParts.push(`${log.totalRead} leídos en Apolo`);
+  if (log.deactivatedCount > 0) detailParts.push(`${log.deactivatedCount} desactivados`);
+  if (log.durationMs > 0) detailParts.push(`${(log.durationMs / 1000).toFixed(1)}s`);
+  if (log.errorMessage) detailParts.push(log.errorMessage);
+
+  return {
+    id: log.id,
+    fecha: formatDateTime(log.createdAt),
+    resultado,
+    nuevos: log.createdCount,
+    actualizados: log.updatedCount,
+    conAviso: log.status === "ERROR" ? 1 : log.deactivatedCount,
+    detalleAviso: detailParts.join(" · ") || "Sin avisos.",
+  };
+}
+
+export async function fetchAdminCatalogSnapshot(): Promise<{
+  rubros: AdminRubro[];
+  subrubros: AdminSubrubro[];
+  marcas: AdminMarca[];
+  productos: AdminProduct[];
+  syncLogs: AdminSyncLog[];
+}> {
+  const [catRes, subRes, brandRes, prodRes, logRes] = await Promise.all([
+    fetchJson<{ categories: ApiCategoryItem[] }>("/api/admin/categories"),
+    fetchJson<{ subCategories: ApiSubCategoryItem[] }>("/api/admin/subcategories"),
+    fetchJson<{ brands: ApiBrandItem[] }>("/api/admin/brands"),
+    fetchJson<{ products: ApiProductItem[] }>("/api/admin/products?limit=500"),
+    fetchJson<{ logs: ApiSyncLogItem[] }>("/api/sync/logs").catch(() => ({ logs: [] })),
+  ]);
+
+  return {
+    rubros: catRes.categories.map((c) => ({
+      id: c.id,
+      nombre: c.name,
+      slug: c.slug,
+      descripcion: c.description || "",
+      orden: c.order,
+      activo: c.isActive,
+      cantidadProductos: c.productCount ?? 0,
+    })),
+    subrubros: subRes.subCategories.map((s) => ({
+      id: s.id,
+      rubroId: s.categoryId,
+      nombre: s.name,
+      slug: s.slug,
+      descripcion: s.description || "",
+      orden: s.order,
+      activo: s.isActive,
+      cantidadProductos: s.productCount ?? 0,
+    })),
+    marcas: brandRes.brands.map((b) => ({
+      id: b.id,
+      nombre: b.name,
+      slug: b.slug,
+      logoUrl: b.logoUrl || "",
+      activo: b.isActive,
+      cantidadProductos: b.productCount ?? 0,
+    })),
+    productos: prodRes.products.map(mapApiProductToAdmin),
+    syncLogs: logRes.logs.map(mapApiSyncLogToAdmin),
+  };
+}
+
+interface ApiPublicDiscountItem {
+  id: string;
+  name: string;
+  targetType: string;
+  targetId: string;
+  type: string;
+  value: number;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  isActive: boolean;
+}
+
+export async function fetchPublicCatalogSnapshot(): Promise<{
+  rubros: AdminRubro[];
+  subrubros: AdminSubrubro[];
+  marcas: AdminMarca[];
+  productos: AdminProduct[];
+  descuentos: AdminDiscount[];
+}> {
+  const res = await fetchJson<{
+    categories: ApiCategoryItem[];
+    subCategories: ApiSubCategoryItem[];
+    brands: ApiBrandItem[];
+    products: ApiProductItem[];
+    discounts: ApiPublicDiscountItem[];
+  }>("/api/catalog");
+
+  return {
+    rubros: res.categories.map((c) => ({
+      id: c.id,
+      nombre: c.name,
+      slug: c.slug,
+      descripcion: c.description || "",
+      orden: c.order,
+      activo: c.isActive,
+      cantidadProductos: c.productCount ?? 0,
+    })),
+    subrubros: res.subCategories.map((s) => ({
+      id: s.id,
+      rubroId: s.categoryId,
+      nombre: s.name,
+      slug: s.slug,
+      descripcion: s.description || "",
+      orden: s.order,
+      activo: s.isActive,
+      cantidadProductos: s.productCount ?? 0,
+    })),
+    marcas: res.brands.map((b) => ({
+      id: b.id,
+      nombre: b.name,
+      slug: b.slug,
+      logoUrl: b.logoUrl || "",
+      activo: b.isActive,
+      cantidadProductos: b.productCount ?? 0,
+    })),
+    productos: res.products.map(mapApiProductToAdmin),
+    descuentos: (res.discounts || []).map((d) => ({
+      id: d.id,
+      nombre: d.name,
+      aplicaA: d.targetType === "CATEGORY" ? "RUBRO" : "PRODUCTO",
+      targetId: d.targetId,
+      tipo: d.type === "FIXED_PRICE" ? "PRECIO_FIJO" : "PORCENTAJE",
+      valor: d.value,
+      fechaInicio: d.startsAt ? d.startsAt.slice(0, 10) : "",
+      fechaFin: d.endsAt ? d.endsAt.slice(0, 10) : "",
+      activo: d.isActive,
+    })),
+  };
+}
+
+export async function fetchSyncLogsSnapshot(): Promise<AdminSyncLog[]> {
+  const res = await fetchJson<{ logs: ApiSyncLogItem[] }>("/api/sync/logs");
+  return res.logs.map(mapApiSyncLogToAdmin);
+}
+
+export async function persistAdminCategory(
+  data: Omit<AdminRubro, "id" | "slug" | "cantidadProductos"> & { id?: string },
+): Promise<AdminRubro> {
+  const payload = {
+    name: data.nombre.trim(),
+    description: data.descripcion?.trim() || null,
+    order: data.orden,
+    isActive: data.activo,
+  };
+
+  if (data.id) {
+    const res = await fetchJson<{ category: ApiCategoryItem }>(`/api/admin/categories/${data.id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+    return {
+      id: res.category.id,
+      nombre: res.category.name,
+      slug: res.category.slug,
+      descripcion: res.category.description || "",
+      orden: res.category.order,
+      activo: res.category.isActive,
+      cantidadProductos: 0,
+    };
+  }
+
+  const res = await fetchJson<{ category: ApiCategoryItem }>("/api/admin/categories", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return {
+    id: res.category.id,
+    nombre: res.category.name,
+    slug: res.category.slug,
+    descripcion: res.category.description || "",
+    orden: res.category.order,
+    activo: res.category.isActive,
+    cantidadProductos: 0,
+  };
+}
+
+export async function patchAdminCategoryStatus(id: string, isActive: boolean): Promise<void> {
+  await fetchJson(`/api/admin/categories/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ isActive }),
+  });
+}
+
+export async function removeAdminCategory(id: string): Promise<void> {
+  await fetchJson(`/api/admin/categories/${id}`, { method: "DELETE" });
+}
+
+export async function persistAdminSubCategory(
+  data: Omit<AdminSubrubro, "id" | "slug" | "cantidadProductos"> & { id?: string },
+): Promise<AdminSubrubro> {
+  const payload = {
+    categoryId: data.rubroId,
+    name: data.nombre.trim(),
+    description: data.descripcion?.trim() || null,
+    order: data.orden,
+    isActive: data.activo,
+  };
+
+  if (data.id) {
+    const res = await fetchJson<{ subCategory: ApiSubCategoryItem }>(
+      `/api/admin/subcategories/${data.id}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      },
+    );
+    return {
+      id: res.subCategory.id,
+      rubroId: res.subCategory.categoryId,
+      nombre: res.subCategory.name,
+      slug: res.subCategory.slug,
+      descripcion: res.subCategory.description || "",
+      orden: res.subCategory.order,
+      activo: res.subCategory.isActive,
+      cantidadProductos: 0,
+    };
+  }
+
+  const res = await fetchJson<{ subCategory: ApiSubCategoryItem }>("/api/admin/subcategories", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return {
+    id: res.subCategory.id,
+    rubroId: res.subCategory.categoryId,
+    nombre: res.subCategory.name,
+    slug: res.subCategory.slug,
+    descripcion: res.subCategory.description || "",
+    orden: res.subCategory.order,
+    activo: res.subCategory.isActive,
+    cantidadProductos: 0,
+  };
+}
+
+export async function patchAdminSubCategoryStatus(id: string, isActive: boolean): Promise<void> {
+  await fetchJson(`/api/admin/subcategories/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ isActive }),
+  });
+}
+
+export async function removeAdminSubCategory(id: string): Promise<void> {
+  await fetchJson(`/api/admin/subcategories/${id}`, { method: "DELETE" });
+}
+
+export async function persistAdminBrand(
+  data: Omit<AdminMarca, "id" | "slug" | "cantidadProductos"> & { id?: string },
+): Promise<AdminMarca> {
+  const payload = {
+    name: data.nombre.trim(),
+    logoUrl: data.logoUrl?.trim() || null,
+    isActive: data.activo,
+  };
+
+  if (data.id) {
+    const res = await fetchJson<{ brand: ApiBrandItem }>(`/api/admin/brands/${data.id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+    return {
+      id: res.brand.id,
+      nombre: res.brand.name,
+      slug: res.brand.slug,
+      logoUrl: res.brand.logoUrl || "",
+      activo: res.brand.isActive,
+      cantidadProductos: 0,
+    };
+  }
+
+  const res = await fetchJson<{ brand: ApiBrandItem }>("/api/admin/brands", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return {
+    id: res.brand.id,
+    nombre: res.brand.name,
+    slug: res.brand.slug,
+    logoUrl: res.brand.logoUrl || "",
+    activo: res.brand.isActive,
+    cantidadProductos: 0,
+  };
+}
+
+export async function patchAdminBrandStatus(id: string, isActive: boolean): Promise<void> {
+  await fetchJson(`/api/admin/brands/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ isActive }),
+  });
+}
+
+export async function removeAdminBrand(id: string): Promise<void> {
+  await fetchJson(`/api/admin/brands/${id}`, { method: "DELETE" });
+}
+
+export async function persistAdminProduct(
+  data: Omit<AdminProduct, "id" | "ventas30d" | "consultas30d"> & { id?: string },
+): Promise<AdminProduct> {
+  const images = data.imagenes.map((url) => ({
+    url,
+    publicId: data.imagePublicIds?.[url] ?? null,
+    alt: data.nombre.trim(),
+  }));
+
+  if (data.id) {
+    const res = await fetchJson<{ product: ApiProductItem }>(`/api/admin/products/${data.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        name: data.nombre.trim(),
+        barcode: data.barcode.trim() || null,
+        unit: data.presentacion?.trim() || null,
+        description: data.descripcion.trim() || null,
+        usageInstructions: data.modoDeUso?.trim() || null,
+        warnings: data.advertencias?.trim() || null,
+        suitableSurfaces: data.superficiesAptas?.trim() || null,
+        categoryId: data.rubroId || null,
+        subCategoryId: data.subrubroId || null,
+        brandId: data.marcaId || null,
+        isBulk: data.esSuelto,
+        isActive: data.activo,
+        isFeatured: data.destacado,
+        images,
+      }),
+    });
+    return mapApiProductToAdmin(res.product);
+  }
+
+  const res = await fetchJson<{ product: ApiProductItem }>("/api/admin/products", {
+    method: "POST",
+    body: JSON.stringify({
+      name: data.nombre.trim(),
+      sku: data.sku.trim() || null,
+      barcode: data.barcode.trim() || null,
+      price: Number(data.precioSistema) || 0,
+      unit: data.presentacion?.trim() || null,
+      description: data.descripcion.trim() || null,
+      usageInstructions: data.modoDeUso?.trim() || null,
+      warnings: data.advertencias?.trim() || null,
+      suitableSurfaces: data.superficiesAptas?.trim() || null,
+      categoryId: data.rubroId || null,
+      subCategoryId: data.subrubroId || null,
+      brandId: data.marcaId || null,
+      isBulk: data.esSuelto,
+      isActive: data.activo,
+      isFeatured: data.destacado,
+      images,
+    }),
+  });
+  return mapApiProductToAdmin(res.product);
+}
+
+export async function deactivateAdminProduct(id: string): Promise<void> {
+  await fetchJson(`/api/admin/products/${id}`, { method: "DELETE" });
+}
+
+export async function uploadImageDirectlyToCloudinary(
+  file: File,
+): Promise<{ url: string; publicId: string }> {
+  const sign = await fetchJson<{
+    apiKey: string;
+    timestamp: number;
+    folder: string;
+    signature: string;
+    uploadUrl: string;
+  }>("/api/admin/upload-signature", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("api_key", sign.apiKey);
+  formData.append("timestamp", String(sign.timestamp));
+  formData.append("folder", sign.folder);
+  formData.append("signature", sign.signature);
+
+  const uploadResponse = await fetch(sign.uploadUrl, {
+    method: "POST",
+    body: formData,
+  });
+
+  if (!uploadResponse.ok) {
+    throw new Error("No se pudo subir la imagen a Cloudinary");
+  }
+
+  const uploaded = (await uploadResponse.json()) as {
+    secure_url?: string;
+    public_id?: string;
+  };
+
+  if (!uploaded.secure_url || !uploaded.public_id) {
+    throw new Error("Respuesta inválida de Cloudinary");
+  }
+
+  return {
+    url: uploaded.secure_url,
+    publicId: uploaded.public_id,
+  };
+}

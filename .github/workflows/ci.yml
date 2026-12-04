@@ -27,6 +27,7 @@ jobs:
     env:
       # Placeholder values so Prisma validation and Next.js static build run without production secrets
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
       AUTH_SECRET: ci-placeholder-secret-for-build-only
 
     steps:

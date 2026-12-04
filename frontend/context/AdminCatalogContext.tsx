@@ -10,6 +10,24 @@ import {
   saveStoredProductViews,
   countProductViewsInPeriod,
 } from "@/frontend/utils/store";
+import { DATA_SOURCE } from "@/frontend/services/storeData";
+import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
+import {
+  deactivateAdminProduct,
+  fetchAdminCatalogSnapshot,
+  fetchPublicCatalogSnapshot,
+  fetchSyncLogsSnapshot,
+  patchAdminBrandStatus,
+  patchAdminCategoryStatus,
+  patchAdminSubCategoryStatus,
+  persistAdminBrand,
+  persistAdminCategory,
+  persistAdminProduct,
+  persistAdminSubCategory,
+  removeAdminBrand,
+  removeAdminCategory,
+  removeAdminSubCategory,
+} from "@/frontend/services/adminApi";
 
 // ============================================================================
 // Tipos de Datos del Panel Administrativo
@@ -64,7 +82,9 @@ export interface AdminProduct {
   subrubroId?: string;
   marcaId?: string;
   imagenes: string[];
+  imagePublicIds?: Record<string, string>;
   activo: boolean;
+  erpActive?: boolean;
   destacado: boolean;
   sincronizado: boolean;
   posibleDuplicadoSku?: string;
@@ -1213,18 +1233,55 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   const lastToastRef = useRef<{ title: string; time: number } | null>(null);
 
   useEffect(() => {
-    const rafId = requestAnimationFrame(() => {
+    let cancelled = false;
+
+    const hydrate = async () => {
       const loaded = loadInitialState();
-      setRubros(loaded.rubros);
-      setSubrubros(loaded.subrubros);
-      setMarcas(loaded.marcas);
-      setProductos(loaded.productos);
       setDescuentos(loaded.descuentos);
       setPedidos(loaded.pedidos);
       setClientes(loaded.clientes);
       setConsultas(loaded.consultas);
-      setSyncLogs(loaded.syncLogs);
       setStoreConfig(loaded.storeConfig);
+
+      if (DATA_SOURCE === "api") {
+        const isAdminRoute =
+          typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
+
+        try {
+          if (isAdminRoute) {
+            const snapshot = await fetchAdminCatalogSnapshot();
+            if (cancelled) return;
+            setRubros(snapshot.rubros);
+            setSubrubros(snapshot.subrubros);
+            setMarcas(snapshot.marcas);
+            setProductos(snapshot.productos);
+            setSyncLogs(snapshot.syncLogs);
+          } else {
+            const publicSnapshot = await fetchPublicCatalogSnapshot();
+            if (cancelled) return;
+            setRubros(publicSnapshot.rubros);
+            setSubrubros(publicSnapshot.subrubros);
+            setMarcas(publicSnapshot.marcas);
+            setProductos(publicSnapshot.productos);
+            setDescuentos(publicSnapshot.descuentos);
+            setSyncLogs([]);
+          }
+        } catch (error) {
+          console.error("No se pudo cargar el catálogo desde la API:", error);
+          if (cancelled) return;
+          setRubros([]);
+          setSubrubros([]);
+          setMarcas([]);
+          setProductos([]);
+          setSyncLogs([]);
+        }
+      } else {
+        setRubros(loaded.rubros);
+        setSubrubros(loaded.subrubros);
+        setMarcas(loaded.marcas);
+        setProductos(loaded.productos);
+        setSyncLogs(loaded.syncLogs);
+      }
 
       const storedViews = getStoredProductViews();
       if (storedViews.length > 0) {
@@ -1234,8 +1291,10 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         saveStoredProductViews(seeded);
         setProductViews(seeded);
       }
-      setIsHydrated(true);
-    });
+      if (!cancelled) setIsHydrated(true);
+    };
+
+    void hydrate();
 
     const handleViewsUpdate = () => {
       setProductViews(getStoredProductViews());
@@ -1244,14 +1303,14 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     window.addEventListener("storage", handleViewsUpdate);
 
     return () => {
-      cancelAnimationFrame(rafId);
+      cancelled = true;
       window.removeEventListener("product-views-updated", handleViewsUpdate);
       window.removeEventListener("storage", handleViewsUpdate);
     };
   }, []);
 
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!isHydrated || DATA_SOURCE === "api") return;
     try {
       localStorage.setItem(
         STORAGE_KEY,
@@ -1317,6 +1376,22 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   const saveRubro = async (
     data: Omit<AdminRubro, "id" | "slug" | "cantidadProductos"> & { id?: string },
   ) => {
+    if (DATA_SOURCE === "api") {
+      const saved = await persistAdminCategory(data);
+      if (data.id) {
+        setRubros((prev) =>
+          prev.map((r) =>
+            r.id === data.id ? { ...saved, cantidadProductos: r.cantidadProductos } : r,
+          ),
+        );
+        showToast("Rubro guardado");
+      } else {
+        setRubros((prev) => [...prev, saved]);
+        showToast("Rubro creado");
+      }
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 300));
     const slug = slugify(data.nombre);
 
@@ -1355,6 +1430,12 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     if (!target) return;
     const nextState = !target.activo;
     setRubros((prev) => prev.map((r) => (r.id === id ? { ...r, activo: nextState } : r)));
+    if (DATA_SOURCE === "api") {
+      void patchAdminCategoryStatus(id, nextState).catch(() => {
+        setRubros((prev) => prev.map((r) => (r.id === id ? { ...r, activo: target.activo } : r)));
+        showToast("No se pudo actualizar el estado del rubro", "warning");
+      });
+    }
     showToast(
       nextState ? `Rubro "${target.nombre}" visible` : `Rubro "${target.nombre}" oculto`,
       "info",
@@ -1362,10 +1443,18 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   };
 
   const deleteRubro = async (id: string) => {
+    const target = rubros.find((r) => r.id === id);
+    if (DATA_SOURCE === "api") {
+      await removeAdminCategory(id);
+      setRubros((prev) => prev.filter((r) => r.id !== id));
+      setSubrubros((prev) => prev.filter((s) => s.rubroId !== id));
+      showToast(target ? `Rubro "${target.nombre}" eliminado` : "Rubro eliminado", "warning");
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 250));
     const previousRubros = [...rubros];
     const previousSubrubros = [...subrubros];
-    const target = rubros.find((r) => r.id === id);
     setRubros((prev) => prev.filter((r) => r.id !== id));
     setSubrubros((prev) => prev.filter((s) => s.rubroId !== id));
     showToast(target ? `Rubro "${target.nombre}" eliminado` : "Rubro eliminado", "warning", () => {
@@ -1378,6 +1467,22 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   const saveSubrubro = async (
     data: Omit<AdminSubrubro, "id" | "slug" | "cantidadProductos"> & { id?: string },
   ) => {
+    if (DATA_SOURCE === "api") {
+      const saved = await persistAdminSubCategory(data);
+      if (data.id) {
+        setSubrubros((prev) =>
+          prev.map((s) =>
+            s.id === data.id ? { ...saved, cantidadProductos: s.cantidadProductos } : s,
+          ),
+        );
+        showToast("Subrubro guardado");
+      } else {
+        setSubrubros((prev) => [...prev, saved]);
+        showToast("Subrubro creado");
+      }
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 300));
     const slug = slugify(data.nombre);
 
@@ -1418,6 +1523,14 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     if (!target) return;
     const nextState = !target.activo;
     setSubrubros((prev) => prev.map((s) => (s.id === id ? { ...s, activo: nextState } : s)));
+    if (DATA_SOURCE === "api") {
+      void patchAdminSubCategoryStatus(id, nextState).catch(() => {
+        setSubrubros((prev) =>
+          prev.map((s) => (s.id === id ? { ...s, activo: target.activo } : s)),
+        );
+        showToast("No se pudo actualizar el estado del subrubro", "warning");
+      });
+    }
     showToast(
       nextState ? `Subrubro "${target.nombre}" visible` : `Subrubro "${target.nombre}" oculto`,
       "info",
@@ -1425,9 +1538,16 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   };
 
   const deleteSubrubro = async (id: string) => {
+    const target = subrubros.find((s) => s.id === id);
+    if (DATA_SOURCE === "api") {
+      await removeAdminSubCategory(id);
+      setSubrubros((prev) => prev.filter((s) => s.id !== id));
+      showToast(target ? `Subrubro "${target.nombre}" eliminado` : "Subrubro eliminado", "warning");
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 250));
     const previousSubrubros = [...subrubros];
-    const target = subrubros.find((s) => s.id === id);
     setSubrubros((prev) => prev.filter((s) => s.id !== id));
     showToast(
       target ? `Subrubro "${target.nombre}" eliminado` : "Subrubro eliminado",
@@ -1440,6 +1560,22 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   const saveMarca = async (
     data: Omit<AdminMarca, "id" | "slug" | "cantidadProductos"> & { id?: string },
   ) => {
+    if (DATA_SOURCE === "api") {
+      const saved = await persistAdminBrand(data);
+      if (data.id) {
+        setMarcas((prev) =>
+          prev.map((m) =>
+            m.id === data.id ? { ...saved, cantidadProductos: m.cantidadProductos } : m,
+          ),
+        );
+        showToast("Marca guardada");
+      } else {
+        setMarcas((prev) => [saved, ...prev]);
+        showToast("Marca creada");
+      }
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 300));
     const slug = slugify(data.nombre);
 
@@ -1477,12 +1613,25 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     if (!target) return;
     const nextState = !target.activo;
     setMarcas((prev) => prev.map((m) => (m.id === id ? { ...m, activo: nextState } : m)));
+    if (DATA_SOURCE === "api") {
+      void patchAdminBrandStatus(id, nextState).catch(() => {
+        setMarcas((prev) => prev.map((m) => (m.id === id ? { ...m, activo: target.activo } : m)));
+        showToast("No se pudo actualizar el estado de la marca", "warning");
+      });
+    }
   };
 
   const deleteMarca = async (id: string) => {
+    const target = marcas.find((m) => m.id === id);
+    if (DATA_SOURCE === "api") {
+      await removeAdminBrand(id);
+      setMarcas((prev) => prev.filter((m) => m.id !== id));
+      showToast(target ? `Marca "${target.nombre}" eliminada` : "Marca eliminada", "warning");
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 250));
     const previousMarcas = [...marcas];
-    const target = marcas.find((m) => m.id === id);
     setMarcas((prev) => prev.filter((m) => m.id !== id));
     showToast(target ? `Marca "${target.nombre}" eliminada` : "Marca eliminada", "warning", () =>
       setMarcas(previousMarcas),
@@ -1493,6 +1642,18 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   const saveProducto = async (
     data: Omit<AdminProduct, "id" | "ventas30d" | "consultas30d"> & { id?: string },
   ) => {
+    if (DATA_SOURCE === "api") {
+      const saved = await persistAdminProduct(data);
+      if (data.id) {
+        setProductos((prev) => prev.map((p) => (p.id === data.id ? saved : p)));
+        showToast("Producto guardado");
+      } else {
+        setProductos((prev) => [saved, ...prev]);
+        showToast("Producto creado");
+      }
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 300));
     const hasValidPrice = Number(data.precioSistema) > 0;
     const finalActivo = hasValidPrice ? data.activo : false;
@@ -1540,9 +1701,19 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   };
 
   const deleteProducto = async (id: string) => {
+    const target = productos.find((p) => p.id === id);
+    if (DATA_SOURCE === "api") {
+      await deactivateAdminProduct(id);
+      setProductos((prev) => prev.map((p) => (p.id === id ? { ...p, activo: false } : p)));
+      showToast(
+        target ? `Producto "${target.nombre}" desactivado en la tienda` : "Producto desactivado",
+        "warning",
+      );
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 250));
     const previous = [...productos];
-    const target = productos.find((p) => p.id === id);
     setProductos((prev) => prev.filter((p) => p.id !== id));
     showToast(
       target ? `Producto "${target.nombre}" eliminado` : "Producto eliminado",
@@ -1553,9 +1724,22 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
 
   const markProductsAsSuelto = (productIds: string[]) => {
     if (productIds.length === 0) return;
+    if (DATA_SOURCE === "api") {
+      const targets = productos.filter((p) => productIds.includes(p.id));
+      void Promise.all(
+        targets.map((prod) =>
+          persistAdminProduct({
+            ...prod,
+            esSuelto: true,
+          }),
+        ),
+      ).catch(() => {
+        showToast("No se pudieron actualizar algunos productos sueltos", "warning");
+      });
+    }
     setProductos((prev) =>
       prev.map((p) =>
-        productIds.includes(p.id) ? { ...p, esSuelto: true, stock: 0, stockSinDato: false } : p,
+        productIds.includes(p.id) ? { ...p, esSuelto: true, stockSinDato: false } : p,
       ),
     );
     showToast(
@@ -1659,46 +1843,35 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     showToast("Estado de la consulta actualizado", "info");
   };
 
-  // --- Sincronización ---
+  // --- Sincronización (Recarga logs reales desde PostgreSQL cuando DATA_SOURCE === "api") ---
   const runSyncNow = async () => {
     if (isSyncing) return;
     setIsSyncing(true);
-    await new Promise((resolve) => setTimeout(resolve, 1400));
 
-    const now = new Date();
-    const pad = (n: number) => n.toString().padStart(2, "0");
-    const formattedDate = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(
-      now.getHours(),
-    )}:${pad(now.getMinutes())}`;
+    if (DATA_SOURCE === "api") {
+      try {
+        const [freshLogs, snapshot] = await Promise.all([
+          fetchSyncLogsSnapshot(),
+          fetchAdminCatalogSnapshot(),
+        ]);
+        setSyncLogs(freshLogs);
+        setProductos(snapshot.productos);
+        setRubros(snapshot.rubros);
+        setSubrubros(snapshot.subrubros);
+        setMarcas(snapshot.marcas);
+        showToast("Logs de sincronización actualizados", "info");
+      } catch (error) {
+        console.error("Error refreshing sync logs:", error);
+        showToast("No se pudieron actualizar los logs", "warning");
+      } finally {
+        setIsSyncing(false);
+      }
+      return;
+    }
 
-    const sinStockValido = productos.filter((p) => !p.esSuelto && p.stockSinDato);
-    const avisosProductos: AdminSyncNotice[] = sinStockValido.map((p) => ({
-      productId: p.id,
-      productName: p.nombre,
-      mensaje: "Llegó sin stock válido (nulo o negativo).",
-    }));
-
-    const newLog: AdminSyncLog = {
-      id: `sync-${Date.now()}`,
-      fecha: formattedDate,
-      resultado: avisosProductos.length > 0 ? "Con avisos" : "Completada",
-      nuevos: 0,
-      actualizados: productos.length,
-      conAviso: avisosProductos.length,
-      detalleAviso:
-        avisosProductos.length > 0
-          ? `${avisosProductos.length} ${
-              avisosProductos.length === 1
-                ? "producto llegó sin stock válido."
-                : "productos llegaron sin stock válido."
-            }`
-          : undefined,
-      avisosProductos,
-    };
-
-    setSyncLogs((prev) => [newLog, ...prev].slice(0, 20));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     setIsSyncing(false);
-    showToast("Sincronización completada correctamente");
+    showToast("Logs actualizados", "info");
   };
 
   // --- Configuración ---
@@ -2024,15 +2197,16 @@ export function ProductThumbnail({
 }) {
   const [hasError, setHasError] = useState(false);
   const dim = size === "sm" ? "w-10 h-10" : "w-11 h-11";
+  const safeSrc = src ? toSafeImageSrc(src, "") : "";
 
   return (
     <div
       className={`${dim} rounded-md bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0`}
     >
-      {src && !hasError ? (
+      {safeSrc && !hasError ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={src}
+          src={safeSrc}
           alt={alt}
           onError={() => setHasError(true)}
           className="w-full h-full object-cover"
