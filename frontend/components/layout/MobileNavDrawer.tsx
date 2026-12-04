@@ -18,6 +18,7 @@ import {
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { getVisibleCategoriesWithProducts } from "@/frontend/services/storeData";
 import { formatHoursLines, STORE } from "@/frontend/utils/store";
+import { toSafeIdSegment, toSafeImageSrc, toSafeTelHref } from "@/frontend/utils/safeUrl";
 
 interface MobileNavDrawerProps {
   isOpen: boolean;
@@ -150,7 +151,7 @@ export function MobileNavDrawer({ isOpen, onClose, triggerRef }: MobileNavDrawer
             {storeConfig.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={storeConfig.logoUrl}
+                src={toSafeImageSrc(storeConfig.logoUrl, "/logotipo.png")}
                 alt={storeConfig.nombre || "Higiene Uruguay"}
                 className="h-9 w-auto max-w-[180px] object-contain"
               />
@@ -189,7 +190,7 @@ export function MobileNavDrawer({ isOpen, onClose, triggerRef }: MobileNavDrawer
                   return (
                     <Link
                       key={cat.id}
-                      href={`/catalogo?rubro=${encodeURIComponent(cat.slug)}`}
+                      href={`/catalogo?rubro=${toSafeIdSegment(cat.slug)}`}
                       onClick={onClose}
                       className="min-h-[48px] px-4 flex items-center justify-between text-sm font-medium text-brand-blue hover:bg-slate-50 hover:text-brand-cyan transition-colors"
                     >
@@ -341,7 +342,7 @@ export function MobileNavDrawer({ isOpen, onClose, triggerRef }: MobileNavDrawer
             </a>
             {phoneDisplay && (
               <a
-                href={`tel:${phoneDisplay.replace(/\s+/g, "")}`}
+                href={toSafeTelHref(phoneDisplay)}
                 className="min-h-[44px] flex items-center gap-2.5 text-sm text-slate-700 hover:text-brand-cyan transition-colors"
               >
                 <Phone className="w-4 h-4 text-brand-cyan shrink-0" />

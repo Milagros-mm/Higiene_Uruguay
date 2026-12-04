@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
+import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 
 interface HeroSlideItem {
   id: string;
@@ -54,7 +55,7 @@ export function HeroBanner() {
         <div className="absolute inset-0 sm:left-[36%] lg:left-[38%] right-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={activeSlide.imageUrl}
+            src={toSafeImageSrc(activeSlide.imageUrl, "/banners/hero-1.jpg")}
             alt={storeConfig.nombre || "Higiene Uruguay"}
             className="w-full h-full object-cover object-center"
           />

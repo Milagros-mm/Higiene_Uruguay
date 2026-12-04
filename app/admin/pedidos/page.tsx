@@ -3,6 +3,7 @@
 import React, { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Search, Printer, MessageCircle, Trash2 } from "lucide-react";
+import { toSafeMailtoHref, toSafeTelHref } from "@/frontend/utils/safeUrl";
 import {
   useAdminCatalog,
   AdminPageHeader,
@@ -297,7 +298,7 @@ function PedidosContent() {
               <div className="flex justify-between py-1">
                 <span className="text-slate-500">Teléfono:</span>
                 <a
-                  href={`tel:${selectedOrder.clienteTelefono.replace(/\s+/g, "")}`}
+                  href={toSafeTelHref(selectedOrder.clienteTelefono)}
                   className="font-medium text-[#0f172a] hover:underline"
                 >
                   {selectedOrder.clienteTelefono}
@@ -307,7 +308,7 @@ function PedidosContent() {
                 <div className="flex justify-between py-1">
                   <span className="text-slate-500">Correo:</span>
                   <a
-                    href={`mailto:${selectedOrder.clienteEmail}`}
+                    href={toSafeMailtoHref(selectedOrder.clienteEmail)}
                     className="text-[#0f172a] hover:underline"
                   >
                     {selectedOrder.clienteEmail}

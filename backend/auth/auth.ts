@@ -53,25 +53,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, user, trigger, session }) {
-      if (user) {
-        token.id = user.id;
-        token.role = (user as { role?: string }).role || "CUSTOMER";
-        token.phone = (user as { phone?: string | null }).phone || null;
-      }
-      if (trigger === "update" && session) {
-        token.name = session.name ?? token.name;
-        token.phone = session.phone ?? token.phone;
-      }
-      return token;
-    },
-    async session({ session, token }) {
-      if (token && session.user) {
-        session.user.id = (token.id as string) || session.user.id;
-        (session.user as unknown as { role?: string }).role = token.role as string;
-        (session.user as unknown as { phone?: string | null }).phone = token.phone as string | null;
-      }
-      return session;
-    },
+    ...authConfig.callbacks,
   },
 });

@@ -20,6 +20,7 @@ import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
 import { WhatsAppFloatingBtn } from "@/frontend/components/layout/WhatsAppFloatingBtn";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { DEFAULT_PRODUCT_PLACEHOLDER, sanitizeImageUrl } from "@/frontend/services/storeData";
+import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 import {
   GUEST_CHECKOUT_STORAGE_KEY,
   STORE,
@@ -320,9 +321,10 @@ export default function MayoristasPage() {
                         <div className="w-10 h-10 rounded bg-slate-50 border border-slate-200 p-1 shrink-0 flex items-center justify-center">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={
-                              sanitizeImageUrl(prod.imagenes?.[0]) || DEFAULT_PRODUCT_PLACEHOLDER
-                            }
+                            src={toSafeImageSrc(
+                              sanitizeImageUrl(prod.imagenes?.[0]),
+                              DEFAULT_PRODUCT_PLACEHOLDER,
+                            )}
                             alt={prod.nombre}
                             className="w-full h-full object-contain"
                           />
@@ -361,7 +363,7 @@ export default function MayoristasPage() {
                         <div className="w-12 h-12 rounded-md bg-white border border-slate-200 p-1 shrink-0 flex items-center justify-center">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={item.image || DEFAULT_PRODUCT_PLACEHOLDER}
+                            src={toSafeImageSrc(item.image, DEFAULT_PRODUCT_PLACEHOLDER)}
                             alt={item.name}
                             className="w-full h-full object-contain"
                           />

@@ -8,6 +8,7 @@ import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
 import { WhatsAppFloatingBtn } from "@/frontend/components/layout/WhatsAppFloatingBtn";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { formatHoursLines, STORE } from "@/frontend/utils/store";
+import { toSafeHttpUrl, toSafeMailtoHref, toSafeTelHref } from "@/frontend/utils/safeUrl";
 
 export default function ContactoPage() {
   const { storeConfig } = useAdminCatalog();
@@ -16,7 +17,8 @@ export default function ContactoPage() {
   const hours = storeConfig.horarios || `${STORE.hours.weekdays} | ${STORE.hours.saturday}`;
   const phoneDisplay = storeConfig.telefono || STORE.phoneDisplay;
   const whatsappDigits = (storeConfig.whatsapp || STORE.whatsapp).replace(/\D/g, "");
-  const mapsUrl = storeConfig.mapsUrl || STORE.mapsUrl;
+  const mapsUrl = toSafeHttpUrl(storeConfig.mapsUrl || STORE.mapsUrl);
+  const instagramUrl = toSafeHttpUrl(storeConfig.instagram);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
@@ -92,7 +94,7 @@ export default function ContactoPage() {
                 <div>
                   Teléfono:{" "}
                   <a
-                    href={`tel:${phoneDisplay.replace(/\s+/g, "")}`}
+                    href={toSafeTelHref(phoneDisplay)}
                     className="font-medium text-[#0f172a] hover:underline"
                   >
                     {phoneDisplay}
@@ -103,18 +105,18 @@ export default function ContactoPage() {
                 <div className="flex items-center gap-1.5">
                   <Mail className="w-3.5 h-3.5 text-slate-400" />
                   <a
-                    href={`mailto:${storeConfig.email}`}
+                    href={toSafeMailtoHref(storeConfig.email)}
                     className="font-medium text-[#0f172a] hover:underline"
                   >
                     {storeConfig.email}
                   </a>
                 </div>
               )}
-              {storeConfig.instagram && (
+              {instagramUrl && (
                 <div className="flex items-center gap-1.5">
                   <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
                   <a
-                    href={storeConfig.instagram}
+                    href={instagramUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-medium text-[#0891b2] hover:underline"

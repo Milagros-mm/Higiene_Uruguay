@@ -4,6 +4,7 @@ import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, Plus, Upload, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { toSafeIdSegment, toSafeImageSrc } from "@/frontend/utils/safeUrl";
 import {
   useAdminCatalog,
   AdminPageHeader,
@@ -591,7 +592,7 @@ function ProductosCatalogContent() {
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <Link
-                                  href={`/admin/productos/${prod.id}`}
+                                  href={`/admin/productos/${toSafeIdSegment(prod.id)}`}
                                   className="px-3 py-1.5 rounded-md border border-slate-200 hover:border-slate-300 bg-white text-xs font-medium text-slate-700 hover:text-slate-900"
                                 >
                                   Editar
@@ -757,7 +758,7 @@ function ProductosCatalogContent() {
                         {marca.logoUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
-                            src={marca.logoUrl}
+                            src={toSafeImageSrc(marca.logoUrl)}
                             alt={marca.nombre}
                             className="max-w-full max-h-full object-contain"
                           />
@@ -1219,7 +1220,7 @@ function ProductosCatalogContent() {
                 {marcaLogoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={marcaLogoUrl}
+                    src={toSafeImageSrc(marcaLogoUrl)}
                     alt="Vista previa"
                     className="max-w-full max-h-full object-contain"
                   />

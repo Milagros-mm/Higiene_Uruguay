@@ -1,32 +1,19 @@
-"use client";
+import React from "react";
+import { redirect } from "next/navigation";
+import { auth } from "@/backend/auth/auth";
+import { AdminShell } from "@/frontend/components/admin/AdminShell";
 
-import React, { useState } from "react";
-import { Menu } from "lucide-react";
-import { AdminSidebar } from "@/frontend/components/admin/AdminSidebar";
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const session = await auth();
+  const user = session?.user as { role?: string } | undefined;
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  if (!user) {
+    redirect("/login?callbackUrl=/admin");
+  }
 
-  return (
-    <div className="flex h-screen bg-[#f8fafc] overflow-hidden font-sans text-[#0f172a]">
-      <AdminSidebar isOpenMobile={mobileMenuOpen} onCloseMobile={() => setMobileMenuOpen(false)} />
+  if (user.role !== "ADMIN") {
+    redirect("/");
+  }
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Barra superior solo en móvil para abrir el menú */}
-        <header className="lg:hidden h-14 bg-[#0f172a] text-white px-4 flex items-center gap-3 border-b border-slate-800 shrink-0">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            className="p-2 rounded-md text-slate-300 hover:text-white hover:bg-[#1e293b] transition-colors"
-            aria-label="Abrir menú"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-          <span className="font-semibold text-sm">Higiene Uruguay</span>
-        </header>
-
-        <main className="flex-1 overflow-y-auto">{children}</main>
-      </div>
-    </div>
-  );
+  return <AdminShell>{children}</AdminShell>;
 }

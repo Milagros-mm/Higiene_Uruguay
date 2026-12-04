@@ -8,6 +8,7 @@ import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
 import { WhatsAppFloatingBtn } from "@/frontend/components/layout/WhatsAppFloatingBtn";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { getVisibleBrands } from "@/frontend/services/storeData";
+import { toSafeIdSegment, toSafeImageSrc } from "@/frontend/utils/safeUrl";
 
 export default function MarcasPage() {
   const { marcas, productos } = useAdminCatalog();
@@ -34,13 +35,13 @@ export default function MarcasPage() {
             {visibleBrands.map((brand) => (
               <Link
                 key={brand.id}
-                href={`/catalogo?marca=${encodeURIComponent(brand.slug)}`}
+                href={`/catalogo?marca=${toSafeIdSegment(brand.slug)}`}
                 className="group bg-white border border-slate-200 hover:border-[#06b6d4] rounded-lg p-6 flex flex-col items-center justify-center min-h-[116px] text-center shadow-xs hover:shadow-sm transition-all"
               >
                 {brand.logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={brand.logoUrl}
+                    src={toSafeImageSrc(brand.logoUrl)}
                     alt={brand.name}
                     className="max-h-12 max-w-full object-contain mb-2"
                   />

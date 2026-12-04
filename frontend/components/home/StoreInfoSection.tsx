@@ -5,6 +5,7 @@ import { ArrowRight, MapPin, Clock, Phone } from "lucide-react";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { formatHoursLines, STORE } from "@/frontend/utils/store";
+import { toSafeHttpUrl, toSafeImageSrc, toSafeTelHref } from "@/frontend/utils/safeUrl";
 
 export function StoreInfoSection() {
   const { storeConfig } = useAdminCatalog();
@@ -13,9 +14,9 @@ export function StoreInfoSection() {
   const address = storeConfig.direccion || STORE.address;
   const hoursLines = formatHoursLines(storeConfig.horarios);
   const phoneDisplay = storeConfig.telefono || STORE.phoneDisplay;
-  const phoneTel = phoneDisplay.replace(/\s+/g, "");
-  const mapsUrl = storeConfig.mapsUrl || STORE.mapsUrl;
-  const photoUrl = storeConfig.home?.nuestraTiendaFotoUrl || "/showroom/local.jpg";
+  const phoneHref = toSafeTelHref(phoneDisplay);
+  const mapsUrl = toSafeHttpUrl(storeConfig.mapsUrl || STORE.mapsUrl);
+  const photoUrl = toSafeImageSrc(storeConfig.home?.nuestraTiendaFotoUrl, "/showroom/local.jpg");
   const description =
     storeConfig.home?.nuestraTiendaTexto ||
     "Somos tus aliados en limpieza, higiene y desinfección, orientados a comercios, industrias, instituciones y hogares particulares. Visitanos y recibí asesoramiento personalizado.";
@@ -87,7 +88,7 @@ export function StoreInfoSection() {
               )}
               {phoneDisplay && (
                 <a
-                  href={`tel:${phoneTel}`}
+                  href={phoneHref}
                   className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-lg border border-slate-300 bg-white text-[#0f172a] font-semibold text-sm hover:border-brand-cyan hover:text-brand-cyan transition-colors"
                 >
                   <Phone className="w-4 h-4 text-brand-cyan" />

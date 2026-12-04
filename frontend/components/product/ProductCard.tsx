@@ -8,6 +8,7 @@ import { DEFAULT_PRODUCT_PLACEHOLDER, StoreProduct } from "@/frontend/services/s
 import { Product } from "@/types";
 import { money } from "@/frontend/utils/store";
 import { useCart } from "@/frontend/context/CartContext";
+import { toSafeIdSegment, toSafeImageSrc } from "@/frontend/utils/safeUrl";
 
 type ProductCardItem =
   | (FrontendProduct & Partial<Product> & Partial<StoreProduct>)
@@ -79,14 +80,14 @@ export function ProductCard({ product }: ProductCardProps) {
 
   return (
     <Link
-      href={`/producto/${product.slug}`}
+      href={`/producto/${toSafeIdSegment(product.slug)}`}
       className="group flex flex-col h-full bg-white rounded-2xl border border-slate-200 hover:border-brand-cyan shadow-xs hover:shadow-md transition-all duration-200 overflow-hidden relative"
     >
       {/* 1. Foto cuadrada sobre fondo neutro */}
       <div className="relative aspect-square w-full bg-slate-50 p-4 overflow-hidden flex items-center justify-center border-b border-slate-100">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={imageSrc}
+          src={toSafeImageSrc(imageSrc, DEFAULT_PRODUCT_PLACEHOLDER)}
           alt={product.name}
           className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
         />

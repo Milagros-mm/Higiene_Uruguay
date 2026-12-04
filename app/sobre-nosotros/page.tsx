@@ -9,6 +9,7 @@ import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
 import { WhatsAppFloatingBtn } from "@/frontend/components/layout/WhatsAppFloatingBtn";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { formatHoursLines, STORE } from "@/frontend/utils/store";
+import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 
 export default function SobreNosotrosPage() {
   const { storeConfig } = useAdminCatalog();
@@ -17,7 +18,7 @@ export default function SobreNosotrosPage() {
   const description =
     storeConfig.home?.nuestraTiendaTexto ||
     "En Higiene Uruguay acompañamos a familias, comercios, consorcios e instituciones de Concepción del Uruguay con productos de limpieza profesional, línea para piscinas, papelería institucional y artículos sueltos.";
-  const photoUrl = storeConfig.home?.nuestraTiendaFotoUrl || "/showroom/local.jpg";
+  const photoUrl = toSafeImageSrc(storeConfig.home?.nuestraTiendaFotoUrl, "/showroom/local.jpg");
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">

@@ -11,6 +11,7 @@ import {
   AdminCustomer,
 } from "@/frontend/context/AdminCatalogContext";
 import { money } from "@/frontend/utils/store";
+import { toSafeIdSegment, toSafeMailtoHref, toSafeTelHref } from "@/frontend/utils/safeUrl";
 
 function formatWhatsAppUrl(phone: string): string {
   const digits = phone.replace(/\D/g, "");
@@ -134,7 +135,7 @@ export default function AdminClientesPage() {
                         <td className="py-3.5 px-5" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center gap-2">
                             <a
-                              href={`tel:${cliente.telefono.replace(/\s+/g, "")}`}
+                              href={toSafeTelHref(cliente.telefono)}
                               className="text-[#0f172a] hover:underline"
                             >
                               {cliente.telefono}
@@ -151,7 +152,7 @@ export default function AdminClientesPage() {
                           </div>
                           {cliente.email && (
                             <a
-                              href={`mailto:${cliente.email}`}
+                              href={toSafeMailtoHref(cliente.email)}
                               className="text-xs text-slate-500 hover:text-slate-800 hover:underline block"
                             >
                               {cliente.email}
@@ -227,7 +228,7 @@ export default function AdminClientesPage() {
                 <span className="text-slate-500">Teléfono:</span>
                 <div className="flex items-center gap-2">
                   <a
-                    href={`tel:${selectedCustomer.telefono.replace(/\s+/g, "")}`}
+                    href={toSafeTelHref(selectedCustomer.telefono)}
                     className="font-medium text-[#0f172a] hover:underline"
                   >
                     {selectedCustomer.telefono}
@@ -246,7 +247,7 @@ export default function AdminClientesPage() {
                 <div className="flex justify-between py-1">
                   <span className="text-slate-500">Correo:</span>
                   <a
-                    href={`mailto:${selectedCustomer.email}`}
+                    href={toSafeMailtoHref(selectedCustomer.email)}
                     className="text-[#0f172a] hover:underline"
                   >
                     {selectedCustomer.email}
@@ -274,7 +275,7 @@ export default function AdminClientesPage() {
                   {getCustomerOrders(selectedCustomer.id).map((ord) => (
                     <Link
                       key={ord.id}
-                      href={`/admin/pedidos?pedido=${ord.id}`}
+                      href={`/admin/pedidos?pedido=${toSafeIdSegment(ord.id)}`}
                       className="py-3 px-2 -mx-2 rounded-md hover:bg-slate-50 flex items-center justify-between gap-4 text-sm transition-colors"
                     >
                       <div>

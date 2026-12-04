@@ -12,6 +12,7 @@ import {
   getStoredPromotionConfig,
   StorePromotionConfig,
 } from "@/frontend/utils/store";
+import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 import type { Product } from "@/types";
 
 /**
@@ -68,7 +69,8 @@ export function sanitizeImageUrl(url?: string | null): string | null {
   if (url.includes("/images/media_") || url.includes("/images/uploaded_media_")) {
     return "/images/products/bidon.svg";
   }
-  return url;
+  const safe = toSafeImageSrc(url, "");
+  return safe || null;
 }
 
 export function isProductVisibleInStore(product: AdminProduct): boolean {

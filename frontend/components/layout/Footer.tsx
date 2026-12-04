@@ -6,6 +6,12 @@ import { MapPin, Clock, Phone, Mail, CreditCard } from "lucide-react";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { getVisibleCategoriesWithProducts } from "@/frontend/services/storeData";
 import { formatHoursLines, STORE } from "@/frontend/utils/store";
+import {
+  toSafeHttpUrl,
+  toSafeImageSrc,
+  toSafeMailtoHref,
+  toSafeTelHref,
+} from "@/frontend/utils/safeUrl";
 
 export function Footer() {
   const { storeConfig, rubros, subrubros, productos } = useAdminCatalog();
@@ -21,14 +27,15 @@ export function Footer() {
   );
 
   const storeName = storeConfig.nombre || STORE.name;
-  const logoUrl = storeConfig.logoUrl || "/logotipo.png";
+  const logoUrl = toSafeImageSrc(storeConfig.logoUrl, "/logotipo.png");
   const address = storeConfig.direccion || STORE.address;
   const hoursLines = formatHoursLines(storeConfig.horarios);
   const phoneDisplay = storeConfig.telefono || STORE.phoneDisplay;
-  const phoneTel = phoneDisplay.replace(/\s+/g, "");
+  const phoneHref = toSafeTelHref(phoneDisplay);
   const whatsappDigits = (storeConfig.whatsapp || STORE.whatsapp).replace(/\D/g, "");
-  const instagramUrl = storeConfig.instagram || STORE.instagramUrl;
+  const instagramUrl = toSafeHttpUrl(storeConfig.instagram || STORE.instagramUrl);
   const email = storeConfig.email || "";
+  const emailHref = toSafeMailtoHref(email);
   const transferPct = storeConfig.descuentoTransferenciaPorcentaje || 0;
 
   return (
@@ -152,7 +159,7 @@ export function Footer() {
                 {phoneDisplay && (
                   <li className="flex items-center gap-2">
                     <Phone className="w-4 h-4 text-[#22d3ee] shrink-0" />
-                    <a href={`tel:${phoneTel}`} className="hover:text-white transition-colors">
+                    <a href={phoneHref} className="hover:text-white transition-colors">
                       {phoneDisplay}
                     </a>
                   </li>
@@ -160,10 +167,7 @@ export function Footer() {
                 {email && (
                   <li className="flex items-center gap-2">
                     <Mail className="w-4 h-4 text-[#22d3ee] shrink-0" />
-                    <a
-                      href={`mailto:${email}`}
-                      className="hover:text-white transition-colors break-all"
-                    >
+                    <a href={emailHref} className="hover:text-white transition-colors break-all">
                       {email}
                     </a>
                   </li>

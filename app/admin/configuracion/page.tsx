@@ -20,6 +20,7 @@ import {
   getStoredPromotionConfig,
   saveStoredPromotionConfig,
 } from "@/frontend/utils/store";
+import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 
 type ConfigTabId = "tienda" | "inicio" | "envios-pagos" | "usuarios";
 
@@ -282,7 +283,7 @@ export default function TiendaConfigPage() {
                     {formData.logoUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={formData.logoUrl}
+                        src={toSafeImageSrc(formData.logoUrl, "/logotipo.png")}
                         alt={formData.nombre}
                         className="max-w-full max-h-full object-contain"
                       />
@@ -458,7 +459,7 @@ export default function TiendaConfigPage() {
                     {formData.home.heroFotoUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={formData.home.heroFotoUrl}
+                        src={toSafeImageSrc(formData.home.heroFotoUrl, "/banners/hero-1.jpg")}
                         alt="Foto del hero"
                         className="w-full h-full object-cover"
                       />
@@ -578,7 +579,10 @@ export default function TiendaConfigPage() {
                     {formData.home.nuestraTiendaFotoUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={formData.home.nuestraTiendaFotoUrl}
+                        src={toSafeImageSrc(
+                          formData.home.nuestraTiendaFotoUrl,
+                          "/showroom/local.jpg",
+                        )}
                         alt="Foto del local"
                         className="w-full h-full object-cover"
                       />

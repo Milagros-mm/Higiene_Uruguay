@@ -24,6 +24,7 @@ import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
 import { WhatsAppFloatingBtn } from "@/frontend/components/layout/WhatsAppFloatingBtn";
 import { useCart } from "@/frontend/context/CartContext";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
+import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 import {
   money,
   calculateTransferPrice,
@@ -491,7 +492,10 @@ export default function CarritoCheckoutPage() {
                         <div className="w-14 h-14 rounded-md bg-slate-50 border border-slate-200 p-1.5 shrink-0 flex items-center justify-center">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={item.product.images?.[0] || DEFAULT_PRODUCT_PLACEHOLDER}
+                            src={toSafeImageSrc(
+                              item.product.images?.[0],
+                              DEFAULT_PRODUCT_PLACEHOLDER,
+                            )}
                             alt={item.product.name}
                             className="w-full h-full object-contain"
                           />

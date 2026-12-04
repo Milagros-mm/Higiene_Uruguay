@@ -11,6 +11,7 @@ import { UserMenuDropdown } from "@/frontend/components/layout/UserMenuDropdown"
 import { PromoTopBar } from "@/frontend/components/layout/PromoTopBar";
 import { QuickNav } from "@/frontend/components/layout/QuickNav";
 import { MobileNavDrawer } from "@/frontend/components/layout/MobileNavDrawer";
+import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 
 const COMPACT_ENTER_SCROLL_Y = 85;
 const COMPACT_EXIT_SCROLL_Y = 30;
@@ -18,6 +19,7 @@ const COMPACT_EXIT_SCROLL_Y = 30;
 export function Header() {
   const { totalItems, openCart, closeCart, isOpen: isCartOpen, isLoaded } = useCart();
   const { storeConfig } = useAdminCatalog();
+  const safeLogoUrl = storeConfig.logoUrl ? toSafeImageSrc(storeConfig.logoUrl, "") : "";
   const [searchTerm, setSearchTerm] = useState("");
   const [isCompact, setIsCompact] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -84,10 +86,10 @@ export function Header() {
                 </button>
 
                 <Link href="/" className="flex items-center shrink-0" aria-label="Inicio">
-                  {storeConfig.logoUrl ? (
+                  {safeLogoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={storeConfig.logoUrl}
+                      src={safeLogoUrl}
                       alt={storeConfig.nombre || "Higiene Uruguay"}
                       className="h-9 w-auto max-w-[140px] object-contain"
                     />
@@ -146,10 +148,10 @@ export function Header() {
               <div className="border-b border-border">
                 <div className="container mx-auto px-4 h-[76px] flex items-center justify-between gap-8">
                   <Link href="/" className="flex items-center shrink-0 group py-0.5">
-                    {storeConfig.logoUrl ? (
+                    {safeLogoUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={storeConfig.logoUrl}
+                        src={safeLogoUrl}
                         alt={storeConfig.nombre || "Higiene Uruguay"}
                         className="h-13 w-auto max-w-[210px] object-contain transition-transform duration-200 group-hover:scale-105"
                       />
@@ -275,10 +277,10 @@ export function Header() {
                   </button>
 
                   <Link href="/" className="flex items-center min-w-0">
-                    {storeConfig.logoUrl ? (
+                    {safeLogoUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={storeConfig.logoUrl}
+                        src={safeLogoUrl}
                         alt={storeConfig.nombre || "Higiene Uruguay"}
                         className="h-9 sm:h-10 w-auto max-w-[145px] sm:max-w-[180px] object-contain"
                       />
