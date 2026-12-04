@@ -1,0 +1,23 @@
+{
+  "name": "higiene-uruguay-apollo-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lightweight read-only synchronization agent from Apolo GesCom (MySQL) to Higiene Uruguay e-commerce API.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/index.js",
+    "sync:full": "node dist/index.js --full"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "mysql2": "^3.11.5"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "typescript": "^5.7.2"
+  }
+}

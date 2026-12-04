@@ -26,7 +26,7 @@ export default function SyncPage() {
             className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-sm font-medium transition-colors disabled:opacity-60"
           >
             <RefreshCw className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`} />
-            <span>{isSyncing ? "Sincronizando..." : "Sincronizar ahora"}</span>
+            <span>{isSyncing ? "Actualizando..." : "Actualizar logs"}</span>
           </button>
         }
       />
@@ -99,7 +99,7 @@ export default function SyncPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
             <h2 className="text-base font-semibold text-slate-900">Estado actual</h2>
             <span className="text-xs text-slate-500">
-              Próxima actualización automática: todos los días a las 08:30 hs
+              Sincronización automática programada cada 10–15 min desde la PC del local (Apolo)
             </span>
           </div>
 
@@ -135,9 +135,18 @@ export default function SyncPage() {
               Cómo funciona la actualización con el sistema del local
             </summary>
             <div className="mt-2.5 space-y-1.5 leading-relaxed">
-              <p>1. Trae los artículos activos del local junto con código, precio y stock.</p>
-              <p>2. Actualiza únicamente el precio de venta y el stock físico.</p>
-              <p>3. Conserva intactos fotos, descripciones, rubros, marcas y productos sueltos.</p>
+              <p>
+                1. El agente local lee <code>stock_articulo</code> de Apolo cada 10–15 minutos y
+                envía solo los productos nuevos, modificados o dados de baja.
+              </p>
+              <p>
+                2. Actualiza precio, stock físico y disponibilidad del sistema (<code>ADESACT</code>{" "}
+                / <code>ANOVENTA</code>).
+              </p>
+              <p>
+                3. Conserva intactos nombres editados en el panel, fotos en Cloudinary,
+                descripciones, rubros, subrubros, marcas, productos sueltos y baja lógica web.
+              </p>
             </div>
           </details>
         </div>
