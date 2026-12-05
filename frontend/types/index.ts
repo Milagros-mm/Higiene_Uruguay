@@ -84,6 +84,7 @@ export type CheckoutFormData = {
   orderNumber?: string;
   customerName: string;
   phone: string;
+  email?: string;
   deliveryType: "PICKUP" | "BUYER_SHIPPING" | "DELIVERY";
   pickupTimeSlot?: string;
   address?: string;
@@ -91,10 +92,16 @@ export type CheckoutFormData = {
   city?: string;
   notes?: string;
   bulkPreference?: "Consultar reemplazo" | "Quitar del pedido";
-  paymentMethod: "TRANSFERENCIA" | "EFECTIVO";
+  paymentMethod: "TRANSFERENCIA" | "EFECTIVO" | string;
+  paymentMethodLabel?: string;
   couponCode?: string;
   couponDiscount?: number;
   productDiscountTotal?: number;
   spendDiscount?: number;
+  transferDiscount?: number;
+  transferDiscountPercent?: number;
+  shippingCost?: number;
   finalTotal?: number;
+  storeAddress?: string;
+  whatsappNumber?: string;
 };

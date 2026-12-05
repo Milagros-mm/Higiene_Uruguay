@@ -1,107 +1,134 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { Store, Truck, Tags, ArrowDown } from 'lucide-react';
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
+import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
+
+interface HeroSlideItem {
+  id: string;
+  imageUrl: string;
+  title: string;
+  subtitle: string;
+  ctaLabel: string;
+  ctaHref: string;
+}
 
 export function HeroBanner() {
-  const benefits = [
-    {
-      icon: Store,
-      title: 'Retiro en local',
-      subtitle: '14 de Julio 14, en el acto',
-    },
-    {
-      icon: Truck,
-      title: 'Envíos en el día',
-      subtitle: 'Reparto en toda la ciudad',
-    },
-    {
-      icon: Tags,
-      title: 'Minorista y mayorista',
-      subtitle: 'Sin registro previo ni mínimos',
-    },
-  ];
+  const { storeConfig } = useAdminCatalog();
+  const { home } = storeConfig;
+
+  const slides: HeroSlideItem[] = useMemo(() => {
+    const primary: HeroSlideItem = {
+      id: "hero-main",
+      imageUrl: home?.heroFotoUrl || "/banners/hero-1.jpg",
+      title: home?.heroTitulo || "Productos de limpieza, desinfección y aromatización",
+      subtitle:
+        home?.heroTexto || "Para hogares, comercios e instituciones en Concepción del Uruguay.",
+      ctaLabel: "Ver catálogo",
+      ctaHref: "/catalogo",
+    };
+    return [primary];
+  }, [home]);
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const activeSlide = slides[currentIndex % slides.length];
+  const hasMultiple = slides.length > 1;
+
+  const handlePrev = () => {
+    setCurrentIndex((prev) => (prev - 1 + slides.length) % slides.length);
+  };
+
+  const handleNext = () => {
+    setCurrentIndex((prev) => (prev + 1) % slides.length);
+  };
 
   return (
-    <section className="w-full bg-slate-50/60 py-4 sm:py-6 md:py-8">
-      <div className="container mx-auto px-4">
-        {/* Recuadro Fijo con Imagen de Fondo y Capa Azul Traslúcida */}
-        <div className="relative rounded-3xl overflow-hidden shadow-xl border border-slate-200/80 min-h-[500px] sm:min-h-[540px] md:min-h-[560px] flex flex-col justify-between">
-          
-          {/* 1. Imagen de Fondo de la Tienda (Hero 1) */}
+    <section
+      aria-label="Portada principal"
+      className="relative w-full overflow-hidden bg-[#0f172a]"
+    >
+      {/* Altura controlada: máx 340px celular, máx 440px escritorio */}
+      <div className="relative w-full min-h-[300px] max-h-[340px] sm:min-h-[380px] sm:max-h-[420px] lg:h-[420px] lg:max-h-[440px] flex items-center">
+        {/* Foto ubicada a la derecha en escritorio para lucir el cartel completo sin texto ni filtro encima */}
+        <div className="absolute inset-0 sm:left-[36%] lg:left-[38%] right-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/banners/hero-1.jpg"
-            alt="Fachada Higiene Uruguay"
-            className="absolute inset-0 w-full h-full object-cover object-center"
+            src={toSafeImageSrc(activeSlide.imageUrl, "/banners/hero-1.jpg")}
+            alt={storeConfig.nombre || "Higiene Uruguay"}
+            className="w-full h-full object-cover object-center"
           />
-
-          {/* 2. Capa Transparente en Tono Azul con Desenfoque Suave */}
-          <div className="absolute inset-0 bg-gradient-to-b sm:bg-gradient-to-r from-slate-950/95 via-slate-900/85 to-brand-blue/75 backdrop-blur-[1.5px]" />
-
-          {/* Resplandor decorativo cian */}
-          <div className="absolute top-0 right-0 w-80 sm:w-96 h-80 sm:h-96 bg-brand-cyan/20 rounded-full blur-3xl pointer-events-none" />
-
-          {/* 3. Contenido en Primer Plano */}
-          <div className="relative z-10 p-6 sm:p-8 md:p-12 lg:p-14 flex flex-col justify-between h-full flex-grow">
-            
-            {/* Sección Superior: Badge, Título, Bajada y Botón */}
-            <div className="max-w-3xl space-y-4 sm:space-y-5">
-              {/* Badge con el local oficial */}
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-400/20 backdrop-blur-md border border-cyan-300/35 text-cyan-200 text-xs font-semibold w-fit shadow-xs">
-                <Store className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                <span>Local oficial en 14 de Julio 14 · Concepción del Uruguay</span>
-              </div>
-
-              {/* Título Principal */}
-              <h1 className="font-display font-extrabold text-2xl sm:text-3xl md:text-4xl lg:text-5xl text-white tracking-tight leading-[1.16] drop-shadow-sm">
-                Productos de limpieza, desinfección y aromatización
-              </h1>
-
-              {/* Subtítulo Descriptivo */}
-              <p className="text-sm sm:text-base md:text-lg text-slate-200 leading-relaxed font-normal max-w-2xl drop-shadow-xs">
-                Venta directa para hogares, comercios e instituciones en Concepción del Uruguay. Armá tu pedido online y coordiná entrega en el día o retiro en el local sin demoras.
-              </p>
-
-              {/* Botón de Acción Principal */}
-              <div className="pt-2 sm:pt-3">
-                <a
-                  href="#destacados"
-                  className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-brand-cyan hover:bg-brand-cyan-dark text-white font-bold text-sm sm:text-base shadow-lg hover:shadow-cyan-500/30 transition-all duration-200 group active:scale-95 w-full sm:w-auto cursor-pointer"
-                >
-                  <span>Ver catálogo disponible</span>
-                  <ArrowDown className="w-4 h-4 group-hover:translate-y-0.5 transition-transform" />
-                </a>
-              </div>
-            </div>
-
-            {/* Sección Inferior: Carteles de Beneficios con Transparencias */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4 pt-8 md:pt-10 mt-auto">
-              {benefits.map((b, idx) => {
-                const Icon = b.icon;
-                return (
-                  <div
-                    key={idx}
-                    className="p-3.5 sm:p-4 rounded-2xl bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/20 hover:border-cyan-300/50 transition-all duration-200 flex items-center gap-3.5 shadow-sm group"
-                  >
-                    <div className="w-11 h-11 rounded-xl bg-cyan-400/20 border border-cyan-300/30 flex items-center justify-center text-cyan-200 shrink-0 group-hover:scale-105 transition-transform shadow-2xs">
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <h2 className="text-xs sm:text-sm font-bold text-white leading-snug truncate">
-                        {b.title}
-                      </h2>
-                      <p className="text-[11px] sm:text-xs text-slate-300 leading-tight mt-0.5 truncate">
-                        {b.subtitle}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-          </div>
-
+          {/* Fundido suave solo en el borde izquierdo de la foto en escritorio */}
+          <div
+            aria-hidden="true"
+            className="hidden sm:block absolute inset-y-0 left-0 w-40 lg:w-52 bg-gradient-to-r from-[#0f172a] via-[#0f172a]/70 to-transparent"
+          />
         </div>
+
+        {/* Filtro en celular para legibilidad */}
+        <div aria-hidden="true" className="absolute inset-0 bg-[#0f172a]/62 sm:hidden" />
+
+        {/* Texto a la izquierda sobre azul marino limpio */}
+        <div className="relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8">
+          <div className="max-w-[500px] lg:max-w-[520px] space-y-3 sm:space-y-4">
+            <h1 className="font-display font-bold tracking-normal text-2xl sm:text-3xl lg:text-[36px] text-white leading-snug">
+              {activeSlide.title}
+            </h1>
+
+            {activeSlide.subtitle && (
+              <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
+                {activeSlide.subtitle}
+              </p>
+            )}
+
+            <div className="pt-1">
+              <Link
+                href={activeSlide.ctaHref}
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-lg bg-brand-cyan hover:bg-brand-cyan-dark text-white font-semibold text-sm sm:text-base transition-colors shadow-sm"
+              >
+                <span>{activeSlide.ctaLabel}</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Flechas y puntos si hay más de un banner */}
+        {hasMultiple && (
+          <>
+            <button
+              type="button"
+              onClick={handlePrev}
+              aria-label="Banner anterior"
+              className="absolute left-3 top-1/2 -translate-y-1/2 z-20 h-11 w-11 rounded-full bg-[#0f172a]/70 hover:bg-[#0f172a]/90 text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleNext}
+              aria-label="Banner siguiente"
+              className="absolute right-3 top-1/2 -translate-y-1/2 z-20 h-11 w-11 rounded-full bg-[#0f172a]/70 hover:bg-[#0f172a]/90 text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+              {slides.map((s, idx) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setCurrentIndex(idx)}
+                  aria-label={`Ir al banner ${idx + 1}`}
+                  className={`h-2.5 rounded-full transition-all cursor-pointer ${
+                    idx === currentIndex ? "w-6 bg-brand-cyan" : "w-2.5 bg-white/60 hover:bg-white"
+                  }`}
+                />
+              ))}
+            </div>
+          </>
+        )}
       </div>
     </section>
   );

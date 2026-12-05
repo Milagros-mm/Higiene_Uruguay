@@ -1,11 +1,11 @@
-'use client';
+"use client";
 
-import React, { useEffect } from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useCart } from '@/frontend/context/CartContext';
-import { money } from '@/frontend/utils/store';
+import React, { useEffect } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useCart } from "@/frontend/context/CartContext";
+import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
+import { money } from "@/frontend/utils/store";
 import {
   X,
   ShoppingBag,
@@ -17,7 +17,7 @@ import {
   Sparkles,
   AlertCircle,
   Tag,
-} from 'lucide-react';
+} from "lucide-react";
 
 export function CartDrawer() {
   const {
@@ -33,28 +33,44 @@ export function CartDrawer() {
     clearCart,
   } = useCart();
 
+  const { storeConfig } = useAdminCatalog();
   const router = useRouter();
+
+  const freeShippingThreshold =
+    storeConfig.envioDomicilioHabilitado && storeConfig.envioGratisDesde > 0
+      ? storeConfig.envioGratisDesde
+      : 0;
+  const shippingRemaining = Math.max(0, freeShippingThreshold - discountedSubtotal);
+  const shippingPct =
+    freeShippingThreshold > 0
+      ? Math.min(100, Math.round((discountedSubtotal / freeShippingThreshold) * 100))
+      : 0;
+
+  const sameThreshold =
+    promoProgress.isActive &&
+    freeShippingThreshold > 0 &&
+    promoProgress.threshold === freeShippingThreshold;
 
   // Cerrar con tecla Escape
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === "Escape" && isOpen) {
         closeCart();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, closeCart]);
 
   // Evitar scroll del body cuando el drawer está visible
   useEffect(() => {
     if (isOpen) {
-      document.body.style.overflow = 'hidden';
+      document.body.style.overflow = "hidden";
     } else {
-      document.body.style.overflow = '';
+      document.body.style.overflow = "";
     }
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = "";
     };
   }, [isOpen]);
 
@@ -62,7 +78,7 @@ export function CartDrawer() {
 
   const handleStartCheckout = () => {
     closeCart();
-    router.push('/carrito');
+    router.push("/carrito");
   };
 
   return (
@@ -75,7 +91,6 @@ export function CartDrawer() {
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
         <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col justify-between border-l border-slate-200">
-          
           {/* 1. CABECERA DEL DRAWER */}
           <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
             <div className="flex items-center gap-2.5">
@@ -87,7 +102,8 @@ export function CartDrawer() {
                   Carrito de Compras
                 </h2>
                 <p className="text-xs text-slate-500">
-                  {totalItems} {totalItems === 1 ? 'producto seleccionado' : 'productos seleccionados'}
+                  {totalItems}{" "}
+                  {totalItems === 1 ? "producto seleccionado" : "productos seleccionados"}
                 </p>
               </div>
             </div>
@@ -101,35 +117,94 @@ export function CartDrawer() {
             </button>
           </div>
 
-          {/* 2. BARRA DE PROMOCIÓN CONFIGURADA DESDE EL ADMIN */}
-          {items.length > 0 && promoProgress.isActive && (
-            <div className="px-5 py-3 bg-gradient-to-r from-cyan-50 to-blue-50 border-b border-cyan-100">
+          {/* 2. BARRA DE PROGRESO UNIFICADA O SEPARADA SEGÚN UMBRAL */}
+          {items.length > 0 && sameThreshold && (
+            <div className="px-5 py-3 bg-slate-50 border-b border-slate-200">
               <div className="flex items-center justify-between text-xs font-semibold mb-1.5">
-                <span className="flex items-center gap-1.5 text-brand-blue">
+                <span className="flex items-center gap-1.5 text-[#0f172a]">
                   <Sparkles className="w-3.5 h-3.5 text-brand-cyan shrink-0" />
                   {promoProgress.isReached ? (
-                    <span className="text-emerald-700 font-bold flex items-center gap-1">
-                      ¡Alcanzaste el {promoProgress.discountPercent}% OFF en tu compra! 🎉
+                    <span className="text-emerald-800 font-bold">
+                      Alcanzaste {promoProgress.discountPercent}% OFF y envío gratis
                     </span>
                   ) : (
                     <span>
-                      Te faltan <strong className="text-brand-cyan">{money(promoProgress.remaining)}</strong> para {promoProgress.discountPercent}% OFF
+                      Te faltan{" "}
+                      <strong className="text-brand-cyan">{money(promoProgress.remaining)}</strong>{" "}
+                      para {promoProgress.discountPercent}% OFF y envío gratis
                     </span>
                   )}
                 </span>
-                <span className="text-[11px] text-slate-500 font-bold">{promoProgress.percentage}%</span>
+                <span className="text-[11px] text-slate-600 font-bold">
+                  {promoProgress.percentage}%
+                </span>
               </div>
-              <div className="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden">
+              <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
                 <div
-                  className="bg-brand-cyan h-1.5 rounded-full transition-all duration-500"
+                  className="bg-brand-cyan h-1.5 rounded-full transition-all duration-300"
                   style={{ width: `${promoProgress.percentage}%` }}
                 />
               </div>
             </div>
           )}
 
-          {/* 3. LISTADO DE PRODUCTOS */}
-          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+          {items.length > 0 && !sameThreshold && promoProgress.isActive && (
+            <div className="px-5 py-3 bg-slate-50 border-b border-slate-200">
+              <div className="flex items-center justify-between text-xs font-semibold mb-1.5">
+                <span className="flex items-center gap-1.5 text-[#0f172a]">
+                  <Sparkles className="w-3.5 h-3.5 text-brand-cyan shrink-0" />
+                  {promoProgress.isReached ? (
+                    <span className="text-emerald-800 font-bold">
+                      Alcanzaste el {promoProgress.discountPercent}% OFF en tu compra
+                    </span>
+                  ) : (
+                    <span>
+                      Te faltan{" "}
+                      <strong className="text-brand-cyan">{money(promoProgress.remaining)}</strong>{" "}
+                      para {promoProgress.discountPercent}% OFF
+                    </span>
+                  )}
+                </span>
+                <span className="text-[11px] text-slate-600 font-bold">
+                  {promoProgress.percentage}%
+                </span>
+              </div>
+              <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                <div
+                  className="bg-brand-cyan h-1.5 rounded-full transition-all duration-300"
+                  style={{ width: `${promoProgress.percentage}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {items.length > 0 && !sameThreshold && freeShippingThreshold > 0 && (
+            <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200">
+              <div className="flex items-center justify-between text-xs mb-1">
+                {shippingRemaining <= 0 ? (
+                  <span className="font-semibold text-emerald-800">
+                    Tenés envío gratis en este pedido
+                  </span>
+                ) : (
+                  <span className="text-slate-700">
+                    Te faltan{" "}
+                    <strong className="text-brand-cyan">{money(shippingRemaining)}</strong> para
+                    envío gratis
+                  </span>
+                )}
+                <span className="text-[11px] font-semibold text-slate-600">{shippingPct}%</span>
+              </div>
+              <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                <div
+                  className="bg-emerald-600 h-1.5 rounded-full transition-all duration-300"
+                  style={{ width: `${shippingPct}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* 3. LISTADO DE PRODUCTOS (con barra fina sin flechas) */}
+          <div className="flex-1 overflow-y-auto thin-scrollbar px-5 py-4 space-y-3">
             {items.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center py-16 px-4">
                 <div className="w-20 h-20 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 mb-4">
@@ -154,7 +229,10 @@ export function CartDrawer() {
                   const hasDiscount =
                     item.product.originalPrice && item.product.originalPrice > item.price;
                   const discountPct = hasDiscount
-                    ? Math.round(((item.product.originalPrice! - item.price) / item.product.originalPrice!) * 100)
+                    ? Math.round(
+                        ((item.product.originalPrice! - item.price) / item.product.originalPrice!) *
+                          100,
+                      )
                     : 0;
 
                   return (
@@ -211,7 +289,13 @@ export function CartDrawer() {
                           {/* Selector de cantidad */}
                           <div className="flex items-center border border-slate-200 rounded-lg overflow-hidden bg-slate-50">
                             <button
-                              onClick={() => updateQuantity(item.product.id, item.quantity - 1, item.selectedUnit)}
+                              onClick={() =>
+                                updateQuantity(
+                                  item.product.id,
+                                  item.quantity - 1,
+                                  item.selectedUnit,
+                                )
+                              }
                               className="p-1 text-slate-600 hover:bg-slate-200/80 active:bg-slate-300 transition-colors"
                               aria-label="Disminuir cantidad"
                             >
@@ -221,7 +305,13 @@ export function CartDrawer() {
                               {item.quantity}
                             </span>
                             <button
-                              onClick={() => updateQuantity(item.product.id, item.quantity + 1, item.selectedUnit)}
+                              onClick={() =>
+                                updateQuantity(
+                                  item.product.id,
+                                  item.quantity + 1,
+                                  item.selectedUnit,
+                                )
+                              }
                               className="p-1 text-slate-600 hover:bg-slate-200/80 active:bg-slate-300 transition-colors"
                               aria-label="Aumentar cantidad"
                             >
@@ -300,11 +390,11 @@ export function CartDrawer() {
                 </div>
               </div>
 
-              {/* Botón Principal: Iniciar compra */}
+              {/* Botón Principal: Iniciar compra (contraste AA #0e7490) */}
               <div className="space-y-2 pt-1">
                 <button
                   onClick={handleStartCheckout}
-                  className="w-full py-3.5 px-4 rounded-xl bg-brand-cyan hover:bg-cyan-600 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all duration-200 flex items-center justify-center gap-2 group active:scale-[0.99] cursor-pointer"
+                  className="w-full min-h-[44px] py-3 px-4 rounded-xl bg-brand-cyan hover:bg-brand-cyan-dark text-white font-bold text-sm shadow-xs transition-colors flex items-center justify-center gap-2 group cursor-pointer"
                 >
                   <span>Iniciar compra</span>
                   <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
@@ -313,7 +403,7 @@ export function CartDrawer() {
                 {/* Enlace secundario: Ver más productos */}
                 <button
                   onClick={closeCart}
-                  className="w-full py-1 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors text-center cursor-pointer block"
+                  className="w-full py-1.5 text-xs font-medium text-slate-600 hover:text-[#0f172a] transition-colors text-center cursor-pointer block"
                 >
                   Ver más productos
                 </button>
@@ -329,7 +419,6 @@ export function CartDrawer() {
               </div>
             </div>
           )}
-
         </div>
       </div>
     </div>

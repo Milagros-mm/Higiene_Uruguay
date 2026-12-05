@@ -1,436 +1,651 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect, useRef } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { FrontendCatalogData } from '@/frontend/adapters/productAdapter';
-import { getCatalogFromApi } from '@/frontend/services/productApi';
-import { LABELS } from '@/frontend/constants/labels';
-import { Breadcrumbs } from '@/frontend/components/ui/Breadcrumbs';
-import { ProductCard } from '@/components/product/ProductCard';
-import { ProductGridSkeleton } from '@/components/product/ProductSkeleton';
-import { CategoryFilterTree } from './CategoryFilterTree';
-import { BrandFilterAccordion } from './BrandFilterAccordion';
-import { PriceRangeFilter } from './PriceRangeFilter';
-import { ActiveFilterChips } from './ActiveFilterChips';
-import { CatalogDrawerMobile } from './CatalogDrawerMobile';
+import React, { useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Filter,
-  ArrowUpDown,
-  ChevronDown,
-  RotateCcw,
-  Package,
-  AlertCircle,
   ChevronLeft,
   ChevronRight,
-} from 'lucide-react';
+  ChevronDown,
+  Package,
+  X,
+  RotateCcw,
+} from "lucide-react";
+import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
+import { useCart } from "@/frontend/context/CartContext";
+import {
+  CatalogSortOption,
+  filterAndSortStoreProducts,
+  getVisibleCategoriesWithProducts,
+  isProductVisibleInStore,
+  mapAdminProductToStoreProduct,
+} from "@/frontend/services/storeData";
+import { ProductCard } from "@/components/product/ProductCard";
+import { Breadcrumbs, BreadcrumbItem } from "@/frontend/components/ui/Breadcrumbs";
+import { PriceRangeFilter } from "./PriceRangeFilter";
+import { money } from "@/frontend/utils/store";
 
 interface CatalogLayoutProps {
   initialCategorySlug?: string;
   initialSubcategorySlug?: string;
 }
 
-export function CatalogLayout({
-  initialCategorySlug,
-  initialSubcategorySlug,
-}: CatalogLayoutProps) {
+const ITEMS_PER_PAGE = 12;
+const COLLAPSED_LIST_LIMIT = 7;
+
+const SORT_OPTIONS: Array<{ value: CatalogSortOption; label: string }> = [
+  { value: "destacados", label: "Destacados" },
+  { value: "precio_asc", label: "Precio: menor a mayor" },
+  { value: "precio_desc", label: "Precio: mayor a menor" },
+  { value: "nombre_asc", label: "A - Z" },
+  { value: "nombre_desc", label: "Z - A" },
+  { value: "mas_nuevo", label: "Más nuevos" },
+];
+
+export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: CatalogLayoutProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
-  const gridTopRef = useRef<HTMLDivElement>(null);
+  const { productos, rubros, subrubros, marcas, descuentos, storeConfig } = useAdminCatalog();
+  const { promoConfig } = useCart();
 
-  // 1. Lectura del estado desde la URL (Parámetros visibles)
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  // Acordeones colapsables de filtros (B.2)
+  const [openCategories, setOpenCategories] = useState(true);
+  const [openBrands, setOpenBrands] = useState(true);
+  const [showAllCategories, setShowAllCategories] = useState(false);
+  const [showAllBrands, setShowAllBrands] = useState(false);
+
+  // Lectura de filtros desde la URL
   const categoryParam =
-    searchParams.get('categoria') || initialCategorySlug || undefined;
+    searchParams.get("rubro") || searchParams.get("categoria") || initialCategorySlug || "";
   const subcategoryParam =
-    searchParams.get('subcategoria') || initialSubcategorySlug || undefined;
-  const marcasParam = searchParams.get('marca') || '';
-  const selectedBrands = marcasParam
-    ? marcasParam.split(',').map((b) => b.trim()).filter(Boolean)
-    : [];
-  const precioMinParam = searchParams.get('precio_min')
-    ? Number(searchParams.get('precio_min'))
-    : '';
-  const precioMaxParam = searchParams.get('precio_max')
-    ? Number(searchParams.get('precio_max'))
-    : '';
-  const qParam = searchParams.get('q') || '';
-  const ordenParam = searchParams.get('orden') || 'destacado';
-  const paginaParam = searchParams.get('pagina')
-    ? Number(searchParams.get('pagina'))
-    : 1;
+    searchParams.get("subrubro") ||
+    searchParams.get("subcategoria") ||
+    initialSubcategorySlug ||
+    "";
+  const marcaRaw = searchParams.get("marca") || searchParams.get("marcas") || "";
+  const selectedBrands = useMemo(
+    () =>
+      marcaRaw
+        ? marcaRaw
+            .split(",")
+            .map((m) => m.trim())
+            .filter(Boolean)
+        : [],
+    [marcaRaw],
+  );
+  const precioMinParam = searchParams.get("precio_min")
+    ? Number(searchParams.get("precio_min"))
+    : undefined;
+  const precioMaxParam = searchParams.get("precio_max")
+    ? Number(searchParams.get("precio_max"))
+    : undefined;
+  const qParam = searchParams.get("q") || "";
+  const destacadosParam = searchParams.get("destacados") === "true";
+  const ofertasParam = searchParams.get("ofertas") === "true";
+  const ordenRaw = (searchParams.get("orden") || "destacados") as CatalogSortOption;
+  const ordenParam: CatalogSortOption = SORT_OPTIONS.some((o) => o.value === ordenRaw)
+    ? ordenRaw
+    : "destacados";
+  const paginaParam = Math.max(1, Number(searchParams.get("pagina")) || 1);
 
-  // 2. Estado de datos, carga y error
-  const [catalogData, setCatalogData] = useState<FrontendCatalogData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
+  const allStoreProducts = useMemo(() => {
+    return productos
+      .filter(isProductVisibleInStore)
+      .map((p) =>
+        mapAdminProductToStoreProduct(
+          p,
+          rubros,
+          subrubros,
+          marcas,
+          descuentos,
+          storeConfig,
+          promoConfig,
+        ),
+      );
+  }, [productos, rubros, subrubros, marcas, descuentos, storeConfig, promoConfig]);
 
-  // 3. Sincronización del estado con la URL
-  const updateUrl = (updates: Record<string, string | null>) => {
+  const hasAnyOffer = useMemo(
+    () => allStoreProducts.some((p) => Boolean(p.discountPercentage && p.discountPercentage > 0)),
+    [allStoreProducts],
+  );
+
+  const categories = useMemo(
+    () => getVisibleCategoriesWithProducts(rubros, subrubros, productos),
+    [rubros, subrubros, productos],
+  );
+
+  const result = useMemo(
+    () =>
+      filterAndSortStoreProducts(allStoreProducts, {
+        rubro: categoryParam || undefined,
+        subrubro: subcategoryParam || undefined,
+        marcas: selectedBrands,
+        precioMin: precioMinParam,
+        precioMax: precioMaxParam,
+        q: qParam || undefined,
+        destacados: destacadosParam,
+        soloOfertas: ofertasParam,
+        orden: ordenParam,
+        pagina: paginaParam,
+        limite: ITEMS_PER_PAGE,
+      }),
+    [
+      allStoreProducts,
+      categoryParam,
+      subcategoryParam,
+      selectedBrands,
+      precioMinParam,
+      precioMaxParam,
+      qParam,
+      destacadosParam,
+      ofertasParam,
+      ordenParam,
+      paginaParam,
+    ],
+  );
+
+  const updateUrlParams = (updates: Record<string, string | undefined>, resetPage = true) => {
     const params = new URLSearchParams(searchParams.toString());
-
-    // Al cambiar un filtro principal, reiniciamos a la página 1
-    if (!('pagina' in updates)) {
-      params.delete('pagina');
-    }
+    params.delete("categoria");
+    params.delete("subcategoria");
+    params.delete("marcas");
 
     Object.entries(updates).forEach(([key, value]) => {
-      if (!value || value === 'todas') {
+      if (!value) {
         params.delete(key);
       } else {
         params.set(key, value);
       }
     });
 
-    const queryString = params.toString();
-    const basePath = '/productos';
-    router.push(queryString ? `${basePath}?${queryString}` : basePath, { scroll: false });
+    if (resetPage) {
+      params.delete("pagina");
+    }
+
+    const baseRoute = pathname.startsWith("/categoria") ? "/catalogo" : pathname;
+    const qs = params.toString();
+    router.push(qs ? `${baseRoute}?${qs}` : baseRoute, { scroll: false });
   };
 
-  // 4. Carga de datos vía API ante cualquier cambio de la URL
-  const loadCatalog = async () => {
-    setIsLoading(true);
-    setError(null);
+  const handleToggleBrand = (brandName: string) => {
+    const exists = selectedBrands.some((b) => b.toLowerCase() === brandName.toLowerCase());
+    const next = exists
+      ? selectedBrands.filter((b) => b.toLowerCase() !== brandName.toLowerCase())
+      : [...selectedBrands, brandName];
+    updateUrlParams({ marca: next.length > 0 ? next.join(",") : undefined });
+  };
 
-    try {
-      const data = await getCatalogFromApi({
-        categoria: categoryParam,
-        subcategoria: subcategoryParam,
-        marcas: selectedBrands,
-        precio_min: precioMinParam,
-        precio_max: precioMaxParam,
-        q: qParam,
-        orden: ordenParam,
-        pagina: paginaParam,
-        limite: 12,
+  const handleClearAll = () => {
+    router.push("/catalogo", { scroll: false });
+  };
+
+  const activeCategoryObj = categories.find(
+    (c) => c.slug.toLowerCase() === categoryParam.toLowerCase(),
+  );
+  const activeSubcategoryObj = activeCategoryObj?.subcategories.find(
+    (s) => s.slug.toLowerCase() === subcategoryParam.toLowerCase(),
+  );
+
+  const breadcrumbItems: BreadcrumbItem[] = [{ label: "Inicio", href: "/" }];
+  if (destacadosParam) {
+    breadcrumbItems.push({ label: "Catálogo", href: "/catalogo" });
+    breadcrumbItems.push({ label: "Destacados" });
+  } else if (ofertasParam) {
+    breadcrumbItems.push({ label: "Catálogo", href: "/catalogo" });
+    breadcrumbItems.push({ label: "Ofertas" });
+  } else if (activeCategoryObj) {
+    breadcrumbItems.push({ label: "Catálogo", href: "/catalogo" });
+    if (activeSubcategoryObj) {
+      breadcrumbItems.push({
+        label: activeCategoryObj.name,
+        href: `/catalogo?rubro=${encodeURIComponent(activeCategoryObj.slug)}`,
       });
-
-      setCatalogData(data);
-    } catch (err: unknown) {
-      console.error(err);
-      setError(LABELS.errorMessage);
-    } finally {
-      setIsLoading(false);
+      breadcrumbItems.push({ label: activeSubcategoryObj.name });
+    } else {
+      breadcrumbItems.push({ label: activeCategoryObj.name });
     }
-  };
+  } else {
+    breadcrumbItems.push({ label: "Catálogo" });
+  }
 
-  useEffect(() => {
-    loadCatalog();
-  }, [
-    categoryParam,
-    subcategoryParam,
-    marcasParam,
-    precioMinParam,
-    precioMaxParam,
-    qParam,
-    ordenParam,
-    paginaParam,
-  ]);
-
-  // Manejadores de interacción de filtros
-  const handleSelectCategory = (catSlug?: string, subcatSlug?: string) => {
-    updateUrl({
-      categoria: catSlug || null,
-      subcategoria: subcatSlug || null,
-    });
-  };
-
-  const handleBrandsChange = (brands: string[]) => {
-    updateUrl({
-      marca: brands.length > 0 ? brands.join(',') : null,
-    });
-  };
-
-  const handleApplyPrice = (min?: number, max?: number) => {
-    updateUrl({
-      precio_min: typeof min === 'number' ? min.toString() : null,
-      precio_max: typeof max === 'number' ? max.toString() : null,
-    });
-  };
-
-  const handleSortChange = (newOrder: string) => {
-    updateUrl({
-      orden: newOrder === 'destacado' ? null : newOrder,
-    });
-  };
-
-  const handlePageChange = (newPage: number) => {
-    updateUrl({
-      pagina: newPage > 1 ? newPage.toString() : null,
-    });
-
-    if (gridTopRef.current) {
-      const yOffset = -120;
-      const element = gridTopRef.current;
-      const y = element.getBoundingClientRect().top + window.pageYOffset + yOffset;
-      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
-    }
-  };
-
-  const handleClearAllFilters = () => {
-    router.push('/productos', { scroll: false });
-  };
-
-  // Datos derivados para títulos y breadcrumb
-  const currentCategory = catalogData?.categories.find(
-    (c) => c.slug === categoryParam
-  );
-  const currentSubcategory = currentCategory?.subcategories.find(
-    (s) => s.slug === subcategoryParam
+  const hasActiveFilters = Boolean(
+    categoryParam ||
+    subcategoryParam ||
+    selectedBrands.length > 0 ||
+    precioMinParam !== undefined ||
+    precioMaxParam !== undefined ||
+    qParam ||
+    destacadosParam ||
+    ofertasParam,
   );
 
-  // Título visible de la página
-  const pageTitle = currentSubcategory
-    ? currentSubcategory.name
-    : currentCategory
-    ? currentCategory.name
-    : qParam
-    ? LABELS.resultsFor(qParam)
-    : 'Catálogo de Productos';
+  const pageTitle = destacadosParam
+    ? "Productos destacados"
+    : ofertasParam
+      ? "Ofertas"
+      : activeCategoryObj
+        ? activeCategoryObj.name
+        : qParam
+          ? `Resultados para "${qParam}"`
+          : "Catálogo";
 
-  // Breadcrumbs según selección
-  const breadcrumbItems = [
-    { label: 'Inicio', href: '/' },
-    {
-      label: currentCategory ? 'Catálogo' : 'Catálogo de Productos',
-      href: currentCategory ? '/productos' : undefined,
-    },
-    ...(currentCategory
-      ? [
-          {
-            label: currentCategory.name,
-            href: currentSubcategory
-              ? `/productos?categoria=${currentCategory.slug}`
-              : undefined,
-          },
-        ]
-      : []),
-    ...(currentSubcategory ? [{ label: currentSubcategory.name }] : []),
-  ];
+  const displayedCategories = showAllCategories
+    ? categories
+    : categories.slice(0, COLLAPSED_LIST_LIMIT);
+  const displayedBrands = showAllBrands
+    ? result.availableBrands
+    : result.availableBrands.slice(0, COLLAPSED_LIST_LIMIT);
 
-  return (
-    <div className="w-full">
-      {/* 1. Barra Superior Escritorio: Breadcrumb */}
-      <div className="mb-4">
-        <Breadcrumbs items={breadcrumbItems} />
+  const filtersContent = (
+    <div className="space-y-4">
+      {/* Bloque Acordeón 1: Categorías */}
+      <div>
+        <button
+          type="button"
+          onClick={() => setOpenCategories((prev) => !prev)}
+          aria-expanded={openCategories}
+          className="w-full flex items-center justify-between py-1 text-left text-xs font-semibold text-[#0f172a] hover:text-brand-cyan transition-colors cursor-pointer"
+        >
+          <span>Categorías</span>
+          <ChevronDown
+            className={`w-4 h-4 text-slate-400 transition-transform ${
+              openCategories ? "rotate-180 text-brand-cyan" : ""
+            }`}
+          />
+        </button>
+
+        {openCategories && (
+          <div className="mt-2 space-y-1">
+            <button
+              type="button"
+              onClick={() => {
+                updateUrlParams({ rubro: undefined, subrubro: undefined });
+                setMobileFiltersOpen(false);
+              }}
+              className={`w-full text-left px-2.5 py-1.5 rounded-md text-sm transition-colors cursor-pointer ${
+                !categoryParam
+                  ? "bg-slate-100 text-[#0f172a] font-semibold"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0f172a]"
+              }`}
+            >
+              Todas las categorías
+            </button>
+
+            {displayedCategories.map((cat) => {
+              const isSelected = categoryParam.toLowerCase() === cat.slug.toLowerCase();
+              return (
+                <div key={cat.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateUrlParams({ rubro: cat.slug, subrubro: undefined });
+                      setMobileFiltersOpen(false);
+                    }}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-md text-sm transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-cyan-50 text-brand-cyan font-semibold"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-[#0f172a]"
+                    }`}
+                  >
+                    {cat.name}
+                  </button>
+
+                  {isSelected && cat.subcategories.length > 0 && (
+                    <div className="ml-3 pl-2.5 border-l border-slate-200 mt-1 space-y-1">
+                      {cat.subcategories.map((sub) => {
+                        const isSubSelected =
+                          subcategoryParam.toLowerCase() === sub.slug.toLowerCase();
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => {
+                              updateUrlParams({ rubro: cat.slug, subrubro: sub.slug });
+                              setMobileFiltersOpen(false);
+                            }}
+                            className={`w-full text-left px-2 py-1 rounded text-xs transition-colors cursor-pointer ${
+                              isSubSelected
+                                ? "text-brand-cyan font-semibold bg-cyan-50/70"
+                                : "text-slate-500 hover:text-[#0f172a]"
+                            }`}
+                          >
+                            {sub.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {categories.length > COLLAPSED_LIST_LIMIT && (
+              <button
+                type="button"
+                onClick={() => setShowAllCategories((prev) => !prev)}
+                className="px-2.5 pt-1 text-xs font-semibold text-brand-cyan hover:underline cursor-pointer"
+              >
+                {showAllCategories ? "Ver menos" : "Ver más"}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* 2. Cabecera: Título, Contador de Resultados y Selector de Orden */}
-      <div
-        ref={gridTopRef}
-        className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-slate-200/80 mb-6"
-      >
+      {/* Filtro rápido: Solo ofertas (si hay ofertas vigentes) */}
+      {hasAnyOffer && (
+        <div className="border-t border-slate-200 pt-4">
+          <button
+            type="button"
+            onClick={() => updateUrlParams({ ofertas: ofertasParam ? undefined : "true" })}
+            aria-pressed={ofertasParam}
+            className="w-full flex items-center justify-between text-sm text-slate-700 cursor-pointer"
+          >
+            <span className="font-medium">Solo ofertas</span>
+            <span
+              className={`w-9 h-5 rounded-full transition-colors relative ${
+                ofertasParam ? "bg-brand-cyan" : "bg-slate-300"
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
+                  ofertasParam ? "left-[18px]" : "left-0.5"
+                }`}
+              />
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Bloque Acordeón 2: Marcas */}
+      {result.availableBrands.length > 0 && (
+        <div className="border-t border-slate-200 pt-4">
+          <button
+            type="button"
+            onClick={() => setOpenBrands((prev) => !prev)}
+            aria-expanded={openBrands}
+            className="w-full flex items-center justify-between py-1 text-left text-xs font-semibold text-[#0f172a] hover:text-brand-cyan transition-colors cursor-pointer"
+          >
+            <span>Marcas</span>
+            <ChevronDown
+              className={`w-4 h-4 text-slate-400 transition-transform ${
+                openBrands ? "rotate-180 text-brand-cyan" : ""
+              }`}
+            />
+          </button>
+
+          {openBrands && (
+            <div className="mt-2 space-y-1.5">
+              {displayedBrands.map((brand) => {
+                const checked = selectedBrands.some((b) => b.toLowerCase() === brand.toLowerCase());
+                return (
+                  <button
+                    key={brand}
+                    type="button"
+                    onClick={() => handleToggleBrand(brand)}
+                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs transition-colors cursor-pointer ${
+                      checked
+                        ? "bg-[#0f172a] text-white font-medium"
+                        : "text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    <span className="truncate">{brand}</span>
+                    {checked && <X className="w-3.5 h-3.5 shrink-0" />}
+                  </button>
+                );
+              })}
+
+              {result.availableBrands.length > COLLAPSED_LIST_LIMIT && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllBrands((prev) => !prev)}
+                  className="px-2.5 pt-1 text-xs font-semibold text-brand-cyan hover:underline cursor-pointer"
+                >
+                  {showAllBrands ? "Ver menos" : "Ver más"}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Bloque Acordeón 3: Precio */}
+      <PriceRangeFilter
+        key={`${precioMinParam ?? ""}-${precioMaxParam ?? ""}`}
+        minPrice={result.minPrice}
+        maxPrice={result.maxPrice}
+        initialMin={precioMinParam}
+        initialMax={precioMaxParam}
+        onApply={(min, max) => {
+          updateUrlParams({
+            precio_min: min !== undefined ? String(min) : undefined,
+            precio_max: max !== undefined ? String(max) : undefined,
+          });
+          setMobileFiltersOpen(false);
+        }}
+      />
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      <Breadcrumbs items={breadcrumbItems} />
+
+      {/* Cabecera del catálogo */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-brand-blue tracking-tight">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-normal text-[#0f172a]">
             {pageTitle}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            {catalogData
-              ? LABELS.productsCount(catalogData.total)
-              : 'Cargando...'}
+          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+            {result.total} {result.total === 1 ? "producto" : "productos"}
           </p>
         </div>
 
-        {/* Controles Superiores: Botón Filtrar Móvil + Selector de Orden */}
-        <div className="flex items-center gap-2.5 self-stretch sm:self-auto">
-          {/* Botón Filtrar para Móviles */}
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setIsMobileDrawerOpen(true)}
-            className="lg:hidden flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-700 shadow-2xs transition-colors cursor-pointer"
-            aria-label="Abrir panel de filtros"
+            onClick={() => setMobileFiltersOpen(true)}
+            className="lg:hidden inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-[#0f172a] cursor-pointer"
           >
             <Filter className="w-4 h-4 text-brand-cyan" />
-            <span>{LABELS.filter}</span>
-            {selectedBrands.length > 0 && (
-              <span className="w-4 h-4 rounded-full bg-brand-cyan text-white text-[10px] font-bold flex items-center justify-center">
-                {selectedBrands.length}
-              </span>
-            )}
+            <span>Filtrar</span>
           </button>
 
-          {/* Selector de Orden */}
-          <div className="relative flex-1 sm:flex-initial sm:w-60">
-            <label htmlFor="sort-select" className="sr-only">
-              {LABELS.sortBy}
+          <div className="flex items-center gap-2">
+            <label htmlFor="catalog-sort" className="text-xs text-slate-600 hidden sm:inline">
+              Ordenar por:
             </label>
-            <ArrowUpDown className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <select
-              id="sort-select"
+              id="catalog-sort"
               value={ordenParam}
-              onChange={(e) => handleSortChange(e.target.value)}
-              className="w-full h-10 pl-9 pr-8 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 outline-none focus:border-brand-cyan focus:ring-1 focus:ring-brand-cyan cursor-pointer appearance-none shadow-2xs transition-colors"
+              onChange={(e) => updateUrlParams({ orden: e.target.value })}
+              className="min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-[#0f172a] focus:outline-none focus:border-brand-cyan"
             >
-              {catalogData?.sortOptions && catalogData.sortOptions.length > 0 ? (
-                catalogData.sortOptions.map((opt) => (
-                  <option key={opt.key} value={opt.key}>
-                    {opt.label}
-                  </option>
-                ))
-              ) : (
-                <option value="destacado">Destacados</option>
-              )}
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
       </div>
 
-      {/* 3. Chips de Filtros Activos con opción de limpiar */}
-      <ActiveFilterChips
-        categoryName={currentCategory?.name}
-        subcategoryName={currentSubcategory?.name}
-        brands={selectedBrands}
-        minPrice={precioMinParam}
-        maxPrice={precioMaxParam}
-        searchQuery={qParam}
-        onRemoveCategory={() => handleSelectCategory(undefined, undefined)}
-        onRemoveSubcategory={() => handleSelectCategory(categoryParam, undefined)}
-        onRemoveBrand={(b) =>
-          handleBrandsChange(selectedBrands.filter((brand) => brand !== b))
-        }
-        onRemovePrice={() => handleApplyPrice(undefined, undefined)}
-        onRemoveSearchQuery={() => updateUrl({ q: null })}
-        onClearAll={handleClearAllFilters}
-      />
+      {/* Chips de filtros activos */}
+      {hasActiveFilters && (
+        <div className="flex flex-wrap items-center gap-2">
+          {categoryParam && (
+            <button
+              type="button"
+              onClick={() => updateUrlParams({ rubro: undefined, subrubro: undefined })}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-300 text-xs font-medium text-slate-700 hover:border-slate-400 cursor-pointer"
+            >
+              <span>Categoría: {activeCategoryObj?.name || categoryParam}</span>
+              <X className="w-3 h-3" />
+            </button>
+          )}
+          {destacadosParam && (
+            <button
+              type="button"
+              onClick={() => updateUrlParams({ destacados: undefined })}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-300 text-xs font-medium text-slate-700 hover:border-slate-400 cursor-pointer"
+            >
+              <span>Destacados</span>
+              <X className="w-3 h-3" />
+            </button>
+          )}
+          {ofertasParam && (
+            <button
+              type="button"
+              onClick={() => updateUrlParams({ ofertas: undefined })}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-300 text-xs font-medium text-slate-700 hover:border-slate-400 cursor-pointer"
+            >
+              <span>Solo ofertas</span>
+              <X className="w-3 h-3" />
+            </button>
+          )}
+          {selectedBrands.map((brand) => (
+            <button
+              key={brand}
+              type="button"
+              onClick={() => handleToggleBrand(brand)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-300 text-xs font-medium text-slate-700 hover:border-slate-400 cursor-pointer"
+            >
+              <span>Marca: {brand}</span>
+              <X className="w-3 h-3" />
+            </button>
+          ))}
+          {(precioMinParam !== undefined || precioMaxParam !== undefined) && (
+            <button
+              type="button"
+              onClick={() => updateUrlParams({ precio_min: undefined, precio_max: undefined })}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-300 text-xs font-medium text-slate-700 hover:border-slate-400 cursor-pointer"
+            >
+              <span>
+                Precio: {precioMinParam !== undefined ? money(precioMinParam) : "$0"} –{" "}
+                {precioMaxParam !== undefined ? money(precioMaxParam) : "Sin tope"}
+              </span>
+              <X className="w-3 h-3" />
+            </button>
+          )}
+          {qParam && (
+            <button
+              type="button"
+              onClick={() => updateUrlParams({ q: undefined })}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-300 text-xs font-medium text-slate-700 hover:border-slate-400 cursor-pointer"
+            >
+              <span>Búsqueda: &ldquo;{qParam}&rdquo;</span>
+              <X className="w-3 h-3" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleClearAll}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-brand-cyan hover:underline ml-1 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Limpiar</span>
+          </button>
+        </div>
+      )}
 
-      {/* 4. Layout Principal: Barra Lateral (Escritorio) + Grilla de Productos */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Barra Lateral de Filtros (Escritorio - 3 bloques) */}
-        <aside className="hidden lg:block lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-6 sticky top-28">
-          {/* Bloque 1: Categorías y Subcategorías */}
-          <div>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-              {LABELS.categories}
-            </h2>
-            <CategoryFilterTree
-              categories={catalogData?.categories || []}
-              activeCategorySlug={categoryParam}
-              activeSubcategorySlug={subcategoryParam}
-              onSelect={handleSelectCategory}
-            />
-          </div>
-
-          {/* Bloque 2: Marcas */}
-          <BrandFilterAccordion
-            availableBrands={catalogData?.availableBrands || []}
-            selectedBrands={selectedBrands}
-            onChange={handleBrandsChange}
-          />
-
-          {/* Bloque 3: Rango de Precio */}
-          <PriceRangeFilter
-            minPrice={catalogData?.minPrice || 0}
-            maxPrice={catalogData?.maxPrice || 0}
-            initialMin={precioMinParam}
-            initialMax={precioMaxParam}
-            onApply={handleApplyPrice}
-          />
+      {/* Grilla principal: filtros acordeón + productos (4 escritorio, 3 tablet, 2 celular) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <aside className="hidden lg:block lg:col-span-3 xl:col-span-2 bg-white border border-slate-200 rounded-xl p-4 sticky top-24">
+          {filtersContent}
         </aside>
 
-        {/* Grilla de Productos y Paginación */}
-        <main className="lg:col-span-9 flex flex-col justify-between min-h-[450px]">
-          {/* Estado de Error */}
-          {error ? (
-            <div className="bg-white rounded-2xl border border-red-200 p-8 text-center my-6">
-              <AlertCircle className="w-10 h-10 text-red-500 mx-auto mb-3" />
-              <p className="text-sm font-semibold text-slate-700 mb-4">{error}</p>
-              <button
-                type="button"
-                onClick={loadCatalog}
-                className="px-6 h-10 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-xs cursor-pointer"
-              >
-                {LABELS.retry}
-              </button>
-            </div>
-          ) : isLoading ? (
-            /* Estado Cargando (Skeletons) */
-            <ProductGridSkeleton count={8} />
-          ) : catalogData && catalogData.products.length > 0 ? (
-            /* Grilla Responsive (4 cols desktop, 2 tablet, 1-2 móvil) */
-            <div>
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5">
-                {catalogData.products.map((product) => (
+        <div className="lg:col-span-9 xl:col-span-10 space-y-6">
+          {result.items.length > 0 ? (
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                {result.items.map((product) => (
                   <div key={product.id} className="h-full">
                     <ProductCard product={product} />
                   </div>
                 ))}
               </div>
 
-              {/* Paginación real con scroll al inicio de la grilla */}
-              {catalogData.totalPages > 1 && (
-                <div className="mt-10 pt-6 border-t border-slate-200 flex items-center justify-between">
+              {result.totalPages > 1 && (
+                <div className="flex items-center justify-center gap-2 pt-4">
                   <button
                     type="button"
-                    onClick={() => handlePageChange(catalogData.page - 1)}
-                    disabled={catalogData.page <= 1}
-                    className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer"
+                    disabled={result.page <= 1}
+                    onClick={() => updateUrlParams({ pagina: String(result.page - 1) }, false)}
+                    className="inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-md border border-slate-300 bg-white text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <ChevronLeft className="w-4 h-4" />
-                    <span>{LABELS.previousPage}</span>
+                    <span>Anterior</span>
                   </button>
 
-                  <span className="text-xs font-semibold text-slate-500">
-                    {LABELS.pageIndicator(catalogData.page, catalogData.totalPages)}
+                  <span className="px-3 text-sm text-slate-600">
+                    Página {result.page} de {result.totalPages}
                   </span>
 
                   <button
                     type="button"
-                    onClick={() => handlePageChange(catalogData.page + 1)}
-                    disabled={catalogData.page >= catalogData.totalPages}
-                    className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer"
+                    disabled={result.page >= result.totalPages}
+                    onClick={() => updateUrlParams({ pagina: String(result.page + 1) }, false)}
+                    className="inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-md border border-slate-300 bg-white text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                   >
-                    <span>{LABELS.nextPage}</span>
+                    <span>Siguiente</span>
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
               )}
-            </div>
+            </>
           ) : (
-            /* Estado Sin Resultados */
-            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center max-w-lg mx-auto my-12 shadow-xs">
-              <div className="w-16 h-16 rounded-2xl bg-cyan-50 border border-cyan-100 text-brand-cyan mx-auto flex items-center justify-center mb-4">
-                <Package className="w-8 h-8 opacity-70" />
-              </div>
-              <h2 className="text-lg font-bold text-slate-900 mb-1.5">
-                {LABELS.noResultsTitle}
+            <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3">
+              <Package className="w-10 h-10 text-slate-300 mx-auto" />
+              <h2 className="text-base font-semibold text-[#0f172a]">
+                No encontramos productos con esos filtros
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500 mb-6 leading-relaxed">
-                {LABELS.noResultsMessage}
+              <p className="text-sm text-slate-600 max-w-md mx-auto">
+                Probá limpiando los filtros o explorando todo el catálogo disponible.
               </p>
-              <button
-                type="button"
-                onClick={handleClearAllFilters}
-                className="inline-flex items-center justify-center gap-2 px-6 h-11 rounded-full bg-brand-cyan hover:bg-brand-cyan-dark text-white font-bold text-xs uppercase tracking-wider transition-all shadow-xs hover:shadow-md cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span>{LABELS.clearFilters}</span>
-              </button>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleClearAll}
+                  className="inline-flex items-center gap-2 mt-2 min-h-[44px] px-4 py-2 rounded-lg bg-[#0f172a] hover:bg-[#1e293b] text-white text-sm font-medium cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Ver todo el catálogo</span>
+                </button>
+              )}
             </div>
           )}
-        </main>
+        </div>
       </div>
 
-      {/* 5. Drawer Accesible para Móviles */}
-      <CatalogDrawerMobile
-        isOpen={isMobileDrawerOpen}
-        onClose={() => setIsMobileDrawerOpen(false)}
-        categories={catalogData?.categories || []}
-        activeCategorySlug={categoryParam}
-        activeSubcategorySlug={subcategoryParam}
-        onSelectCategory={(cat, subcat) => {
-          handleSelectCategory(cat, subcat);
-        }}
-        availableBrands={catalogData?.availableBrands || []}
-        selectedBrands={selectedBrands}
-        onChangeBrands={handleBrandsChange}
-        minPrice={catalogData?.minPrice || 0}
-        maxPrice={catalogData?.maxPrice || 0}
-        selectedMinPrice={precioMinParam}
-        selectedMaxPrice={precioMaxParam}
-        onApplyPrice={handleApplyPrice}
-        totalResults={catalogData?.total || 0}
-        onClearAll={handleClearAllFilters}
-      />
+      {/* Panel desplegable de filtros en celular */}
+      {mobileFiltersOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            onClick={() => setMobileFiltersOpen(false)}
+            className="fixed inset-0 bg-slate-950/40"
+            aria-hidden="true"
+          />
+          <div className="relative ml-auto w-[85vw] max-w-xs bg-white h-full overflow-y-auto thin-scrollbar p-5 shadow-xl z-10 flex flex-col">
+            <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
+              <h2 className="text-base font-semibold text-[#0f172a]">Filtros</h2>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                className="h-11 w-11 -mr-2 flex items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 cursor-pointer"
+                aria-label="Cerrar filtros"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1">{filtersContent}</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

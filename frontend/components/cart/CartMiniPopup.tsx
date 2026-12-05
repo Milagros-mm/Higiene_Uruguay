@@ -1,11 +1,11 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
-import { useCart } from '@/frontend/context/CartContext';
-import { money } from '@/frontend/utils/store';
-import { CheckCircle2, X, ShoppingCart, ArrowRight, Package, Sparkles } from 'lucide-react';
+import React from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useCart } from "@/frontend/context/CartContext";
+import { money } from "@/frontend/utils/store";
+import { CheckCircle2, X, ShoppingCart, ArrowRight, Package, Sparkles } from "lucide-react";
 
 export function CartMiniPopup() {
   const {
@@ -22,7 +22,6 @@ export function CartMiniPopup() {
 
   return (
     <div className="absolute top-full right-0 mt-2 z-50 w-80 sm:w-88 bg-white rounded-2xl shadow-2xl border border-slate-200/90 p-4 animate-in fade-in slide-in-from-top-2 duration-200 select-none">
-      
       {/* Triángulo indicador superior apuntando al carrito */}
       <div className="absolute -top-2 right-4 sm:right-6 w-4 h-4 bg-white border-t border-l border-slate-200 rotate-45" />
 
@@ -79,9 +78,15 @@ export function CartMiniPopup() {
             <span className="flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-brand-cyan" />
               {promoProgress.isReached ? (
-                <span className="text-emerald-700 font-bold">¡Beneficio {promoProgress.discountPercent}% OFF activo!</span>
+                <span className="text-emerald-700 font-bold">
+                  ¡Beneficio {promoProgress.discountPercent}% OFF activo!
+                </span>
               ) : (
-                <span>Te faltan <strong className="text-brand-cyan">{money(promoProgress.remaining)}</strong> para {promoProgress.discountPercent}% OFF</span>
+                <span>
+                  Te faltan{" "}
+                  <strong className="text-brand-cyan">{money(promoProgress.remaining)}</strong> para{" "}
+                  {promoProgress.discountPercent}% OFF
+                </span>
               )}
             </span>
           </div>
@@ -96,7 +101,9 @@ export function CartMiniPopup() {
 
       {/* Subtotal del carrito */}
       <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-baseline justify-between text-xs">
-        <span className="text-slate-500 font-medium">Subtotal ({totalItems} {totalItems === 1 ? 'ítem' : 'ítems'}):</span>
+        <span className="text-slate-500 font-medium">
+          Subtotal ({totalItems} {totalItems === 1 ? "ítem" : "ítems"}):
+        </span>
         <span className="font-extrabold text-sm text-slate-900">{money(subtotal)}</span>
       </div>
 
@@ -122,7 +129,6 @@ export function CartMiniPopup() {
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>
-
     </div>
   );
 }

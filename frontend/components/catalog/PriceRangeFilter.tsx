@@ -1,15 +1,28 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { LABELS } from '@/frontend/constants/labels';
-import { ChevronDown } from 'lucide-react';
+import React, { useState } from "react";
+import { ChevronDown } from "lucide-react";
 
 interface PriceRangeFilterProps {
-  minPrice: number;
-  maxPrice: number;
-  initialMin?: number | '';
-  initialMax?: number | '';
+  minPrice?: number;
+  maxPrice?: number;
+  initialMin?: number | string;
+  initialMax?: number | string;
   onApply: (min?: number, max?: number) => void;
+}
+
+function formatThousands(value: string | number | undefined): string {
+  if (value === undefined || value === null || value === "") return "";
+  const digits = String(value).replace(/\D/g, "");
+  if (!digits) return "";
+  return Number(digits).toLocaleString("es-AR");
+}
+
+function parseThousands(value: string): number | undefined {
+  const digits = value.replace(/\D/g, "");
+  if (!digits) return undefined;
+  const parsed = Number(digits);
+  return Number.isNaN(parsed) ? undefined : parsed;
 }
 
 export function PriceRangeFilter({
@@ -20,40 +33,19 @@ export function PriceRangeFilter({
   onApply,
 }: PriceRangeFilterProps) {
   const [isOpen, setIsOpen] = useState(true);
-  const [desde, setDesde] = useState<string>(
-    typeof initialMin === 'number' ? initialMin.toString() : ''
-  );
-  const [hasta, setHasta] = useState<string>(
-    typeof initialMax === 'number' ? initialMax.toString() : ''
-  );
+  const [desde, setDesde] = useState<string>(() => formatThousands(initialMin));
+  const [hasta, setHasta] = useState<string>(() => formatThousands(initialMax));
   const [validationError, setValidationError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setDesde(typeof initialMin === 'number' ? initialMin.toString() : '');
-  }, [initialMin]);
-
-  useEffect(() => {
-    setHasta(typeof initialMax === 'number' ? initialMax.toString() : '');
-  }, [initialMax]);
 
   const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
     setValidationError(null);
 
-    const numDesde = desde.trim() !== '' ? Number(desde) : undefined;
-    const numHasta = hasta.trim() !== '' ? Number(hasta) : undefined;
+    const numDesde = parseThousands(desde);
+    const numHasta = parseThousands(hasta);
 
-    // Validación únicamente en UI de que sean números y Desde <= Hasta
-    if (numDesde !== undefined && isNaN(numDesde)) {
-      setValidationError('El valor "Desde" debe ser un número.');
-      return;
-    }
-    if (numHasta !== undefined && isNaN(numHasta)) {
-      setValidationError('El valor "Hasta" debe ser un número.');
-      return;
-    }
     if (numDesde !== undefined && numHasta !== undefined && numDesde > numHasta) {
-      setValidationError('El precio "Desde" no puede ser mayor que "Hasta".');
+      setValidationError('El valor "Desde" no puede ser mayor que "Hasta".');
       return;
     }
 
@@ -61,80 +53,84 @@ export function PriceRangeFilter({
   };
 
   return (
-    <div className="border-t border-slate-200/80 pt-4">
-      {/* Cabecera del Acordeón */}
+    <div className="border-t border-slate-200 pt-4">
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="w-full flex items-center justify-between text-left text-xs font-bold uppercase tracking-wider text-slate-700 hover:text-brand-cyan transition-colors cursor-pointer py-1"
+        className="w-full flex items-center justify-between text-left text-xs font-semibold text-[#0f172a] hover:text-[#0891b2] transition-colors cursor-pointer py-1"
         aria-expanded={isOpen}
       >
-        <span>{LABELS.price}</span>
+        <span>Precio</span>
         <ChevronDown
           className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
-            isOpen ? 'rotate-180 text-brand-cyan' : ''
+            isOpen ? "rotate-180 text-[#0891b2]" : ""
           }`}
         />
       </button>
 
-      {/* Formulario de Rango */}
       {isOpen && (
         <form onSubmit={handleApply} className="mt-3 space-y-2.5">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor="price-from" className="text-[11px] font-medium text-slate-500 block mb-1">
-                {LABELS.priceFrom}
+              <label
+                htmlFor="price-from"
+                className="text-[11px] font-medium text-slate-500 block mb-1"
+              >
+                Desde
               </label>
               <div className="relative">
-                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">$</span>
+                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">
+                  $
+                </span>
                 <input
                   id="price-from"
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  placeholder={minPrice ? minPrice.toString() : '0'}
+                  placeholder={minPrice ? formatThousands(minPrice) : "0"}
                   value={desde}
                   onChange={(e) => {
-                    setDesde(e.target.value);
+                    setDesde(formatThousands(e.target.value));
                     setValidationError(null);
                   }}
-                  className="w-full pl-6 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-brand-cyan focus:ring-1 focus:ring-brand-cyan transition-colors"
+                  className="w-full pl-6 pr-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:border-[#06b6d4] transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="price-to" className="text-[11px] font-medium text-slate-500 block mb-1">
-                {LABELS.priceTo}
+              <label
+                htmlFor="price-to"
+                className="text-[11px] font-medium text-slate-500 block mb-1"
+              >
+                Hasta
               </label>
               <div className="relative">
-                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">$</span>
+                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">
+                  $
+                </span>
                 <input
                   id="price-to"
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  placeholder={maxPrice ? maxPrice.toString() : '99999'}
+                  placeholder={maxPrice ? formatThousands(maxPrice) : "50.000"}
                   value={hasta}
                   onChange={(e) => {
-                    setHasta(e.target.value);
+                    setHasta(formatThousands(e.target.value));
                     setValidationError(null);
                   }}
-                  className="w-full pl-6 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-brand-cyan focus:ring-1 focus:ring-brand-cyan transition-colors"
+                  className="w-full pl-6 pr-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:border-[#06b6d4] transition-colors"
                 />
               </div>
             </div>
           </div>
 
-          {validationError && (
-            <p className="text-[10px] text-red-600 font-medium">
-              {validationError}
-            </p>
-          )}
+          {validationError && <p className="text-[11px] text-red-600">{validationError}</p>}
 
           <button
             type="submit"
-            className="w-full h-8 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-2xs hover:shadow-xs active:scale-[0.99] cursor-pointer"
+            className="w-full py-2 rounded-md bg-[#0f172a] hover:bg-[#1e293b] text-white font-semibold text-xs transition-colors cursor-pointer"
           >
-            {LABELS.apply}
+            Aplicar
           </button>
         </form>
       )}

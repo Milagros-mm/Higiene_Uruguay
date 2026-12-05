@@ -3,7 +3,31 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { CheckCircle2, AlertTriangle, X, Info, Package } from "lucide-react";
 import { allProducts } from "@/frontend/mock/mock-data";
-import { STORE } from "@/frontend/utils/store";
+import {
+  STORE,
+  ProductViewEvent,
+  getStoredProductViews,
+  saveStoredProductViews,
+  countProductViewsInPeriod,
+} from "@/frontend/utils/store";
+import { DATA_SOURCE } from "@/frontend/services/storeData";
+import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
+import {
+  deactivateAdminProduct,
+  fetchAdminCatalogSnapshot,
+  fetchPublicCatalogSnapshot,
+  fetchSyncLogsSnapshot,
+  patchAdminBrandStatus,
+  patchAdminCategoryStatus,
+  patchAdminSubCategoryStatus,
+  persistAdminBrand,
+  persistAdminCategory,
+  persistAdminProduct,
+  persistAdminSubCategory,
+  removeAdminBrand,
+  removeAdminCategory,
+  removeAdminSubCategory,
+} from "@/frontend/services/adminApi";
 
 // ============================================================================
 // Tipos de Datos del Panel Administrativo
@@ -58,7 +82,10 @@ export interface AdminProduct {
   subrubroId?: string;
   marcaId?: string;
   imagenes: string[];
+  imagePublicIds?: Record<string, string>;
   activo: boolean;
+  erpActive?: boolean;
+  destacado: boolean;
   sincronizado: boolean;
   posibleDuplicadoSku?: string;
   ventas30d: number;
@@ -121,12 +148,18 @@ export interface AdminOrder {
   estado: OrderStatus;
 }
 
+export type CustomerType = "Particular" | "Empresa";
+
 export interface AdminCustomer {
   id: string;
   nombre: string;
   telefono: string;
   email: string;
   direccion?: string;
+  tipoCliente: CustomerType;
+  razonSocial?: string;
+  cuit?: string;
+  tieneCuenta: boolean;
   fechaAlta: string;
 }
 
@@ -180,6 +213,22 @@ export interface AdminPanelUser {
   activo: boolean;
 }
 
+export interface AdminHomeCard {
+  id: string;
+  titulo: string;
+  texto: string;
+}
+
+export interface AdminHomeConfig {
+  heroTitulo: string;
+  heroTexto: string;
+  heroFotoUrl: string;
+  tarjetas: AdminHomeCard[];
+  nuestraTiendaTexto: string;
+  nuestraTiendaFotoUrl: string;
+  avisoBarraSuperior: string;
+}
+
 export interface AdminStoreConfig {
   nombre: string;
   logoUrl: string;
@@ -187,6 +236,7 @@ export interface AdminStoreConfig {
   whatsapp: string;
   email: string;
   direccion: string;
+  mapsUrl: string;
   horarios: string;
   instagram: string;
   facebook: string;
@@ -197,10 +247,12 @@ export interface AdminStoreConfig {
   aclaracionEnvio: string;
   pagoTransferenciaHabilitado: boolean;
   pagoEfectivoHabilitado: boolean;
+  descuentoTransferenciaPorcentaje?: number | null;
   mediosPago: AdminPaymentMethodItem[];
   aclaracionPago: string;
   cuentasBancarias: AdminBankAccount[];
   usuariosPanel: AdminPanelUser[];
+  home: AdminHomeConfig;
 }
 
 interface ToastMessage {
@@ -222,6 +274,8 @@ interface AdminCatalogContextType {
   syncLogs: AdminSyncLog[];
   isSyncing: boolean;
   storeConfig: AdminStoreConfig;
+  productViews: ProductViewEvent[];
+  getProductViewsCount: (productId: string, days: number) => number;
 
   // Rubros
   saveRubro: (
@@ -258,6 +312,35 @@ interface AdminCatalogContextType {
   deleteDescuento: (id: string) => Promise<void>;
 
   // Pedidos y Consultas
+  registerStoreOrder: (input: {
+    clienteNombre: string;
+    clienteTelefono: string;
+    clienteEmail?: string;
+    tipoCliente?: CustomerType;
+    razonSocial?: string;
+    cuit?: string;
+    tieneCuenta?: boolean;
+    modalidadEntrega: "Retiro en local" | "Envío a domicilio";
+    direccionEntrega?: string;
+    metodoPago: string;
+    notas?: string;
+    preferenciaSuelto?: "Consultar reemplazo" | "Quitar del pedido";
+    items: AdminOrderItem[];
+    subtotal: number;
+    descuentoProductos: number;
+    descuentoCarrito: number;
+    total: number;
+  }) => AdminOrder;
+  upsertStoreCustomer: (input: {
+    nombre: string;
+    telefono: string;
+    email?: string;
+    direccion?: string;
+    tipoCliente?: CustomerType;
+    razonSocial?: string;
+    cuit?: string;
+    tieneCuenta?: boolean;
+  }) => AdminCustomer;
   updatePedidoStatus: (id: string, estado: OrderStatus) => void;
   updatePedidoPagoStatus: (id: string, pagoEstado: PaymentStatus) => void;
   updatePedidoAdjustment: (id: string, items: AdminOrderItem[], notaAjusteInterno: string) => void;
@@ -524,6 +607,7 @@ const INITIAL_PRODUCTOS: AdminProduct[] = [
       marcaId: p.brand ? BRAND_NAME_TO_ID[p.brand] : "mar-01",
       imagenes: p.images || [],
       activo: true,
+      destacado: idx < 8,
       sincronizado: true,
       ventas30d: ventasValues[idx % ventasValues.length],
       consultas30d: consultasValues[idx % consultasValues.length],
@@ -547,6 +631,7 @@ const INITIAL_PRODUCTOS: AdminProduct[] = [
     marcaId: "mar-01",
     imagenes: [],
     activo: true,
+    destacado: false,
     sincronizado: true,
     ventas30d: 35,
     consultas30d: 92,
@@ -585,14 +670,20 @@ const INITIAL_CLIENTES: AdminCustomer[] = [
     telefono: "03442 15-412398",
     email: "martin.rodriguez@gmail.com",
     direccion: "9 de Julio 842, Concepción del Uruguay",
+    tipoCliente: "Particular",
+    tieneCuenta: true,
     fechaAlta: "12/08/2026",
   },
   {
     id: "cli-02",
-    nombre: "Gastronomía Río Uruguay SRL",
+    nombre: "Carlos Benítez",
     telefono: "03442 15-589120",
     email: "compras@riouruguay.com.ar",
     direccion: "Av. Paysandú 1240, Concepción del Uruguay",
+    tipoCliente: "Empresa",
+    razonSocial: "Gastronomía Río Uruguay SRL",
+    cuit: "30-71548291-4",
+    tieneCuenta: true,
     fechaAlta: "03/06/2026",
   },
   {
@@ -601,14 +692,20 @@ const INITIAL_CLIENTES: AdminCustomer[] = [
     telefono: "03442 15-623411",
     email: "luciafernandez.cdelu@hotmail.com",
     direccion: "Galarza 512, Concepción del Uruguay",
+    tipoCliente: "Particular",
+    tieneCuenta: false,
     fechaAlta: "21/09/2026",
   },
   {
     id: "cli-04",
-    nombre: "Club Atlético Regatas",
+    nombre: "Jorge Martínez",
     telefono: "03442 42-5510",
     email: "intendencia@clubregatas.org.ar",
     direccion: "Costanera Norte s/n, Concepción del Uruguay",
+    tipoCliente: "Empresa",
+    razonSocial: "Club Atlético Regatas",
+    cuit: "30-53120489-2",
+    tieneCuenta: true,
     fechaAlta: "15/05/2026",
   },
   {
@@ -617,6 +714,8 @@ const INITIAL_CLIENTES: AdminCustomer[] = [
     telefono: "03442 15-490877",
     email: "valesosa@gmail.com",
     direccion: "San Martín 1105, Concepción del Uruguay",
+    tipoCliente: "Particular",
+    tieneCuenta: false,
     fechaAlta: "02/11/2026",
   },
 ];
@@ -881,6 +980,34 @@ const INITIAL_SYNC_LOGS: AdminSyncLog[] = [
   },
 ];
 
+const INITIAL_HOME_CONFIG: AdminHomeConfig = {
+  heroTitulo: "Productos de limpieza, desinfección y aromatización",
+  heroTexto:
+    "Venta directa para hogares, comercios e instituciones en Concepción del Uruguay. Armá tu pedido online y coordiná la entrega o el retiro en el local por WhatsApp.",
+  heroFotoUrl: "/banners/hero-1.jpg",
+  tarjetas: [
+    {
+      id: "card-1",
+      titulo: "Retiro en local",
+      texto: "14 de Julio 14, sin costo adicional",
+    },
+    {
+      id: "card-2",
+      titulo: "Minorista y mayorista",
+      texto: "Hogar, comercios, clubes e instituciones",
+    },
+    {
+      id: "card-3",
+      titulo: "Envíos en la ciudad",
+      texto: "Coordinamos entrega a domicilio por WhatsApp",
+    },
+  ],
+  nuestraTiendaTexto:
+    "Somos tus aliados en limpieza, higiene y desinfección, orientados a comercios, industrias, instituciones y hogares particulares. Visitanos y recibí asesoramiento personalizado para encontrar la solución que mejor se adapte a tu espacio y necesidad.",
+  nuestraTiendaFotoUrl: "/showroom/local.jpg",
+  avisoBarraSuperior: "",
+};
+
 const INITIAL_STORE_CONFIG: AdminStoreConfig = {
   nombre: STORE.name,
   logoUrl: "/logotipo.png",
@@ -888,6 +1015,7 @@ const INITIAL_STORE_CONFIG: AdminStoreConfig = {
   whatsapp: STORE.whatsapp,
   email: "contacto@higieneuruguay.com.ar",
   direccion: STORE.address,
+  mapsUrl: STORE.mapsUrl,
   horarios: `${STORE.hours.weekdays} | ${STORE.hours.saturday}`,
   instagram: "https://instagram.com/higieneuruguay",
   facebook: "https://facebook.com/higieneuruguay",
@@ -898,6 +1026,7 @@ const INITIAL_STORE_CONFIG: AdminStoreConfig = {
   aclaracionEnvio: "Envíos sin cargo en Concepción del Uruguay superando los $ 25.000.",
   pagoTransferenciaHabilitado: true,
   pagoEfectivoHabilitado: true,
+  descuentoTransferenciaPorcentaje: 10,
   mediosPago: [
     { id: "efectivo", nombre: "Efectivo", habilitado: true },
     { id: "transferencia", nombre: "Transferencia bancaria", habilitado: true },
@@ -930,6 +1059,7 @@ const INITIAL_STORE_CONFIG: AdminStoreConfig = {
       activo: true,
     },
   ],
+  home: INITIAL_HOME_CONFIG,
 };
 
 function slugify(text: string): string {
@@ -985,20 +1115,59 @@ function loadInitialState() {
         ? {
             ...defaults.storeConfig,
             ...parsed.storeConfig,
+            mapsUrl: parsed.storeConfig.mapsUrl || defaults.storeConfig.mapsUrl,
+            descuentoTransferenciaPorcentaje:
+              parsed.storeConfig.descuentoTransferenciaPorcentaje !== undefined
+                ? parsed.storeConfig.descuentoTransferenciaPorcentaje
+                : defaults.storeConfig.descuentoTransferenciaPorcentaje,
             mediosPago: Array.isArray(parsed.storeConfig.mediosPago)
               ? parsed.storeConfig.mediosPago
               : defaults.storeConfig.mediosPago,
+            home: parsed.storeConfig.home
+              ? {
+                  ...defaults.storeConfig.home,
+                  ...parsed.storeConfig.home,
+                  tarjetas:
+                    Array.isArray(parsed.storeConfig.home.tarjetas) &&
+                    parsed.storeConfig.home.tarjetas.length === 3
+                      ? parsed.storeConfig.home.tarjetas
+                      : defaults.storeConfig.home.tarjetas,
+                }
+              : defaults.storeConfig.home,
           }
         : defaults.storeConfig;
+
+      const migratedProducts: AdminProduct[] = Array.isArray(parsed.productos)
+        ? parsed.productos.map((prod: Partial<AdminProduct>, idx: number) => ({
+            ...prod,
+            imagenes: Array.isArray(prod.imagenes)
+              ? prod.imagenes.map((img) =>
+                  typeof img === "string" &&
+                  (img.includes("/images/media_") || img.includes("/images/uploaded_media_"))
+                    ? "/images/products/bidon.svg"
+                    : img,
+                )
+              : [],
+            destacado: typeof prod.destacado === "boolean" ? prod.destacado : idx < 8,
+          }))
+        : defaults.productos;
+
+      const migratedCustomers: AdminCustomer[] = Array.isArray(parsed.clientes)
+        ? parsed.clientes.map((c: Partial<AdminCustomer>) => ({
+            ...c,
+            tipoCliente: c.tipoCliente === "Empresa" ? "Empresa" : "Particular",
+            tieneCuenta: typeof c.tieneCuenta === "boolean" ? c.tieneCuenta : true,
+          }))
+        : defaults.clientes;
 
       return {
         rubros: Array.isArray(parsed.rubros) ? parsed.rubros : defaults.rubros,
         subrubros: Array.isArray(parsed.subrubros) ? parsed.subrubros : defaults.subrubros,
         marcas: Array.isArray(parsed.marcas) ? parsed.marcas : defaults.marcas,
-        productos: Array.isArray(parsed.productos) ? parsed.productos : defaults.productos,
+        productos: migratedProducts,
         descuentos: Array.isArray(parsed.descuentos) ? parsed.descuentos : defaults.descuentos,
         pedidos: migratedOrders,
-        clientes: Array.isArray(parsed.clientes) ? parsed.clientes : defaults.clientes,
+        clientes: migratedCustomers,
         consultas: Array.isArray(parsed.consultas) ? parsed.consultas : defaults.consultas,
         syncLogs: Array.isArray(parsed.syncLogs) ? parsed.syncLogs : defaults.syncLogs,
         storeConfig: migratedConfig,
@@ -1008,6 +1177,42 @@ function loadInitialState() {
     // Fallback a valores por defecto
   }
   return defaults;
+}
+
+function buildInitialProductViews(): ProductViewEvent[] {
+  const now = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const seedSpec: Array<{ productId: string; last7d: number; last30d: number; last90d: number }> = [
+    { productId: "p7", last7d: 18, last30d: 32, last90d: 45 },
+    { productId: "p1", last7d: 15, last30d: 26, last90d: 38 },
+    { productId: "p15", last7d: 12, last30d: 22, last90d: 31 },
+    { productId: "p5", last7d: 10, last30d: 19, last90d: 27 },
+    { productId: "p6", last7d: 8, last30d: 15, last90d: 22 },
+    { productId: "p2", last7d: 7, last30d: 14, last90d: 20 },
+  ];
+
+  const events: ProductViewEvent[] = [];
+  for (const spec of seedSpec) {
+    for (let i = 0; i < spec.last7d; i++) {
+      events.push({
+        productId: spec.productId,
+        timestamp: new Date(now - ((i % 6) + 1) * dayMs).toISOString(),
+      });
+    }
+    for (let i = 0; i < spec.last30d - spec.last7d; i++) {
+      events.push({
+        productId: spec.productId,
+        timestamp: new Date(now - (8 + (i % 20)) * dayMs).toISOString(),
+      });
+    }
+    for (let i = 0; i < spec.last90d - spec.last30d; i++) {
+      events.push({
+        productId: spec.productId,
+        timestamp: new Date(now - (32 + (i % 50)) * dayMs).toISOString(),
+      });
+    }
+  }
+  return events;
 }
 
 export function AdminCatalogProvider({ children }: { children: React.ReactNode }) {
@@ -1021,31 +1226,91 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   const [consultas, setConsultas] = useState<AdminInquiry[]>(INITIAL_CONSULTAS);
   const [syncLogs, setSyncLogs] = useState<AdminSyncLog[]>(INITIAL_SYNC_LOGS);
   const [storeConfig, setStoreConfig] = useState<AdminStoreConfig>(INITIAL_STORE_CONFIG);
+  const [productViews, setProductViews] = useState<ProductViewEvent[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const lastToastRef = useRef<{ title: string; time: number } | null>(null);
 
   useEffect(() => {
-    const rafId = requestAnimationFrame(() => {
+    let cancelled = false;
+
+    const hydrate = async () => {
       const loaded = loadInitialState();
-      setRubros(loaded.rubros);
-      setSubrubros(loaded.subrubros);
-      setMarcas(loaded.marcas);
-      setProductos(loaded.productos);
       setDescuentos(loaded.descuentos);
       setPedidos(loaded.pedidos);
       setClientes(loaded.clientes);
       setConsultas(loaded.consultas);
-      setSyncLogs(loaded.syncLogs);
       setStoreConfig(loaded.storeConfig);
-      setIsHydrated(true);
-    });
-    return () => cancelAnimationFrame(rafId);
+
+      if (DATA_SOURCE === "api") {
+        const isAdminRoute =
+          typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
+
+        try {
+          if (isAdminRoute) {
+            const snapshot = await fetchAdminCatalogSnapshot();
+            if (cancelled) return;
+            setRubros(snapshot.rubros);
+            setSubrubros(snapshot.subrubros);
+            setMarcas(snapshot.marcas);
+            setProductos(snapshot.productos);
+            setSyncLogs(snapshot.syncLogs);
+          } else {
+            const publicSnapshot = await fetchPublicCatalogSnapshot();
+            if (cancelled) return;
+            setRubros(publicSnapshot.rubros);
+            setSubrubros(publicSnapshot.subrubros);
+            setMarcas(publicSnapshot.marcas);
+            setProductos(publicSnapshot.productos);
+            setDescuentos(publicSnapshot.descuentos);
+            setSyncLogs([]);
+          }
+        } catch (error) {
+          console.error("No se pudo cargar el catálogo desde la API:", error);
+          if (cancelled) return;
+          setRubros([]);
+          setSubrubros([]);
+          setMarcas([]);
+          setProductos([]);
+          setSyncLogs([]);
+        }
+      } else {
+        setRubros(loaded.rubros);
+        setSubrubros(loaded.subrubros);
+        setMarcas(loaded.marcas);
+        setProductos(loaded.productos);
+        setSyncLogs(loaded.syncLogs);
+      }
+
+      const storedViews = getStoredProductViews();
+      if (storedViews.length > 0) {
+        setProductViews(storedViews);
+      } else {
+        const seeded = buildInitialProductViews();
+        saveStoredProductViews(seeded);
+        setProductViews(seeded);
+      }
+      if (!cancelled) setIsHydrated(true);
+    };
+
+    void hydrate();
+
+    const handleViewsUpdate = () => {
+      setProductViews(getStoredProductViews());
+    };
+    window.addEventListener("product-views-updated", handleViewsUpdate);
+    window.addEventListener("storage", handleViewsUpdate);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("product-views-updated", handleViewsUpdate);
+      window.removeEventListener("storage", handleViewsUpdate);
+    };
   }, []);
 
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!isHydrated || DATA_SOURCE === "api") return;
     try {
       localStorage.setItem(
         STORAGE_KEY,
@@ -1111,6 +1376,22 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   const saveRubro = async (
     data: Omit<AdminRubro, "id" | "slug" | "cantidadProductos"> & { id?: string },
   ) => {
+    if (DATA_SOURCE === "api") {
+      const saved = await persistAdminCategory(data);
+      if (data.id) {
+        setRubros((prev) =>
+          prev.map((r) =>
+            r.id === data.id ? { ...saved, cantidadProductos: r.cantidadProductos } : r,
+          ),
+        );
+        showToast("Rubro guardado");
+      } else {
+        setRubros((prev) => [...prev, saved]);
+        showToast("Rubro creado");
+      }
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 300));
     const slug = slugify(data.nombre);
 
@@ -1149,6 +1430,12 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     if (!target) return;
     const nextState = !target.activo;
     setRubros((prev) => prev.map((r) => (r.id === id ? { ...r, activo: nextState } : r)));
+    if (DATA_SOURCE === "api") {
+      void patchAdminCategoryStatus(id, nextState).catch(() => {
+        setRubros((prev) => prev.map((r) => (r.id === id ? { ...r, activo: target.activo } : r)));
+        showToast("No se pudo actualizar el estado del rubro", "warning");
+      });
+    }
     showToast(
       nextState ? `Rubro "${target.nombre}" visible` : `Rubro "${target.nombre}" oculto`,
       "info",
@@ -1156,10 +1443,18 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   };
 
   const deleteRubro = async (id: string) => {
+    const target = rubros.find((r) => r.id === id);
+    if (DATA_SOURCE === "api") {
+      await removeAdminCategory(id);
+      setRubros((prev) => prev.filter((r) => r.id !== id));
+      setSubrubros((prev) => prev.filter((s) => s.rubroId !== id));
+      showToast(target ? `Rubro "${target.nombre}" eliminado` : "Rubro eliminado", "warning");
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 250));
     const previousRubros = [...rubros];
     const previousSubrubros = [...subrubros];
-    const target = rubros.find((r) => r.id === id);
     setRubros((prev) => prev.filter((r) => r.id !== id));
     setSubrubros((prev) => prev.filter((s) => s.rubroId !== id));
     showToast(target ? `Rubro "${target.nombre}" eliminado` : "Rubro eliminado", "warning", () => {
@@ -1172,6 +1467,22 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   const saveSubrubro = async (
     data: Omit<AdminSubrubro, "id" | "slug" | "cantidadProductos"> & { id?: string },
   ) => {
+    if (DATA_SOURCE === "api") {
+      const saved = await persistAdminSubCategory(data);
+      if (data.id) {
+        setSubrubros((prev) =>
+          prev.map((s) =>
+            s.id === data.id ? { ...saved, cantidadProductos: s.cantidadProductos } : s,
+          ),
+        );
+        showToast("Subrubro guardado");
+      } else {
+        setSubrubros((prev) => [...prev, saved]);
+        showToast("Subrubro creado");
+      }
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 300));
     const slug = slugify(data.nombre);
 
@@ -1212,6 +1523,14 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     if (!target) return;
     const nextState = !target.activo;
     setSubrubros((prev) => prev.map((s) => (s.id === id ? { ...s, activo: nextState } : s)));
+    if (DATA_SOURCE === "api") {
+      void patchAdminSubCategoryStatus(id, nextState).catch(() => {
+        setSubrubros((prev) =>
+          prev.map((s) => (s.id === id ? { ...s, activo: target.activo } : s)),
+        );
+        showToast("No se pudo actualizar el estado del subrubro", "warning");
+      });
+    }
     showToast(
       nextState ? `Subrubro "${target.nombre}" visible` : `Subrubro "${target.nombre}" oculto`,
       "info",
@@ -1219,9 +1538,16 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   };
 
   const deleteSubrubro = async (id: string) => {
+    const target = subrubros.find((s) => s.id === id);
+    if (DATA_SOURCE === "api") {
+      await removeAdminSubCategory(id);
+      setSubrubros((prev) => prev.filter((s) => s.id !== id));
+      showToast(target ? `Subrubro "${target.nombre}" eliminado` : "Subrubro eliminado", "warning");
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 250));
     const previousSubrubros = [...subrubros];
-    const target = subrubros.find((s) => s.id === id);
     setSubrubros((prev) => prev.filter((s) => s.id !== id));
     showToast(
       target ? `Subrubro "${target.nombre}" eliminado` : "Subrubro eliminado",
@@ -1234,6 +1560,22 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   const saveMarca = async (
     data: Omit<AdminMarca, "id" | "slug" | "cantidadProductos"> & { id?: string },
   ) => {
+    if (DATA_SOURCE === "api") {
+      const saved = await persistAdminBrand(data);
+      if (data.id) {
+        setMarcas((prev) =>
+          prev.map((m) =>
+            m.id === data.id ? { ...saved, cantidadProductos: m.cantidadProductos } : m,
+          ),
+        );
+        showToast("Marca guardada");
+      } else {
+        setMarcas((prev) => [saved, ...prev]);
+        showToast("Marca creada");
+      }
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 300));
     const slug = slugify(data.nombre);
 
@@ -1271,12 +1613,25 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     if (!target) return;
     const nextState = !target.activo;
     setMarcas((prev) => prev.map((m) => (m.id === id ? { ...m, activo: nextState } : m)));
+    if (DATA_SOURCE === "api") {
+      void patchAdminBrandStatus(id, nextState).catch(() => {
+        setMarcas((prev) => prev.map((m) => (m.id === id ? { ...m, activo: target.activo } : m)));
+        showToast("No se pudo actualizar el estado de la marca", "warning");
+      });
+    }
   };
 
   const deleteMarca = async (id: string) => {
+    const target = marcas.find((m) => m.id === id);
+    if (DATA_SOURCE === "api") {
+      await removeAdminBrand(id);
+      setMarcas((prev) => prev.filter((m) => m.id !== id));
+      showToast(target ? `Marca "${target.nombre}" eliminada` : "Marca eliminada", "warning");
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 250));
     const previousMarcas = [...marcas];
-    const target = marcas.find((m) => m.id === id);
     setMarcas((prev) => prev.filter((m) => m.id !== id));
     showToast(target ? `Marca "${target.nombre}" eliminada` : "Marca eliminada", "warning", () =>
       setMarcas(previousMarcas),
@@ -1287,6 +1642,18 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   const saveProducto = async (
     data: Omit<AdminProduct, "id" | "ventas30d" | "consultas30d"> & { id?: string },
   ) => {
+    if (DATA_SOURCE === "api") {
+      const saved = await persistAdminProduct(data);
+      if (data.id) {
+        setProductos((prev) => prev.map((p) => (p.id === data.id ? saved : p)));
+        showToast("Producto guardado");
+      } else {
+        setProductos((prev) => [saved, ...prev]);
+        showToast("Producto creado");
+      }
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 300));
     const hasValidPrice = Number(data.precioSistema) > 0;
     const finalActivo = hasValidPrice ? data.activo : false;
@@ -1334,9 +1701,19 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   };
 
   const deleteProducto = async (id: string) => {
+    const target = productos.find((p) => p.id === id);
+    if (DATA_SOURCE === "api") {
+      await deactivateAdminProduct(id);
+      setProductos((prev) => prev.map((p) => (p.id === id ? { ...p, activo: false } : p)));
+      showToast(
+        target ? `Producto "${target.nombre}" desactivado en la tienda` : "Producto desactivado",
+        "warning",
+      );
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 250));
     const previous = [...productos];
-    const target = productos.find((p) => p.id === id);
     setProductos((prev) => prev.filter((p) => p.id !== id));
     showToast(
       target ? `Producto "${target.nombre}" eliminado` : "Producto eliminado",
@@ -1347,9 +1724,22 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
 
   const markProductsAsSuelto = (productIds: string[]) => {
     if (productIds.length === 0) return;
+    if (DATA_SOURCE === "api") {
+      const targets = productos.filter((p) => productIds.includes(p.id));
+      void Promise.all(
+        targets.map((prod) =>
+          persistAdminProduct({
+            ...prod,
+            esSuelto: true,
+          }),
+        ),
+      ).catch(() => {
+        showToast("No se pudieron actualizar algunos productos sueltos", "warning");
+      });
+    }
     setProductos((prev) =>
       prev.map((p) =>
-        productIds.includes(p.id) ? { ...p, esSuelto: true, stock: 0, stockSinDato: false } : p,
+        productIds.includes(p.id) ? { ...p, esSuelto: true, stockSinDato: false } : p,
       ),
     );
     showToast(
@@ -1453,46 +1843,35 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     showToast("Estado de la consulta actualizado", "info");
   };
 
-  // --- Sincronización ---
+  // --- Sincronización (Recarga logs reales desde PostgreSQL cuando DATA_SOURCE === "api") ---
   const runSyncNow = async () => {
     if (isSyncing) return;
     setIsSyncing(true);
-    await new Promise((resolve) => setTimeout(resolve, 1400));
 
-    const now = new Date();
-    const pad = (n: number) => n.toString().padStart(2, "0");
-    const formattedDate = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(
-      now.getHours(),
-    )}:${pad(now.getMinutes())}`;
+    if (DATA_SOURCE === "api") {
+      try {
+        const [freshLogs, snapshot] = await Promise.all([
+          fetchSyncLogsSnapshot(),
+          fetchAdminCatalogSnapshot(),
+        ]);
+        setSyncLogs(freshLogs);
+        setProductos(snapshot.productos);
+        setRubros(snapshot.rubros);
+        setSubrubros(snapshot.subrubros);
+        setMarcas(snapshot.marcas);
+        showToast("Logs de sincronización actualizados", "info");
+      } catch (error) {
+        console.error("Error refreshing sync logs:", error);
+        showToast("No se pudieron actualizar los logs", "warning");
+      } finally {
+        setIsSyncing(false);
+      }
+      return;
+    }
 
-    const sinStockValido = productos.filter((p) => !p.esSuelto && p.stockSinDato);
-    const avisosProductos: AdminSyncNotice[] = sinStockValido.map((p) => ({
-      productId: p.id,
-      productName: p.nombre,
-      mensaje: "Llegó sin stock válido (nulo o negativo).",
-    }));
-
-    const newLog: AdminSyncLog = {
-      id: `sync-${Date.now()}`,
-      fecha: formattedDate,
-      resultado: avisosProductos.length > 0 ? "Con avisos" : "Completada",
-      nuevos: 0,
-      actualizados: productos.length,
-      conAviso: avisosProductos.length,
-      detalleAviso:
-        avisosProductos.length > 0
-          ? `${avisosProductos.length} ${
-              avisosProductos.length === 1
-                ? "producto llegó sin stock válido."
-                : "productos llegaron sin stock válido."
-            }`
-          : undefined,
-      avisosProductos,
-    };
-
-    setSyncLogs((prev) => [newLog, ...prev].slice(0, 20));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     setIsSyncing(false);
-    showToast("Sincronización completada correctamente");
+    showToast("Logs actualizados", "info");
   };
 
   // --- Configuración ---
@@ -1501,6 +1880,111 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     setStoreConfig(config);
     showToast("Cambios guardados");
   };
+
+  // --- Integración Tienda -> Panel (Pedidos y Clientes) ---
+  const upsertStoreCustomer: AdminCatalogContextType["upsertStoreCustomer"] = (input) => {
+    const normalizedEmail = (input.email || "").trim().toLowerCase();
+    const normalizedPhone = input.telefono.replace(/\D/g, "");
+    const existing = clientes.find(
+      (c) =>
+        (normalizedEmail && c.email.toLowerCase() === normalizedEmail) ||
+        (normalizedPhone && c.telefono.replace(/\D/g, "") === normalizedPhone),
+    );
+
+    const today = new Date().toLocaleDateString("es-AR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
+
+    if (existing) {
+      const updated: AdminCustomer = {
+        ...existing,
+        nombre: input.nombre.trim() || existing.nombre,
+        telefono: input.telefono.trim() || existing.telefono,
+        email: input.email?.trim() || existing.email,
+        direccion: input.direccion?.trim() || existing.direccion,
+        tipoCliente: input.tipoCliente || existing.tipoCliente,
+        razonSocial:
+          input.razonSocial !== undefined ? input.razonSocial.trim() : existing.razonSocial,
+        cuit: input.cuit !== undefined ? input.cuit.trim() : existing.cuit,
+        tieneCuenta: input.tieneCuenta ?? existing.tieneCuenta,
+      };
+      setClientes((prev) => prev.map((c) => (c.id === existing.id ? updated : c)));
+      return updated;
+    }
+
+    const created: AdminCustomer = {
+      id: `cli-${Date.now()}`,
+      nombre: input.nombre.trim(),
+      telefono: input.telefono.trim(),
+      email: input.email?.trim() || "",
+      direccion: input.direccion?.trim() || undefined,
+      tipoCliente: input.tipoCliente || "Particular",
+      razonSocial: input.razonSocial?.trim() || undefined,
+      cuit: input.cuit?.trim() || undefined,
+      tieneCuenta: Boolean(input.tieneCuenta),
+      fechaAlta: today,
+    };
+    setClientes((prev) => [created, ...prev]);
+    return created;
+  };
+
+  const registerStoreOrder: AdminCatalogContextType["registerStoreOrder"] = (input) => {
+    const customer = upsertStoreCustomer({
+      nombre: input.clienteNombre,
+      telefono: input.clienteTelefono,
+      email: input.clienteEmail,
+      direccion: input.direccionEntrega,
+      tipoCliente: input.tipoCliente,
+      razonSocial: input.razonSocial,
+      cuit: input.cuit,
+      tieneCuenta: input.tieneCuenta,
+    });
+
+    const maxNum = pedidos.reduce((acc, p) => {
+      const parsed = Number.parseInt(p.numero, 10);
+      return Number.isNaN(parsed) ? acc : Math.max(acc, parsed);
+    }, 1045);
+    const nextNumber = String(maxNum + 1);
+    const now = new Date();
+    const fecha = `${now.toLocaleDateString("es-AR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    })} ${now.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}`;
+
+    const newOrder: AdminOrder = {
+      id: `ord-${nextNumber}`,
+      numero: nextNumber,
+      fecha,
+      diasAtras: 0,
+      clienteId: customer.id,
+      clienteNombre: customer.nombre,
+      clienteTelefono: customer.telefono,
+      clienteEmail: customer.email || undefined,
+      modalidadEntrega: input.modalidadEntrega,
+      direccionEntrega: input.direccionEntrega,
+      metodoPago: input.metodoPago,
+      pagoEstado: "Pendiente",
+      notas: input.notas,
+      preferenciaSuelto: input.preferenciaSuelto,
+      items: input.items,
+      subtotal: input.subtotal,
+      descuentoProductos: input.descuentoProductos,
+      descuentoCarrito: input.descuentoCarrito,
+      total: input.total,
+      estado: "Pendiente",
+    };
+
+    setPedidos((prev) => [newOrder, ...prev]);
+    return newOrder;
+  };
+
+  const getProductViewsCount = useCallback(
+    (productId: string, days: number) => countProductViewsInPeriod(productViews, productId, days),
+    [productViews],
+  );
 
   return (
     <AdminCatalogContext.Provider
@@ -1516,6 +2000,8 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         syncLogs,
         isSyncing,
         storeConfig,
+        productViews,
+        getProductViewsCount,
         saveRubro,
         toggleRubroStatus,
         deleteRubro,
@@ -1532,6 +2018,8 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         saveDescuento,
         toggleDescuentoStatus,
         deleteDescuento,
+        registerStoreOrder,
+        upsertStoreCustomer,
         updatePedidoStatus,
         updatePedidoPagoStatus,
         updatePedidoAdjustment,
@@ -1709,15 +2197,16 @@ export function ProductThumbnail({
 }) {
   const [hasError, setHasError] = useState(false);
   const dim = size === "sm" ? "w-10 h-10" : "w-11 h-11";
+  const safeSrc = src ? toSafeImageSrc(src, "") : "";
 
   return (
     <div
       className={`${dim} rounded-md bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0`}
     >
-      {src && !hasError ? (
+      {safeSrc && !hasError ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={src}
+          src={safeSrc}
           alt={alt}
           onError={() => setHasError(true)}
           className="w-full h-full object-cover"

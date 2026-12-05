@@ -1,13 +1,14 @@
-import React, { Suspense } from 'react';
-import { Header } from '@/frontend/components/layout/Header';
-import { Footer } from '@/frontend/components/layout/Footer';
-import { CatalogLayout } from '@/frontend/components/catalog/CatalogLayout';
-import { WhatsAppFloatingBtn } from '@/frontend/components/layout/WhatsAppFloatingBtn';
-import { Loader2 } from 'lucide-react';
+import React, { Suspense } from "react";
+import { Header } from "@/frontend/components/layout/Header";
+import { Footer } from "@/frontend/components/layout/Footer";
+import { CatalogLayout } from "@/frontend/components/catalog/CatalogLayout";
+import { WhatsAppFloatingBtn } from "@/frontend/components/layout/WhatsAppFloatingBtn";
+import { Loader2 } from "lucide-react";
 
 export const metadata = {
-  title: 'Catálogo de Productos | Higiene Uruguay',
-  description: 'Insumos de limpieza profesional, tratamiento de piscinas, químicos y productos fraccionados a granel en Concepción del Uruguay.',
+  title: "Catálogo de Productos | Higiene Uruguay",
+  description:
+    "Insumos de limpieza profesional, tratamiento de piscinas, químicos y productos fraccionados a granel en Concepción del Uruguay.",
 };
 
 export default function ProductosPage() {

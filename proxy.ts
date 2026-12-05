@@ -1,8 +1,9 @@
-import NextAuth from "next-auth"
-import { authConfig } from "./backend/auth/auth.config"
+import NextAuth from "next-auth";
+import { authConfig } from "./backend/auth/auth.config";
 
-export default NextAuth(authConfig).auth
+export default NextAuth(authConfig).auth;
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|.*\\.png$).*)'],
-}
+  // Restrict auth middleware strictly to private routes so public catalog pages stay fast under high traffic.
+  matcher: ["/admin/:path*", "/cuenta/:path*"],
+};

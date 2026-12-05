@@ -4,6 +4,7 @@ import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, Plus, Upload, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { toSafeIdSegment, toSafeImageSrc } from "@/frontend/utils/safeUrl";
 import {
   useAdminCatalog,
   AdminPageHeader,
@@ -29,7 +30,7 @@ import {
 } from "@/frontend/utils/store";
 
 type ProductTabId = "productos" | "rubros" | "marcas" | "descuentos";
-type QuickProductFilter = "TODOS" | "SIN_STOCK" | "SIN_FOTO" | "OCULTOS" | "SUELTOS";
+type QuickProductFilter = "TODOS" | "DESTACADOS" | "SIN_STOCK" | "SIN_FOTO" | "OCULTOS" | "SUELTOS";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -321,7 +322,8 @@ function ProductosCatalogContent() {
     const matchesRubro = productRubroFilter === "TODOS" || p.rubroId === productRubroFilter;
 
     let matchesQuick = true;
-    if (quickFilter === "SIN_STOCK") matchesQuick = !p.esSuelto && p.stock <= 0;
+    if (quickFilter === "DESTACADOS") matchesQuick = Boolean(p.destacado);
+    else if (quickFilter === "SIN_STOCK") matchesQuick = !p.esSuelto && p.stock <= 0;
     else if (quickFilter === "SIN_FOTO") matchesQuick = !p.imagenes || p.imagenes.length === 0;
     else if (quickFilter === "OCULTOS") matchesQuick = !p.activo;
     else if (quickFilter === "SUELTOS") matchesQuick = p.esSuelto;
@@ -459,6 +461,7 @@ function ProductosCatalogContent() {
                 {(
                   [
                     { id: "TODOS", label: "Todos" },
+                    { id: "DESTACADOS", label: "Destacados" },
                     { id: "SIN_STOCK", label: "Sin stock" },
                     { id: "SIN_FOTO", label: "Sin foto" },
                     { id: "OCULTOS", label: "Ocultos" },
@@ -519,6 +522,11 @@ function ProductosCatalogContent() {
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="font-medium text-slate-900">{prod.nombre}</span>
                                   <StatusBadge active={prod.activo} />
+                                  {prod.destacado && (
+                                    <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-cyan-50 text-cyan-800 border border-cyan-200">
+                                      Destacado
+                                    </span>
+                                  )}
                                   {!prod.sincronizado && (
                                     <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
                                       Solo en la tienda
@@ -584,7 +592,7 @@ function ProductosCatalogContent() {
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <Link
-                                  href={`/admin/productos/${prod.id}`}
+                                  href={`/admin/productos/${toSafeIdSegment(prod.id)}`}
                                   className="px-3 py-1.5 rounded-md border border-slate-200 hover:border-slate-300 bg-white text-xs font-medium text-slate-700 hover:text-slate-900"
                                 >
                                   Editar
@@ -750,7 +758,7 @@ function ProductosCatalogContent() {
                         {marca.logoUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
-                            src={marca.logoUrl}
+                            src={toSafeImageSrc(marca.logoUrl)}
                             alt={marca.nombre}
                             className="max-w-full max-h-full object-contain"
                           />
@@ -1212,7 +1220,7 @@ function ProductosCatalogContent() {
                 {marcaLogoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={marcaLogoUrl}
+                    src={toSafeImageSrc(marcaLogoUrl)}
                     alt="Vista previa"
                     className="max-w-full max-h-full object-contain"
                   />

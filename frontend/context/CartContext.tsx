@@ -3,7 +3,6 @@
 import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from "react";
 import { Product, CartItem } from "@/types";
 import {
-  STORE,
   StorePromotionConfig,
   getStoredPromotionConfig,
   DEFAULT_PROMOTION_CONFIG,
@@ -66,25 +65,30 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   // 1. Cargar carrito y promoConfig desde localStorage al montar en cliente
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(CART_STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          setItems(parsed);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      try {
+        const stored = localStorage.getItem(CART_STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            setItems(parsed);
+          }
         }
+        refreshPromoConfig();
+      } catch (e) {
+        console.error("Error cargando carrito desde localStorage", e);
+      } finally {
+        setIsLoaded(true);
       }
-      refreshPromoConfig();
-    } catch (e) {
-      console.error("Error cargando carrito desde localStorage", e);
-    } finally {
-      setIsLoaded(true);
-    }
+    });
 
     const handlePromoUpdate = () => refreshPromoConfig();
     window.addEventListener("promo-config-updated", handlePromoUpdate);
     window.addEventListener("storage", handlePromoUpdate);
     return () => {
+      cancelled = true;
       window.removeEventListener("promo-config-updated", handlePromoUpdate);
       window.removeEventListener("storage", handlePromoUpdate);
     };

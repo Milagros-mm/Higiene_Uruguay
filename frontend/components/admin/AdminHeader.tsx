@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
-import { Plus, Bell, Search, ShieldCheck } from 'lucide-react';
-import { Button } from '@/frontend/components/ui/Button';
+import React from "react";
+import Link from "next/link";
+import { Plus, ShieldCheck } from "lucide-react";
+import { Button } from "@/frontend/components/ui/Button";
 
 interface AdminHeaderProps {
   title: string;
@@ -41,7 +41,10 @@ export function AdminHeader({ title, subtitle, breadcrumbs }: AdminHeaderProps) 
       {/* Right Side: Quick Action & Profile */}
       <div className="flex items-center gap-3">
         <Link href="/admin/productos/nuevo">
-          <Button size="sm" className="gap-1.5 bg-brand-cyan hover:bg-brand-cyan-dark text-white font-semibold shadow-sm rounded-xl h-9">
+          <Button
+            size="sm"
+            className="gap-1.5 bg-brand-cyan hover:bg-brand-cyan-dark text-white font-semibold shadow-sm rounded-xl h-9"
+          >
             <Plus className="w-4 h-4" />
             <span className="hidden sm:inline">Nuevo Producto</span>
           </Button>

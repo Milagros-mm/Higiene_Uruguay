@@ -9,9 +9,11 @@ import {
   ProductThumbnail,
 } from "@/frontend/context/AdminCatalogContext";
 import { money } from "@/frontend/utils/store";
+import { toSafeIdSegment } from "@/frontend/utils/safeUrl";
 
 export default function AdminDashboardPage() {
-  const { productos, pedidos, syncLogs, isSyncing, runSyncNow } = useAdminCatalog();
+  const { productos, pedidos, syncLogs, isSyncing, runSyncNow, getProductViewsCount } =
+    useAdminCatalog();
   const [periodoDias, setPeriodoDias] = useState<7 | 30 | 90>(30);
 
   const pedidosPeriodo = pedidos.filter(
@@ -67,7 +69,13 @@ export default function AdminDashboardPage() {
 
   const masVendidos = [...productos].sort((a, b) => b.ventas30d - a.ventas30d).slice(0, 6);
 
-  const masConsultados = [...productos].sort((a, b) => b.consultas30d - a.consultas30d).slice(0, 6);
+  const masVistos = [...productos]
+    .map((prod) => ({
+      prod,
+      vistas: getProductViewsCount(prod.id, periodoDias),
+    }))
+    .sort((a, b) => b.vistas - a.vistas)
+    .slice(0, 6);
 
   const ultimaSync = syncLogs[0];
 
@@ -180,7 +188,7 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
                     <Link
-                      href={`/admin/productos/${aviso.productId}`}
+                      href={`/admin/productos/${toSafeIdSegment(aviso.productId)}`}
                       className="text-xs font-medium text-[#0f172a] hover:underline shrink-0"
                     >
                       Revisar
@@ -234,7 +242,7 @@ export default function AdminDashboardPage() {
               className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-xs font-medium transition-colors disabled:opacity-60"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
-              <span>{isSyncing ? "Sincronizando..." : "Sincronizar ahora"}</span>
+              <span>{isSyncing ? "Actualizando..." : "Actualizar logs"}</span>
             </button>
           </div>
         </div>
@@ -253,8 +261,8 @@ export default function AdminDashboardPage() {
                 const cantidad = Math.max(1, Math.round(prod.ventas30d * factorPeriodo));
                 return (
                   <Link
-                    key={prod.id}
-                    href={`/admin/productos/${prod.id}`}
+                    key={toSafeIdSegment(prod.id)}
+                    href={`/admin/productos/${toSafeIdSegment(prod.id)}`}
                     className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -275,28 +283,22 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Más vistos y consultados */}
+          {/* Productos más vistos (vistas reales de la tienda) */}
           <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">
-                Productos más vistos y consultados
-              </h2>
+              <h2 className="text-base font-semibold text-slate-900">Productos más vistos</h2>
               <span className="text-xs text-slate-500">Últimos {periodoDias} días</span>
             </div>
 
             <div className="divide-y divide-slate-100">
-              {masConsultados.map((prod) => {
-                const vistas = Math.max(1, Math.round(prod.consultas30d * factorPeriodo));
-                const maxVistas = Math.max(
-                  1,
-                  Math.round((masConsultados[0]?.consultas30d || 1) * factorPeriodo),
-                );
+              {masVistos.map(({ prod, vistas }) => {
+                const maxVistas = Math.max(1, masVistos[0]?.vistas || 1);
                 const porcentaje = Math.round((vistas / maxVistas) * 100);
 
                 return (
                   <Link
-                    key={prod.id}
-                    href={`/admin/productos/${prod.id}`}
+                    key={toSafeIdSegment(prod.id)}
+                    href={`/admin/productos/${toSafeIdSegment(prod.id)}`}
                     className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -314,7 +316,7 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
                     <div className="text-sm font-semibold text-slate-800 shrink-0">
-                      {vistas} visitas
+                      {vistas} {vistas === 1 ? "vista" : "vistas"}
                     </div>
                   </Link>
                 );

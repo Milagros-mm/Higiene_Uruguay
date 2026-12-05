@@ -3,7 +3,7 @@ import {
   BackendRubro,
   BackendSubrubro,
   BackendCatalogResponse,
-} from '@/backend/types/catalog';
+} from "@/backend/types/catalog";
 
 export interface FrontendSubcategory {
   id: string;
@@ -23,7 +23,7 @@ export interface FrontendCategory {
 
 export interface FrontendProductVariant {
   id: string;
-  type: 'tamaño' | 'fragancia' | 'presentacion';
+  type: "tamaño" | "fragancia" | "presentacion";
   name: string;
   price?: number;
   inStock: boolean;
@@ -74,7 +74,7 @@ export interface FrontendProduct {
   stockQuantity?: number;
   images: string[];
   isIllustrativeImage?: boolean;
-  badge?: 'oferta' | 'nuevo' | 'sin_stock';
+  badge?: "oferta" | "nuevo" | "sin_stock";
 
   // Variantes y reseñas reales
   variants?: FrontendProductVariant[];
@@ -122,8 +122,8 @@ export function adaptBackendProduct(prod: BackendProduct): FrontendProduct {
     subcategory: prod.subrubroId
       ? {
           id: prod.subrubroId,
-          name: prod.subrubroNombre || '',
-          slug: prod.subrubroSlug || '',
+          name: prod.subrubroNombre || "",
+          slug: prod.subrubroSlug || "",
         }
       : undefined,
 

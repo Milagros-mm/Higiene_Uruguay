@@ -1,11 +1,11 @@
-import React from 'react';
-import { notFound } from 'next/navigation';
-import { getProductDetailFromApi } from '@/frontend/services/productApi';
-import { FrontendProduct } from '@/frontend/adapters/productAdapter';
-import { Header } from '@/frontend/components/layout/Header';
-import { Footer } from '@/frontend/components/layout/Footer';
-import { WhatsAppFloatingBtn } from '@/frontend/components/layout/WhatsAppFloatingBtn';
-import { ProductDetailClient } from '@/frontend/components/product/ProductDetailClient';
+import React from "react";
+import { notFound } from "next/navigation";
+import { getProductDetailFromApi } from "@/frontend/services/productApi";
+import { FrontendProduct } from "@/frontend/adapters/productAdapter";
+import { Header } from "@/frontend/components/layout/Header";
+import { Footer } from "@/frontend/components/layout/Footer";
+import { WhatsAppFloatingBtn } from "@/frontend/components/layout/WhatsAppFloatingBtn";
+import { ProductDetailClient } from "@/frontend/components/product/ProductDetailClient";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props) {
 
     if (!product) {
       return {
-        title: 'Producto no encontrado | Higiene Uruguay',
+        title: "Producto no encontrado | Higiene Uruguay",
       };
     }
 
@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Props) {
     };
   } catch {
     return {
-      title: 'Producto | Higiene Uruguay',
+      title: "Producto | Higiene Uruguay",
     };
   }
 }
@@ -67,7 +67,7 @@ export default async function ProductDetailPage({ params }: Props) {
 
       {/* 3. Footer Oficial */}
       <Footer />
-      <WhatsAppFloatingBtn />
+      <WhatsAppFloatingBtn productName={productData.product.name} />
     </div>
   );
 }

@@ -1,45 +1,45 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { Header } from '@/frontend/components/layout/Header';
-import { Footer } from '@/frontend/components/layout/Footer';
-import { Breadcrumbs } from '@/frontend/components/ui/Breadcrumbs';
-import { Mail, CheckCircle2, ArrowLeft, AlertCircle, Loader2 } from 'lucide-react';
+import React, { useState } from "react";
+import Link from "next/link";
+import { Header } from "@/frontend/components/layout/Header";
+import { Footer } from "@/frontend/components/layout/Footer";
+import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
+import { Mail, CheckCircle2, ArrowLeft, AlertCircle, Loader2 } from "lucide-react";
 
 export default function RecuperarClavePage() {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState("");
   const [isSuccess, setIsSuccess] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage('');
+    setErrorMessage("");
 
     if (!email.trim()) return;
 
     setIsLoading(true);
 
     try {
-      const response = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const response = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim().toLowerCase() }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        setErrorMessage(data.error || 'No se pudo procesar la solicitud.');
+        setErrorMessage(data.error || "No se pudo procesar la solicitud.");
         setIsLoading(false);
         return;
       }
 
       setIsSuccess(true);
     } catch (err) {
-      console.error('Error al recuperar clave:', err);
-      setErrorMessage('Ocurrió un problema de conexión. Por favor, intentá nuevamente.');
+      console.error("Error al recuperar clave:", err);
+      setErrorMessage("Ocurrió un problema de conexión. Por favor, intentá nuevamente.");
     } finally {
       setIsLoading(false);
     }
@@ -54,9 +54,9 @@ export default function RecuperarClavePage() {
           <div className="mb-6">
             <Breadcrumbs
               items={[
-                { label: 'Inicio', href: '/' },
-                { label: 'Mi Cuenta', href: '/cuenta' },
-                { label: 'Recuperar Contraseña' },
+                { label: "Inicio", href: "/" },
+                { label: "Mi Cuenta", href: "/cuenta" },
+                { label: "Recuperar Contraseña" },
               ]}
             />
           </div>
@@ -77,7 +77,9 @@ export default function RecuperarClavePage() {
               <div className="space-y-2">
                 <h2 className="text-lg font-bold text-slate-900">Revisá tu correo</h2>
                 <p className="text-sm text-slate-600 leading-relaxed max-w-sm mx-auto">
-                  Te enviamos un enlace a <strong className="text-slate-800">{email}</strong> para que puedas crear una nueva contraseña. Si no lo encontrás en unos minutos, revisá la carpeta de correo no deseado (spam).
+                  Te enviamos un enlace a <strong className="text-slate-800">{email}</strong> para
+                  que puedas crear una nueva contraseña. Si no lo encontrás en unos minutos, revisá
+                  la carpeta de correo no deseado (spam).
                 </p>
               </div>
 
@@ -91,7 +93,10 @@ export default function RecuperarClavePage() {
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-5">
+            <form
+              onSubmit={handleSubmit}
+              className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-5"
+            >
               {errorMessage && (
                 <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-start gap-3">
                   <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
@@ -100,7 +105,10 @@ export default function RecuperarClavePage() {
               )}
 
               <div className="space-y-1.5">
-                <label htmlFor="recovery-email" className="block text-sm font-medium text-slate-700">
+                <label
+                  htmlFor="recovery-email"
+                  className="block text-sm font-medium text-slate-700"
+                >
                   Email registrado
                 </label>
                 <div className="relative">

@@ -1,266 +1,581 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { useSession, signOut } from 'next-auth/react';
-import { Header } from '@/frontend/components/layout/Header';
-import { Footer } from '@/frontend/components/layout/Footer';
-import { Breadcrumbs } from '@/frontend/components/ui/Breadcrumbs';
-import { 
-  User, 
-  Package, 
-  MapPin, 
-  Phone, 
-  Mail, 
-  LogOut, 
-  ShoppingBag, 
-  Sparkles, 
-  ArrowRight,
-  ShieldCheck,
+import React, { Suspense, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useSession, signOut } from "next-auth/react";
+import {
+  User,
+  Package,
+  LogOut,
+  ShoppingCart,
+  ChevronDown,
   CheckCircle2,
-  Clock
-} from 'lucide-react';
+  Trash2,
+} from "lucide-react";
+import { Header } from "@/frontend/components/layout/Header";
+import { Footer } from "@/frontend/components/layout/Footer";
+import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
+import { WhatsAppFloatingBtn } from "@/frontend/components/layout/WhatsAppFloatingBtn";
+import {
+  useAdminCatalog,
+  OrderStatusBadge,
+  CustomerType,
+  AdminOrder,
+} from "@/frontend/context/AdminCatalogContext";
+import { useCart } from "@/frontend/context/CartContext";
+import { GUEST_CHECKOUT_STORAGE_KEY, money } from "@/frontend/utils/store";
+import {
+  DEFAULT_PRODUCT_PLACEHOLDER,
+  mapAdminProductToStoreProduct,
+  mapStoreProductToCartProduct,
+} from "@/frontend/services/storeData";
 
-export default function MiCuentaPage() {
+const CUSTOMER_PROFILE_STORAGE_KEY = "higiene_uruguay_customer_profile";
+
+interface StoredProfile {
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+  tipoCliente: CustomerType;
+  razonSocial: string;
+  cuit: string;
+}
+
+function readStoredProfile(): Partial<StoredProfile> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(CUSTOMER_PROFILE_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function MiCuentaContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { data: session, status } = useSession();
-  const [activeTab, setActiveTab] = useState<'perfil' | 'pedidos'>('perfil');
+  const {
+    pedidos,
+    productos,
+    rubros,
+    subrubros,
+    marcas,
+    descuentos,
+    storeConfig,
+    upsertStoreCustomer,
+  } = useAdminCatalog();
+  const { addItem, promoConfig } = useCart();
 
-  const user = session?.user;
-  const isLoading = status === 'loading';
-  const isAuthenticated = status === 'authenticated' && !!user;
+  const initialTab = searchParams.get("tab") === "pedidos" ? "pedidos" : "datos";
+  const [activeTab, setActiveTab] = useState<"datos" | "pedidos">(initialTab);
 
-  return (
-    <div className="min-h-screen flex flex-col bg-slate-50/50">
-      <Header />
+  const sessionUser = session?.user as
+    { name?: string | null; email?: string | null; phone?: string | null } | undefined;
+  const isLoading = status === "loading";
+  const isAuthenticated = status === "authenticated" && Boolean(sessionUser);
 
-      <main className="flex-1 container mx-auto px-4 py-8 sm:py-12 max-w-5xl">
-        {/* Migas de Pan (Breadcrumbs) */}
-        <div className="mb-6">
-          <Breadcrumbs
-            items={[
-              { label: 'Inicio', href: '/' },
-              { label: 'Mi Cuenta' },
-            ]}
-          />
+  const storedProfile = useMemo(() => readStoredProfile(), []);
+
+  const [name, setName] = useState(storedProfile.name || "");
+  const [phone, setPhone] = useState(storedProfile.phone || "");
+  const [email, setEmail] = useState(storedProfile.email || "");
+  const [address, setAddress] = useState(storedProfile.address || "");
+  const [tipoCliente, setTipoCliente] = useState<CustomerType>(
+    storedProfile.tipoCliente === "Empresa" ? "Empresa" : "Particular",
+  );
+  const [razonSocial, setRazonSocial] = useState(storedProfile.razonSocial || "");
+  const [cuit, setCuit] = useState(storedProfile.cuit || "");
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  const effectiveName = name || sessionUser?.name || "";
+  const effectiveEmail = email || sessionUser?.email || "";
+  const effectivePhone = phone || sessionUser?.phone || "";
+
+  const myOrders = useMemo(() => {
+    const normalizedEmail = effectiveEmail.trim().toLowerCase();
+    const normalizedPhone = effectivePhone.replace(/\D/g, "");
+    const matched = pedidos.filter(
+      (ord) =>
+        (normalizedEmail && (ord.clienteEmail || "").toLowerCase() === normalizedEmail) ||
+        (normalizedPhone && ord.clienteTelefono.replace(/\D/g, "") === normalizedPhone),
+    );
+    return matched;
+  }, [pedidos, effectiveEmail, effectivePhone]);
+
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    const profile: StoredProfile = {
+      name: effectiveName.trim(),
+      phone: effectivePhone.trim(),
+      email: effectiveEmail.trim(),
+      address: address.trim(),
+      tipoCliente,
+      razonSocial: tipoCliente === "Empresa" ? razonSocial.trim() : "",
+      cuit: tipoCliente === "Empresa" ? cuit.trim() : "",
+    };
+
+    try {
+      localStorage.setItem(CUSTOMER_PROFILE_STORAGE_KEY, JSON.stringify(profile));
+      localStorage.setItem(
+        GUEST_CHECKOUT_STORAGE_KEY,
+        JSON.stringify({
+          customerName: profile.name,
+          phone: profile.phone,
+          email: profile.email,
+          address: profile.address,
+          cornerStreet: "",
+        }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+
+    // Reflejar datos en Clientes del panel (/admin/clientes)
+    upsertStoreCustomer({
+      nombre: profile.name || "Cliente",
+      telefono: profile.phone,
+      email: profile.email,
+      direccion: profile.address,
+      tipoCliente: profile.tipoCliente,
+      razonSocial: profile.razonSocial || undefined,
+      cuit: profile.cuit || undefined,
+      tieneCuenta: true,
+    });
+
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 2500);
+  };
+
+  const handleReorder = (order: AdminOrder) => {
+    for (const item of order.items) {
+      const adminProd = productos.find((p) => p.id === item.productId);
+      if (adminProd) {
+        const storeProd = mapAdminProductToStoreProduct(
+          adminProd,
+          rubros,
+          subrubros,
+          marcas,
+          descuentos,
+          storeConfig,
+          promoConfig,
+        );
+        addItem(mapStoreProductToCartProduct(storeProd), item.cantidad);
+      } else {
+        addItem(
+          {
+            id: item.productId,
+            slug: item.productId,
+            name: item.nombre,
+            description: "",
+            price: item.precioUnitario,
+            categoryId: "otros",
+            images: [DEFAULT_PRODUCT_PLACEHOLDER],
+            inStock: true,
+            badges: item.esSuelto ? ["Suelto"] : [],
+            isBulk: Boolean(item.esSuelto),
+            bulkPresentation: item.presentacion,
+            requiresStockInquiry: Boolean(item.esSuelto),
+          },
+          item.cantidad,
+        );
+      }
+    }
+    router.push("/carrito");
+  };
+
+  const handleDeleteAccount = () => {
+    try {
+      localStorage.removeItem(CUSTOMER_PROFILE_STORAGE_KEY);
+      localStorage.removeItem(GUEST_CHECKOUT_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    setShowDeleteConfirm(false);
+    signOut({ callbackUrl: "/" });
+  };
+
+  if (isLoading) {
+    return (
+      <div className="py-16 text-center">
+        <div className="inline-block h-7 w-7 animate-spin rounded-full border-4 border-[#06b6d4] border-r-transparent" />
+        <p className="mt-3 text-sm text-slate-500">Cargando tu cuenta...</p>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="max-w-xl mx-auto bg-white rounded-xl border border-slate-200 p-6 sm:p-10 text-center space-y-6">
+        <div className="w-14 h-14 mx-auto rounded-full bg-cyan-50 border border-cyan-100 text-[#0891b2] flex items-center justify-center">
+          <User className="w-7 h-7" />
         </div>
 
-        {isLoading ? (
-          <div className="py-20 text-center">
-            <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-brand-cyan border-r-transparent" />
-            <p className="mt-4 text-sm text-slate-500">Cargando información de tu cuenta...</p>
-          </div>
-        ) : !isAuthenticated ? (
-          /* ESTADO: NO AUTENTICADO */
-          <div className="max-w-2xl mx-auto bg-white rounded-3xl border border-slate-200 p-8 sm:p-12 shadow-xs text-center space-y-8">
-            <div className="w-20 h-20 mx-auto rounded-3xl bg-brand-cyan/10 text-brand-cyan flex items-center justify-center">
-              <User className="w-10 h-10" />
-            </div>
+        <div className="space-y-2">
+          <h1 className="font-display text-2xl font-bold text-[#0f172a]">Mi cuenta</h1>
+          <p className="text-sm text-slate-600">
+            Podés comprar sin cuenta cuando quieras. Si creás una cuenta, guardás tus datos una sola
+            vez y podés ver el estado de tus pedidos.
+          </p>
+        </div>
 
-            <div>
-              <h1 className="text-3xl font-bold text-brand-blue tracking-tight">
-                Mi Cuenta
-              </h1>
-              <p className="mt-2 text-slate-500 text-sm sm:text-base max-w-md mx-auto">
-                Iniciá sesión para gestionar tus pedidos y agilizar tus compras en Higiene Uruguay.
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <Link
+            href="/login"
+            className="flex-1 py-2.5 px-5 rounded-lg bg-[#0f172a] hover:bg-[#1e293b] text-white font-semibold text-sm transition-colors"
+          >
+            Ingresar
+          </Link>
+          <Link
+            href="/registro"
+            className="flex-1 py-2.5 px-5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[#0f172a] font-semibold text-sm transition-colors"
+          >
+            Crear cuenta
+          </Link>
+        </div>
+
+        <div className="pt-2">
+          <Link href="/catalogo" className="text-xs font-medium text-[#0891b2] hover:underline">
+            Seguir comprando como invitado
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0f172a]">
+            Hola, {(effectiveName || "Cliente").split(" ")[0]}
+          </h1>
+          <p className="text-sm text-slate-500 mt-0.5">{effectiveEmail}</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => signOut({ callbackUrl: "/" })}
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 self-start sm:self-auto cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Salir</span>
+        </button>
+      </div>
+
+      {/* Pestañas: Mis datos / Mis pedidos */}
+      <div className="flex items-center gap-6 border-b border-slate-200">
+        <button
+          type="button"
+          onClick={() => setActiveTab("datos")}
+          className={`pb-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
+            activeTab === "datos"
+              ? "border-[#06b6d4] text-[#0f172a]"
+              : "border-transparent text-slate-500 hover:text-[#0f172a]"
+          }`}
+        >
+          Mis datos
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("pedidos")}
+          className={`pb-3 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
+            activeTab === "pedidos"
+              ? "border-[#06b6d4] text-[#0f172a]"
+              : "border-transparent text-slate-500 hover:text-[#0f172a]"
+          }`}
+        >
+          Mis pedidos ({myOrders.length})
+        </button>
+      </div>
+
+      {activeTab === "datos" ? (
+        <div className="space-y-6 max-w-2xl">
+          <form
+            onSubmit={handleSaveProfile}
+            className="bg-white border border-slate-200 rounded-lg p-5 sm:p-6 space-y-5"
+          >
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold text-[#0f172a]">Datos personales y entrega</h2>
+              <p className="text-xs text-slate-500">
+                Se precargan automáticamente en tus pedidos y cotizaciones mayoristas.
               </p>
             </div>
 
-            {/* Botones principales de acceso */}
-            <div className="flex flex-col sm:flex-row gap-4 justify-center max-w-md mx-auto">
-              <Link
-                href="/login"
-                className="flex-1 h-12 rounded-full bg-brand-cyan hover:bg-brand-cyan-dark text-white font-bold tracking-wider text-sm transition-all shadow-xs hover:shadow-md flex items-center justify-center gap-2"
-              >
-                <span>INICIAR SESIÓN</span>
-              </Link>
-
-              <Link
-                href="/registro"
-                className="flex-1 h-12 rounded-full border-2 border-brand-cyan text-brand-cyan hover:bg-brand-cyan/10 font-bold tracking-wider text-sm transition-all flex items-center justify-center gap-2"
-              >
-                <span>CREAR CUENTA</span>
-              </Link>
-            </div>
-
-            {/* Beneficios de tener cuenta */}
-            <div className="pt-8 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-6 text-left">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2 text-brand-cyan font-bold text-sm">
-                  <ShoppingBag className="w-4 h-4" />
-                  <span>Compras rápidas</span>
-                </div>
-                <p className="text-xs text-slate-500">
-                  Tus datos de entrega quedan guardados para comprar en un solo clic.
-                </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Nombre y apellido
+                </label>
+                <input
+                  type="text"
+                  value={effectiveName}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#06b6d4] outline-none"
+                />
               </div>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2 text-brand-cyan font-bold text-sm">
-                  <Package className="w-4 h-4" />
-                  <span>Historial de pedidos</span>
-                </div>
-                <p className="text-xs text-slate-500">
-                  Consultá el estado y detalle de tus compras anteriores en todo momento.
-                </p>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Teléfono / WhatsApp
+                </label>
+                <input
+                  type="tel"
+                  value={effectivePhone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#06b6d4] outline-none"
+                />
               </div>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2 text-brand-cyan font-bold text-sm">
-                  <Sparkles className="w-4 h-4" />
-                  <span>Beneficios</span>
-                </div>
-                <p className="text-xs text-slate-500">
-                  Acceso a promociones y cupones de descuento exclusivos.
-                </p>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Correo</label>
+                <input
+                  type="email"
+                  value={effectiveEmail}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#06b6d4] outline-none"
+                />
               </div>
-            </div>
-          </div>
-        ) : (
-          /* ESTADO: AUTENTICADO */
-          <div className="space-y-8">
-            {/* Header del Perfil */}
-            <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-blue to-brand-cyan text-white flex items-center justify-center text-2xl font-bold shadow-xs">
-                  {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Dirección principal
+                </label>
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Calle y altura, Concepción del Uruguay"
+                  className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#06b6d4] outline-none"
+                />
+              </div>
+
+              <div className="sm:col-span-2 pt-2 border-t border-slate-100">
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Tipo de cliente (opcional)
+                </label>
+                <div className="inline-flex rounded-md border border-slate-300 overflow-hidden">
+                  {(["Particular", "Empresa"] as const).map((tipo) => (
+                    <button
+                      key={tipo}
+                      type="button"
+                      onClick={() => setTipoCliente(tipo)}
+                      className={`px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        tipoCliente === tipo
+                          ? "bg-[#0f172a] text-white"
+                          : "bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      {tipo}
+                    </button>
+                  ))}
                 </div>
-                <div>
-                  <div className="flex items-center gap-2.5">
-                    <h1 className="text-2xl font-bold text-slate-900">
-                      {user?.name || 'Mi Perfil'}
-                    </h1>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Cliente Activo
-                    </span>
+              </div>
+
+              {tipoCliente === "Empresa" && (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Razón social (opcional)
+                    </label>
+                    <input
+                      type="text"
+                      value={razonSocial}
+                      onChange={(e) => setRazonSocial(e.target.value)}
+                      className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#06b6d4] outline-none"
+                    />
                   </div>
-                  <p className="text-sm text-slate-500 flex items-center gap-1.5 mt-1">
-                    <Mail className="w-4 h-4 text-slate-400" />
-                    {user?.email}
-                  </p>
-                </div>
-              </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      CUIT (opcional)
+                    </label>
+                    <input
+                      type="text"
+                      value={cuit}
+                      onChange={(e) => setCuit(e.target.value)}
+                      placeholder="30-12345678-9"
+                      className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#06b6d4] outline-none"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
 
+            <div className="flex items-center justify-between gap-3 pt-2">
               <button
-                onClick={() => signOut({ callbackUrl: '/' })}
-                className="px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-slate-600 text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer"
+                type="submit"
+                className="px-5 py-2.5 rounded-lg bg-[#0f172a] hover:bg-[#1e293b] text-white text-sm font-semibold transition-colors cursor-pointer"
               >
-                <LogOut className="w-4 h-4" />
-                <span>Cerrar sesión</span>
+                Guardar datos
               </button>
+
+              {savedNotice && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                  <CheckCircle2 className="w-4 h-4" />
+                  Datos guardados
+                </span>
+              )}
             </div>
+          </form>
 
-            {/* Pestañas de Navegación del Panel */}
-            <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
-              <button
-                onClick={() => setActiveTab('perfil')}
-                className={`px-5 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                  activeTab === 'perfil'
-                    ? 'bg-brand-cyan text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                <User className="w-4 h-4" />
-                <span>Datos de Contacto</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('pedidos')}
-                className={`px-5 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                  activeTab === 'pedidos'
-                    ? 'bg-brand-cyan text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                <Package className="w-4 h-4" />
-                <span>Mis Pedidos</span>
-              </button>
+          {/* Eliminar cuenta */}
+          <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-[#0f172a]">Eliminar cuenta</h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Eliminá tus datos guardados y cerrá sesión de forma permanente.
+              </p>
             </div>
-
-            {/* Contenido de la pestaña */}
-            {activeTab === 'perfil' ? (
-              <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">Información Personal y de Envío</h2>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Estos datos se utilizan para autocompletar tus compras y coordinar entregas por WhatsApp.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                    <span className="text-xs font-semibold text-slate-400 block uppercase tracking-wider">
-                      Nombre y Apellido
-                    </span>
-                    <span className="text-base font-bold text-slate-800 block">
-                      {user?.name || 'No especificado'}
-                    </span>
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                    <span className="text-xs font-semibold text-slate-400 block uppercase tracking-wider">
-                      Correo Electrónico
-                    </span>
-                    <span className="text-base font-bold text-slate-800 block">
-                      {user?.email}
-                    </span>
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                    <span className="text-xs font-semibold text-slate-400 block uppercase tracking-wider">
-                      Teléfono / WhatsApp
-                    </span>
-                    <span className="text-base font-bold text-slate-800 block">
-                      {(user as { phone?: string | null })?.phone || 'Sin registrar aún'}
-                    </span>
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                    <span className="text-xs font-semibold text-slate-400 block uppercase tracking-wider">
-                      Ciudad
-                    </span>
-                    <span className="text-base font-bold text-slate-800 block">
-                      Concepción del Uruguay, Entre Ríos
-                    </span>
-                  </div>
-                </div>
-
-                <div className="pt-4 flex justify-end">
-                  <Link
-                    href="/carrito"
-                    className="px-6 py-3 rounded-full bg-brand-cyan hover:bg-brand-cyan-dark text-white font-bold text-sm transition-all shadow-xs flex items-center gap-2"
-                  >
-                    <span>Ir a comprar al Carrito</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-                </div>
-              </div>
+            {!showDeleteConfirm ? (
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold shrink-0 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Eliminar mi cuenta</span>
+              </button>
             ) : (
-              <div className="bg-white rounded-3xl border border-slate-200 p-8 sm:p-12 shadow-xs text-center space-y-4">
-                <div className="w-16 h-16 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
-                  <Package className="w-8 h-8" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">Aún no registrás pedidos en la tienda</h3>
-                  <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
-                    Cuando realices una compra desde el carrito, vas a poder ver el seguimiento y el detalle de tus productos aquí.
-                  </p>
-                </div>
-                <div className="pt-2">
-                  <Link
-                    href="/"
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-brand-cyan hover:bg-brand-cyan-dark text-white font-bold text-sm transition-all shadow-xs"
-                  >
-                    <span>Explorar Catálogo</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-                </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteConfirm(false)}
+                  className="px-3 py-1.5 rounded-md border border-slate-300 text-xs font-medium text-slate-700 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeleteAccount}
+                  className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
+                >
+                  Confirmar eliminación
+                </button>
               </div>
             )}
           </div>
-        )}
-      </main>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {myOrders.length > 0 ? (
+            myOrders.map((order) => {
+              const isExpanded = expandedOrderId === order.id;
+              return (
+                <div
+                  key={order.id}
+                  className="bg-white border border-slate-200 rounded-lg overflow-hidden"
+                >
+                  <div className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-[#0f172a]">
+                          Pedido #{order.numero}
+                        </span>
+                        <OrderStatusBadge status={order.estado} />
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {order.fecha} · {order.modalidadEntrega} · {order.metodoPago}
+                      </div>
+                    </div>
 
+                    <div className="flex items-center justify-between sm:justify-end gap-3">
+                      <span className="text-base font-bold text-[#0f172a]">
+                        {money(order.total)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleReorder(order)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0f172a] hover:bg-[#1e293b] text-white text-xs font-semibold cursor-pointer"
+                      >
+                        <ShoppingCart className="w-3.5 h-3.5" />
+                        <span>Volver a pedir</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
+                        className="p-1.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        aria-label="Ver detalle del pedido"
+                      >
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform ${isExpanded ? "rotate-180" : ""}`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="px-4 sm:px-5 pb-4 pt-3 border-t border-slate-100 bg-slate-50/60 space-y-2">
+                      {order.items.map((item, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between gap-3 text-xs text-slate-700"
+                        >
+                          <div>
+                            <span className="font-semibold text-[#0f172a]">
+                              {item.cantidad}x {item.nombre}
+                            </span>
+                            {item.presentacion && (
+                              <span className="text-slate-500"> ({item.presentacion})</span>
+                            )}
+                            {item.esSuelto && (
+                              <span className="ml-1.5 text-amber-800 font-medium">· Suelto</span>
+                            )}
+                          </div>
+                          <span className="font-medium text-[#0f172a]">
+                            {money(item.precioUnitario * item.cantidad)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          ) : (
+            <div className="bg-white border border-slate-200 rounded-lg p-10 text-center space-y-3">
+              <Package className="w-9 h-9 text-slate-300 mx-auto" />
+              <h2 className="text-base font-semibold text-[#0f172a]">
+                Todavía no tenés pedidos registrados
+              </h2>
+              <p className="text-sm text-slate-500">
+                Cuando confirmes un pedido desde el carrito, lo vas a poder seguir desde acá.
+              </p>
+              <Link
+                href="/catalogo"
+                className="inline-block mt-2 px-4 py-2 rounded-lg bg-[#0f172a] text-white text-sm font-semibold"
+              >
+                Ir al catálogo
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function MiCuentaPage() {
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50">
+      <Header />
+      <main className="flex-1 container mx-auto max-w-5xl px-4 py-6 sm:py-10">
+        <Breadcrumbs
+          items={[{ label: "Inicio", href: "/" }, { label: "Mi Cuenta" }]}
+          className="mb-6"
+        />
+        <Suspense
+          fallback={<div className="py-16 text-center text-sm text-slate-500">Cargando...</div>}
+        >
+          <MiCuentaContent />
+        </Suspense>
+      </main>
       <Footer />
+      <WhatsAppFloatingBtn />
     </div>
   );
 }

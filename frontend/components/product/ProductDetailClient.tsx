@@ -1,14 +1,15 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
-import { FrontendProduct } from '@/frontend/adapters/productAdapter';
-import { LABELS } from '@/frontend/constants/labels';
-import { Breadcrumbs } from '@/frontend/components/ui/Breadcrumbs';
-import { ProductCard } from '@/components/product/ProductCard';
-import { STORE, money } from '@/lib/store';
-import { useCart } from '@/frontend/context/CartContext';
+import React, { useState, useEffect } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { FrontendProduct } from "@/frontend/adapters/productAdapter";
+import { LABELS } from "@/frontend/constants/labels";
+import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
+import { ProductCard } from "@/components/product/ProductCard";
+import { STORE, money, recordProductView } from "@/frontend/utils/store";
+import { useCart } from "@/frontend/context/CartContext";
+import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import {
   ShoppingCart,
   Check,
@@ -17,30 +18,32 @@ import {
   MessageCircle,
   Truck,
   Store,
-  CreditCard,
   Package,
   ChevronDown,
   Star,
   Users,
-} from 'lucide-react';
+} from "lucide-react";
 
 interface ProductDetailClientProps {
   product: FrontendProduct;
   relatedProducts: FrontendProduct[];
 }
 
-export function ProductDetailClient({
-  product,
-  relatedProducts,
-}: ProductDetailClientProps) {
+export function ProductDetailClient({ product, relatedProducts }: ProductDetailClientProps) {
   const { addItem } = useCart();
+  const { storeConfig } = useAdminCatalog();
+
+  // Registra vista anónima del producto para "Productos más vistos" del panel (/admin)
+  useEffect(() => {
+    if (product?.id) {
+      recordProductView(product.id);
+    }
+  }, [product?.id]);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [isAdded, setIsAdded] = useState(false);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
-    product.variants && product.variants.length > 0
-      ? product.variants[0].id
-      : null
+    product.variants && product.variants.length > 0 ? product.variants[0].id : null,
   );
 
   // Estados de acordeones
@@ -69,43 +72,47 @@ export function ProductDetailClient({
   const handleAddToCart = () => {
     if (!product.inStock) return;
 
-    addItem({
-      id: product.id,
-      slug: product.slug,
-      name: product.name,
-      description: product.description,
-      price: product.price,
-      originalPrice: product.originalPrice,
-      categoryId: product.category.id,
-      images: product.images,
-      inStock: product.inStock,
-      badges: product.badge ? [product.badge] : [],
-      sku: product.sku,
-      brand: product.brand,
-      bulkPresentation: product.content,
-    }, quantity);
+    addItem(
+      {
+        id: product.id,
+        slug: product.slug,
+        name: product.name,
+        description: product.description,
+        price: product.price,
+        originalPrice: product.originalPrice,
+        categoryId: product.category.id,
+        images: product.images,
+        inStock: product.inStock,
+        badges: product.badge ? [product.badge] : [],
+        sku: product.sku,
+        brand: product.brand,
+        bulkPresentation: product.content,
+      },
+      quantity,
+    );
 
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 1600);
   };
 
-  const whatsappUrl = `https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent(
-    LABELS.whatsappMessage(product.name, money(product.price))
+  const whatsappDigits = (storeConfig.whatsapp || STORE.whatsapp).replace(/\D/g, "");
+  const whatsappUrl = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
+    LABELS.whatsappMessage(product.name, money(product.price)),
   )}`;
 
-  // Breadcrumbs oficiales con categoría y subcategoría
+  // Breadcrumbs oficiales: Inicio > Catálogo > Rubro > Subrubro > Producto
   const breadcrumbItems = [
-    { label: 'Inicio', href: '/' },
-    { label: LABELS.categories, href: '/productos' },
+    { label: "Inicio", href: "/" },
+    { label: "Catálogo", href: "/catalogo" },
     {
       label: product.category.name,
-      href: `/categoria/${product.category.slug}`,
+      href: `/catalogo?rubro=${encodeURIComponent(product.category.slug)}`,
     },
     ...(product.subcategory
       ? [
           {
             label: product.subcategory.name,
-            href: `/categoria/${product.category.slug}/${product.subcategory.slug}`,
+            href: `/catalogo?rubro=${encodeURIComponent(product.category.slug)}&subrubro=${encodeURIComponent(product.subcategory.slug)}`,
           },
         ]
       : []),
@@ -177,8 +184,8 @@ export function ProductDetailClient({
                     onClick={() => setSelectedImageIndex(idx)}
                     className={`relative w-20 h-20 rounded-xl bg-slate-50 border-2 overflow-hidden shrink-0 transition-all cursor-pointer ${
                       selectedImageIndex === idx
-                        ? 'border-brand-cyan shadow-xs ring-1 ring-brand-cyan/20'
-                        : 'border-slate-200 hover:border-slate-300'
+                        ? "border-brand-cyan shadow-xs ring-1 ring-brand-cyan/20"
+                        : "border-slate-200 hover:border-slate-300"
                     }`}
                     aria-label={`Ver imagen ${idx + 1}`}
                   >
@@ -287,12 +294,11 @@ export function ProductDetailClient({
                 <div className="mb-6 p-3.5 rounded-xl bg-cyan-50/60 border border-cyan-200/80 flex items-start gap-3">
                   <Users className="w-4 h-4 text-brand-cyan shrink-0 mt-0.5" />
                   <div className="text-xs">
-                    <strong className="text-cyan-950 block">
-                      {LABELS.wholesaleTitle}
-                    </strong>
+                    <strong className="text-cyan-950 block">{LABELS.wholesaleTitle}</strong>
                     <p className="text-cyan-900 mt-0.5">
-                      {LABELS.wholesalePriceNotice(product.wholesaleMinQty)}{' '}
-                      <strong className="text-brand-blue">{money(product.wholesalePrice)}</strong> c/u.
+                      {LABELS.wholesalePriceNotice(product.wholesaleMinQty)}{" "}
+                      <strong className="text-brand-blue">{money(product.wholesalePrice)}</strong>{" "}
+                      c/u.
                     </p>
                   </div>
                 </div>
@@ -312,12 +318,12 @@ export function ProductDetailClient({
                         onClick={() => setSelectedVariantId(variant.id)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                           selectedVariantId === variant.id
-                            ? 'border-brand-cyan bg-cyan-50 text-brand-blue ring-1 ring-brand-cyan'
-                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                            ? "border-brand-cyan bg-cyan-50 text-brand-blue ring-1 ring-brand-cyan"
+                            : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
                         }`}
                       >
                         {variant.name}
-                        {variant.price ? ` (${money(variant.price)})` : ''}
+                        {variant.price ? ` (${money(variant.price)})` : ""}
                       </button>
                     ))}
                   </div>
@@ -359,10 +365,10 @@ export function ProductDetailClient({
                     disabled={!product.inStock}
                     className={`flex-1 h-12 rounded-full font-bold text-xs uppercase tracking-wider text-white flex items-center justify-center gap-2 transition-all shadow-xs hover:shadow-md cursor-pointer ${
                       !product.inStock
-                        ? 'bg-slate-300 text-slate-500 cursor-not-allowed shadow-none'
+                        ? "bg-slate-300 text-slate-500 cursor-not-allowed shadow-none"
                         : isAdded
-                        ? 'bg-emerald-600 hover:bg-emerald-700'
-                        : 'bg-brand-cyan hover:bg-brand-cyan-dark active:scale-[0.99]'
+                          ? "bg-emerald-600 hover:bg-emerald-700"
+                          : "bg-brand-cyan hover:bg-brand-cyan-dark active:scale-[0.99]"
                     }`}
                   >
                     {!product.inStock ? (
@@ -402,9 +408,7 @@ export function ProductDetailClient({
                 <div className="flex items-start gap-3 text-xs text-slate-600">
                   <Store className="w-4 h-4 text-brand-cyan shrink-0 mt-0.5" />
                   <div>
-                    <strong className="text-slate-800 block">
-                      {LABELS.storePickupTitle}
-                    </strong>
+                    <strong className="text-slate-800 block">{LABELS.storePickupTitle}</strong>
                     <span>{LABELS.storePickupAddress}</span>
                   </div>
                 </div>
@@ -412,9 +416,7 @@ export function ProductDetailClient({
                 <div className="flex items-start gap-3 text-xs text-slate-600">
                   <Truck className="w-4 h-4 text-brand-cyan shrink-0 mt-0.5" />
                   <div>
-                    <strong className="text-slate-800 block">
-                      {LABELS.homeDeliveryTitle}
-                    </strong>
+                    <strong className="text-slate-800 block">{LABELS.homeDeliveryTitle}</strong>
                     <span>{LABELS.homeDeliveryDesc}</span>
                   </div>
                 </div>
@@ -429,14 +431,14 @@ export function ProductDetailClient({
           <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
             <button
               type="button"
-              onClick={() => toggleAccordion('description')}
+              onClick={() => toggleAccordion("description")}
               className="w-full flex items-center justify-between p-4 text-left font-bold text-sm text-brand-blue hover:text-brand-cyan transition-colors cursor-pointer bg-slate-50/50"
               aria-expanded={openAccordion.description}
             >
               <span>{LABELS.description}</span>
               <ChevronDown
                 className={`w-4 h-4 text-slate-400 transition-transform ${
-                  openAccordion.description ? 'rotate-180 text-brand-cyan' : ''
+                  openAccordion.description ? "rotate-180 text-brand-cyan" : ""
                 }`}
               />
             </button>
@@ -452,14 +454,14 @@ export function ProductDetailClient({
             <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
               <button
                 type="button"
-                onClick={() => toggleAccordion('instructions')}
+                onClick={() => toggleAccordion("instructions")}
                 className="w-full flex items-center justify-between p-4 text-left font-bold text-sm text-brand-blue hover:text-brand-cyan transition-colors cursor-pointer bg-slate-50/50"
                 aria-expanded={openAccordion.instructions}
               >
                 <span>{LABELS.instructions}</span>
                 <ChevronDown
                   className={`w-4 h-4 text-slate-400 transition-transform ${
-                    openAccordion.instructions ? 'rotate-180 text-brand-cyan' : ''
+                    openAccordion.instructions ? "rotate-180 text-brand-cyan" : ""
                   }`}
                 />
               </button>
@@ -476,14 +478,14 @@ export function ProductDetailClient({
             <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
               <button
                 type="button"
-                onClick={() => toggleAccordion('warnings')}
+                onClick={() => toggleAccordion("warnings")}
                 className="w-full flex items-center justify-between p-4 text-left font-bold text-sm text-red-700 hover:text-red-800 transition-colors cursor-pointer bg-red-50/30"
                 aria-expanded={openAccordion.warnings}
               >
                 <span>{LABELS.warnings}</span>
                 <ChevronDown
                   className={`w-4 h-4 text-red-400 transition-transform ${
-                    openAccordion.warnings ? 'rotate-180 text-red-600' : ''
+                    openAccordion.warnings ? "rotate-180 text-red-600" : ""
                   }`}
                 />
               </button>
@@ -500,14 +502,14 @@ export function ProductDetailClient({
             <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
               <button
                 type="button"
-                onClick={() => toggleAccordion('surfaces')}
+                onClick={() => toggleAccordion("surfaces")}
                 className="w-full flex items-center justify-between p-4 text-left font-bold text-sm text-brand-blue hover:text-brand-cyan transition-colors cursor-pointer bg-slate-50/50"
                 aria-expanded={openAccordion.surfaces}
               >
                 <span>{LABELS.surfaces}</span>
                 <ChevronDown
                   className={`w-4 h-4 text-slate-400 transition-transform ${
-                    openAccordion.surfaces ? 'rotate-180 text-brand-cyan' : ''
+                    openAccordion.surfaces ? "rotate-180 text-brand-cyan" : ""
                   }`}
                 />
               </button>

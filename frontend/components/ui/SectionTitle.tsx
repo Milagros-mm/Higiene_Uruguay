@@ -1,5 +1,5 @@
-import React from 'react';
-import { cn } from '@/lib/utils';
+import React from "react";
+import { cn } from "@/lib/utils";
 
 interface SectionTitleProps {
   title: string;
@@ -8,19 +8,19 @@ interface SectionTitleProps {
   className?: string;
 }
 
-export function SectionTitle({
-  title,
-  subtitle,
-  centered = false,
-  className,
-}: SectionTitleProps) {
+export function SectionTitle({ title, subtitle, centered = false, className }: SectionTitleProps) {
   return (
-    <div className={cn('space-y-2', centered && 'text-center mx-auto max-w-2xl', className)}>
-      <h2 className="text-2xl md:text-3xl lg:text-4xl font-display font-semibold tracking-tight text-brand-blue">
+    <div className={cn("mb-6 sm:mb-8", centered && "text-center", className)}>
+      <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-normal text-[#0f172a]">
         {title}
       </h2>
       {subtitle && (
-        <p className="text-base text-muted-foreground leading-relaxed">
+        <p
+          className={cn(
+            "mt-1.5 text-sm sm:text-base text-slate-600",
+            centered ? "mx-auto max-w-2xl" : "max-w-2xl",
+          )}
+        >
           {subtitle}
         </p>
       )}

@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React, { useState, useMemo } from 'react';
-import { LABELS } from '@/frontend/constants/labels';
-import { ChevronDown, Search } from 'lucide-react';
+import React, { useState, useMemo } from "react";
+import { LABELS } from "@/frontend/constants/labels";
+import { ChevronDown, Search } from "lucide-react";
 
 interface BrandFilterAccordionProps {
   availableBrands: string[];
@@ -16,7 +16,7 @@ export function BrandFilterAccordion({
   onChange,
 }: BrandFilterAccordionProps) {
   const [isOpen, setIsOpen] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState("");
 
   const filteredBrands = useMemo(() => {
     if (!searchTerm.trim()) return availableBrands;
@@ -46,7 +46,7 @@ export function BrandFilterAccordion({
         <span>{LABELS.brands}</span>
         <ChevronDown
           className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
-            isOpen ? 'rotate-180 text-brand-cyan' : ''
+            isOpen ? "rotate-180 text-brand-cyan" : ""
           }`}
         />
       </button>
@@ -84,7 +84,7 @@ export function BrandFilterAccordion({
                     onChange={() => toggleBrand(brand)}
                     className="w-4 h-4 rounded text-brand-cyan border-slate-300 focus:ring-brand-cyan cursor-pointer"
                   />
-                  <span className={`truncate ${isChecked ? 'font-bold text-brand-blue' : ''}`}>
+                  <span className={`truncate ${isChecked ? "font-bold text-brand-blue" : ""}`}>
                     {brand}
                   </span>
                 </label>
@@ -92,9 +92,7 @@ export function BrandFilterAccordion({
             })}
 
             {filteredBrands.length === 0 && (
-              <p className="text-[11px] text-slate-400 py-1 italic">
-                No se encontraron marcas
-              </p>
+              <p className="text-[11px] text-slate-400 py-1 italic">No se encontraron marcas</p>
             )}
           </div>
         </div>

@@ -1,39 +1,41 @@
-'use client';
+"use client";
 
-import React, { useState, Suspense } from 'react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { signIn } from 'next-auth/react';
-import { Header } from '@/frontend/components/layout/Header';
-import { Footer } from '@/frontend/components/layout/Footer';
-import { Breadcrumbs } from '@/frontend/components/ui/Breadcrumbs';
-import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
+import React, { useState, Suspense } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { signIn } from "next-auth/react";
+import { Header } from "@/frontend/components/layout/Header";
+import { Footer } from "@/frontend/components/layout/Footer";
+import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
+import { Eye, EyeOff, AlertCircle, Loader2 } from "lucide-react";
 
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get('callbackUrl') || '/cuenta';
+  const callbackUrl = searchParams.get("callbackUrl") || "/cuenta";
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage('');
+    setErrorMessage("");
     setIsLoading(true);
 
     try {
-      const res = await signIn('credentials', {
+      const res = await signIn("credentials", {
         email: email.trim().toLowerCase(),
         password,
         redirect: false,
       });
 
       if (res?.error) {
-        setErrorMessage('El correo o la contraseña son incorrectos. Por favor, verificá tus datos.');
+        setErrorMessage(
+          "El correo o la contraseña son incorrectos. Por favor, verificá tus datos.",
+        );
         setIsLoading(false);
         return;
       }
@@ -41,8 +43,8 @@ function LoginFormContent() {
       router.push(callbackUrl);
       router.refresh();
     } catch (err) {
-      console.error('Error al iniciar sesión:', err);
-      setErrorMessage('Ocurrió un error inesperado. Por favor, intentá nuevamente.');
+      console.error("Error al iniciar sesión:", err);
+      setErrorMessage("Ocurrió un error inesperado. Por favor, intentá nuevamente.");
       setIsLoading(false);
     }
   };
@@ -53,9 +55,9 @@ function LoginFormContent() {
       <div className="mb-6">
         <Breadcrumbs
           items={[
-            { label: 'Inicio', href: '/' },
-            { label: 'Mi Cuenta', href: '/cuenta' },
-            { label: 'Login' },
+            { label: "Inicio", href: "/" },
+            { label: "Mi Cuenta", href: "/cuenta" },
+            { label: "Login" },
           ]}
         />
       </div>
@@ -98,7 +100,7 @@ function LoginFormContent() {
           <div className="relative">
             <input
               id="password"
-              type={showPassword ? 'text' : 'password'}
+              type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -108,7 +110,7 @@ function LoginFormContent() {
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1"
-              aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+              aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
             >
               {showPassword ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
             </button>
@@ -145,9 +147,9 @@ function LoginFormContent() {
         {/* Enlace a Registro */}
         <div className="text-center pt-2">
           <p className="text-sm text-slate-600">
-            ¿No tenés cuenta aún?{' '}
+            ¿No tenés cuenta aún?{" "}
             <Link
-              href={`/registro${callbackUrl !== '/cuenta' ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : ''}`}
+              href={`/registro${callbackUrl !== "/cuenta" ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : ""}`}
               className="text-brand-cyan font-bold hover:underline"
             >
               Crear cuenta

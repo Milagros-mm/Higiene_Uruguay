@@ -13,6 +13,9 @@ import {
   getProductActiveDiscount,
 } from "@/frontend/context/AdminCatalogContext";
 import { money } from "@/frontend/utils/store";
+import { DATA_SOURCE } from "@/frontend/services/storeData";
+import { uploadImageDirectlyToCloudinary } from "@/frontend/services/adminApi";
+import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 
 interface ProductFormProps {
   initialProduct?: AdminProduct;
@@ -36,13 +39,18 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
 
   // 2. Fotos
   const [imagenes, setImagenes] = useState<string[]>(initialProduct?.imagenes || []);
+  const [imagePublicIds, setImagePublicIds] = useState<Record<string, string>>(
+    initialProduct?.imagePublicIds || {},
+  );
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [nuevaImagenUrl, setNuevaImagenUrl] = useState("");
 
   // 3. Precio y stock (D.11: vacíos por defecto en un producto nuevo)
   const [precioInput, setPrecioInput] = useState<string>(
     initialProduct && initialProduct.precioSistema > 0 ? String(initialProduct.precioSistema) : "",
   );
-  const [stockInput, setStockInput] = useState<string>(
+  const [stockInput] = useState<string>(
     initialProduct && !initialProduct.esSuelto && !initialProduct.stockSinDato
       ? String(initialProduct.stock)
       : "",
@@ -56,6 +64,7 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
 
   // 5. Visibilidad
   const [activo, setActivo] = useState<boolean>(initialProduct?.activo ?? true);
+  const [destacado, setDestacado] = useState<boolean>(initialProduct?.destacado ?? false);
 
   // Control de cambios sin guardar y confirmación
   const [isDirty, setIsDirty] = useState(false);
@@ -78,9 +87,30 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
       )
     : null;
 
-  const handleImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
+
+    setUploadError(null);
+
+    if (DATA_SOURCE === "api") {
+      setIsUploadingImage(true);
+      try {
+        const uploaded = await uploadImageDirectlyToCloudinary(file);
+        setImagenes((prev) => [...prev, uploaded.url]);
+        setImagePublicIds((prev) => ({ ...prev, [uploaded.url]: uploaded.publicId }));
+        markDirty();
+      } catch (error) {
+        setUploadError(
+          error instanceof Error ? error.message : "No se pudo subir la imagen a Cloudinary",
+        );
+      } finally {
+        setIsUploadingImage(false);
+      }
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
@@ -149,7 +179,9 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
         subrubroId: subrubroId || undefined,
         marcaId: marcaId || undefined,
         imagenes,
+        imagePublicIds,
         activo: parsedPrice > 0 ? activo : false,
+        destacado,
         sincronizado,
       });
       setIsDirty(false);
@@ -381,7 +413,11 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
               <div key={`${img}-${idx}`} className="flex flex-col items-center gap-1.5">
                 <div className="relative w-24 h-24 rounded-md border border-slate-200 bg-slate-50 overflow-hidden">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={img} alt={nombre} className="w-full h-full object-cover" />
+                  <img
+                    src={toSafeImageSrc(img)}
+                    alt={nombre}
+                    className="w-full h-full object-cover"
+                  />
                   {idx === 0 && (
                     <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-[#0f172a]/85 text-white text-[10px] font-medium">
                       Principal
@@ -422,12 +458,23 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
               </div>
             ))}
 
-            <label className="w-24 h-24 rounded-md border border-dashed border-slate-300 hover:border-slate-400 bg-slate-50 flex flex-col items-center justify-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer transition-colors">
+            <label
+              className={`w-24 h-24 rounded-md border border-dashed border-slate-300 hover:border-slate-400 bg-slate-50 flex flex-col items-center justify-center gap-1.5 text-xs font-medium text-slate-600 transition-colors ${
+                isUploadingImage ? "opacity-60 cursor-wait" : "cursor-pointer"
+              }`}
+            >
               <Upload className="w-4 h-4 text-slate-500" />
-              <span>Subir foto</span>
-              <input type="file" accept="image/*" onChange={handleImageFile} className="hidden" />
+              <span>{isUploadingImage ? "Subiendo..." : "Subir foto"}</span>
+              <input
+                type="file"
+                accept="image/*"
+                disabled={isUploadingImage}
+                onChange={handleImageFile}
+                className="hidden"
+              />
             </label>
           </div>
+          {uploadError && <p className="text-xs text-rose-600">{uploadError}</p>}
 
           <details className="pt-2 text-xs text-slate-600">
             <summary className="cursor-pointer font-medium text-slate-700 hover:text-slate-900 select-none">
@@ -504,22 +551,15 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
                     type="number"
                     min={0}
                     value={stockInput}
-                    readOnly={sincronizado}
-                    placeholder="Sin stock cargado"
-                    onChange={(e) => {
-                      setStockInput(e.target.value);
-                      markDirty();
-                    }}
-                    className={`w-full px-3.5 py-2 rounded-md border text-sm ${
-                      sincronizado
-                        ? "pr-9 bg-slate-100 border-slate-200 text-slate-700 cursor-not-allowed"
-                        : "bg-white border-slate-300 text-slate-900 focus:border-[#0f172a] outline-none"
-                    }`}
+                    readOnly
+                    placeholder="Gestionado desde Apolo"
+                    className="w-full px-3.5 pr-9 py-2 rounded-md border text-sm bg-slate-100 border-slate-200 text-slate-700 cursor-not-allowed"
                   />
-                  {sincronizado && (
-                    <Lock className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
-                  )}
+                  <Lock className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
                 </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  El stock neto se sincroniza solo desde Apolo (no se edita manualmente en la web).
+                </p>
                 {initialProduct?.stockSinDato && (
                   <p className="text-xs text-amber-700 mt-1">
                     Llegó sin dato válido de stock desde el local (se trata como Sin stock).
@@ -643,6 +683,18 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
             label="Mostrar producto en la tienda"
             description="Si lo desactivás, queda oculto para los clientes pero sigue recibiendo actualizaciones de precio."
           />
+
+          <div className="pt-4 border-t border-slate-100">
+            <AdminToggle
+              checked={destacado}
+              onChange={(val) => {
+                setDestacado(val);
+                markDirty();
+              }}
+              label="Destacado"
+              description="Aparece en la portada de la tienda"
+            />
+          </div>
 
           {!isNew && initialProduct && !sincronizado && (
             <div className="pt-4 border-t border-slate-100 flex items-center justify-end">

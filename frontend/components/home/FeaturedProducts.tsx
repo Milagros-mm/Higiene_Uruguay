@@ -1,58 +1,85 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { featuredProducts } from '@/lib/mock-data';
-import { ProductCard } from '@/components/product/ProductCard';
-import { SectionTitle } from '@/components/ui/SectionTitle';
-import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import React, { useMemo } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { SectionTitle } from "@/components/ui/SectionTitle";
+import { ProductCard } from "@/components/product/ProductCard";
+import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
+import { useCart } from "@/frontend/context/CartContext";
+import {
+  isProductVisibleInStore,
+  mapAdminProductToStoreProduct,
+} from "@/frontend/services/storeData";
+
+const MAX_FEATURED_ON_HOME = 8;
 
 export function FeaturedProducts() {
+  const { productos, rubros, subrubros, marcas, descuentos, storeConfig } = useAdminCatalog();
+  const { promoConfig } = useCart();
+
+  const featuredProducts = useMemo(() => {
+    return productos
+      .filter(isProductVisibleInStore)
+      .map((p) =>
+        mapAdminProductToStoreProduct(
+          p,
+          rubros,
+          subrubros,
+          marcas,
+          descuentos,
+          storeConfig,
+          promoConfig,
+        ),
+      )
+      .filter((p) => p.isFeatured)
+      .slice(0, MAX_FEATURED_ON_HOME);
+  }, [productos, rubros, subrubros, marcas, descuentos, storeConfig, promoConfig]);
+
   return (
-    <section id="destacados" className="scroll-mt-32 py-16 md:py-24 bg-slate-50 border-b border-border">
-      <div className="container mx-auto px-4">
-        
-        {/* Cabecera de la Sección */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 max-w-7xl mx-auto">
-          <div>
-            <span className="text-xs md:text-sm font-semibold uppercase tracking-wider text-brand-cyan mb-1 block">
-              Lo Más Elegido
-            </span>
-            <SectionTitle 
-              title="Productos Destacados" 
-              subtitle="Nuestra selección de artículos esenciales con stock garantizado y la mejor calidad."
-            />
+    <section
+      id="destacados"
+      className="scroll-mt-24 py-12 sm:py-16 bg-white border-b border-slate-200"
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7">
+          <SectionTitle
+            title="Productos destacados"
+            subtitle="Selección esencial para hogares, comercios e instituciones."
+            className="mb-0"
+          />
+
+          <Link
+            href="/catalogo?destacados=true"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-cyan hover:underline self-start sm:self-auto shrink-0"
+          >
+            <span>Ver todos</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+
+        {featuredProducts.length > 0 ? (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+            {featuredProducts.map((product) => (
+              <div key={product.id} className="h-full">
+                <ProductCard product={product} />
+              </div>
+            ))}
           </div>
-
-          <Link
-            href="/productos"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800 hover:text-brand-cyan transition-colors self-start md:self-auto group"
-          >
-            <span>Ver catálogo completo</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </Link>
-        </div>
-
-        {/* Matriz (Grid) Responsiva de Productos */}
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6 max-w-7xl mx-auto">
-          {featuredProducts.map((product) => (
-            <div key={product.id} className="h-full">
-              <ProductCard product={product} />
-            </div>
-          ))}
-        </div>
-
-        {/* Botón Central Inferior "Ver más" */}
-        <div className="mt-12 sm:mt-14 text-center">
-          <Link
-            href="/productos"
-            className="inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 hover:text-brand-cyan border border-slate-300 hover:border-brand-cyan/60 font-bold text-sm shadow-xs hover:shadow-md transition-all duration-200 group active:scale-95"
-          >
-            <span>Ver más productos destacados</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform text-brand-cyan" />
-          </Link>
-        </div>
-
+        ) : (
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-10 text-center">
+            <p className="text-sm text-slate-600">
+              Todavía no hay productos destacados disponibles.
+            </p>
+            <Link
+              href="/catalogo"
+              className="inline-flex items-center gap-2 mt-4 min-h-[44px] px-5 py-2.5 rounded-lg bg-brand-cyan hover:bg-brand-cyan-dark text-white text-sm font-semibold transition-colors"
+            >
+              <span>Ver catálogo</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        )}
       </div>
     </section>
   );

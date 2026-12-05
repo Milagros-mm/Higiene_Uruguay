@@ -3,68 +3,68 @@ import {
   FrontendProduct,
   adaptBackendCatalogResponse,
   adaptBackendProduct,
-} from '@/frontend/adapters/productAdapter';
-import { BackendCatalogResponse, BackendProduct } from '@/backend/types/catalog';
+} from "@/frontend/adapters/productAdapter";
+import { BackendCatalogResponse, BackendProduct } from "@/backend/types/catalog";
 
 export interface FrontendCatalogFilters {
   categoria?: string;
   subcategoria?: string;
   marcas?: string[];
-  precio_min?: number | '';
-  precio_max?: number | '';
+  precio_min?: number | "";
+  precio_max?: number | "";
   q?: string;
   orden?: string;
   pagina?: number;
   limite?: number;
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 /**
  * Consulta el catálogo de productos a través de la API y lo adapta al modelo del frontend.
  */
 export async function getCatalogFromApi(
-  filters: FrontendCatalogFilters = {}
+  filters: FrontendCatalogFilters = {},
 ): Promise<FrontendCatalogData> {
   const params = new URLSearchParams();
 
-  if (filters.categoria && filters.categoria !== 'todas') {
-    params.set('categoria', filters.categoria);
+  if (filters.categoria && filters.categoria !== "todas") {
+    params.set("categoria", filters.categoria);
   }
-  if (filters.subcategoria && filters.subcategoria !== 'todas') {
-    params.set('subcategoria', filters.subcategoria);
+  if (filters.subcategoria && filters.subcategoria !== "todas") {
+    params.set("subcategoria", filters.subcategoria);
   }
   if (filters.marcas && filters.marcas.length > 0) {
-    params.set('marcas', filters.marcas.join(','));
+    params.set("marcas", filters.marcas.join(","));
   }
-  if (typeof filters.precio_min === 'number') {
-    params.set('precio_min', filters.precio_min.toString());
+  if (typeof filters.precio_min === "number") {
+    params.set("precio_min", filters.precio_min.toString());
   }
-  if (typeof filters.precio_max === 'number') {
-    params.set('precio_max', filters.precio_max.toString());
+  if (typeof filters.precio_max === "number") {
+    params.set("precio_max", filters.precio_max.toString());
   }
-  if (filters.q && filters.q.trim() !== '') {
-    params.set('q', filters.q.trim());
+  if (filters.q && filters.q.trim() !== "") {
+    params.set("q", filters.q.trim());
   }
   if (filters.orden) {
-    params.set('orden', filters.orden);
+    params.set("orden", filters.orden);
   }
   if (filters.pagina) {
-    params.set('pagina', filters.pagina.toString());
+    params.set("pagina", filters.pagina.toString());
   }
   if (filters.limite) {
-    params.set('limite', filters.limite.toString());
+    params.set("limite", filters.limite.toString());
   }
 
   const queryString = params.toString();
-  const url = `${API_BASE_URL}/api/products${queryString ? `?${queryString}` : ''}`;
+  const url = `${API_BASE_URL}/api/products${queryString ? `?${queryString}` : ""}`;
 
   const response = await fetch(url, {
-    method: 'GET',
+    method: "GET",
     headers: {
-      'Content-Type': 'application/json',
+      "Content-Type": "application/json",
     },
-    cache: 'no-store',
+    cache: "no-store",
   });
 
   if (!response.ok) {
@@ -84,11 +84,11 @@ export async function getProductDetailFromApi(slug: string): Promise<{
 }> {
   const url = `${API_BASE_URL}/api/products/${encodeURIComponent(slug)}`;
   const response = await fetch(url, {
-    method: 'GET',
+    method: "GET",
     headers: {
-      'Content-Type': 'application/json',
+      "Content-Type": "application/json",
     },
-    cache: 'no-store',
+    cache: "no-store",
   });
 
   if (!response.ok) {

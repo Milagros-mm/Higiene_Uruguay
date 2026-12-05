@@ -1,7 +1,9 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
+import React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ChevronLeft } from "lucide-react";
 
 export interface BreadcrumbItem {
   label: string;
@@ -13,24 +15,56 @@ interface BreadcrumbsProps {
   className?: string;
 }
 
-export function Breadcrumbs({ items, className = '' }: BreadcrumbsProps) {
+export function Breadcrumbs({ items, className = "" }: BreadcrumbsProps) {
+  const router = useRouter();
+  const previousItem = items.length >= 2 ? items[items.length - 2] : null;
+  const currentItem = items.length >= 1 ? items[items.length - 1] : null;
+
   return (
-    <nav aria-label="Ruta de navegación" className={`flex items-center text-xs sm:text-sm text-slate-500 ${className}`}>
-      <ol className="flex items-center flex-wrap gap-1.5 sm:gap-2">
+    <nav aria-label="Ruta de navegación" className={className}>
+      {/* Versión corta en celular: ‹ Volver */}
+      <div className="sm:hidden flex items-center justify-between gap-2">
+        {previousItem?.href ? (
+          <Link
+            href={previousItem.href}
+            className="inline-flex items-center gap-1 min-h-[44px] -ml-1.5 px-1.5 text-sm font-medium text-slate-600 hover:text-brand-cyan transition-colors"
+          >
+            <ChevronLeft className="w-4 h-4 shrink-0" />
+            <span>Volver</span>
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="inline-flex items-center gap-1 min-h-[44px] -ml-1.5 px-1.5 text-sm font-medium text-slate-600 hover:text-brand-cyan transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4 shrink-0" />
+            <span>Volver</span>
+          </button>
+        )}
+
+        {currentItem && (
+          <span className="text-xs font-semibold text-brand-cyan truncate max-w-[60%]">
+            {currentItem.label}
+          </span>
+        )}
+      </div>
+
+      {/* Versión completa en tablet y escritorio */}
+      <ol className="hidden sm:flex items-center flex-wrap gap-2 text-sm text-slate-500">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
-
           return (
-            <li key={index} className="flex items-center gap-1.5 sm:gap-2">
+            <li key={`${item.label}-${index}`} className="flex items-center gap-2">
               {item.href && !isLast ? (
                 <Link
                   href={item.href}
-                  className="text-slate-500 hover:text-brand-cyan hover:underline transition-colors focus:outline-none focus:ring-1 focus:ring-brand-cyan rounded-xs"
+                  className="text-slate-500 hover:text-brand-cyan hover:underline transition-colors rounded-xs"
                 >
                   {item.label}
                 </Link>
               ) : (
-                <span className={isLast ? 'text-brand-cyan font-semibold' : 'text-slate-600'}>
+                <span className={isLast ? "text-brand-cyan font-semibold" : "text-slate-600"}>
                   {item.label}
                 </span>
               )}

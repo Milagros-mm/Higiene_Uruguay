@@ -3,6 +3,7 @@
 import React, { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Search, Printer, MessageCircle, Trash2 } from "lucide-react";
+import { toSafeMailtoHref, toSafeTelHref } from "@/frontend/utils/safeUrl";
 import {
   useAdminCatalog,
   AdminPageHeader,
@@ -163,7 +164,14 @@ function PedidosContent() {
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="font-medium text-slate-900">{pedido.clienteNombre}</div>
-                        <div className="text-xs text-slate-500">{pedido.modalidadEntrega}</div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <span className="text-xs text-slate-500">{pedido.modalidadEntrega}</span>
+                          {pedido.items.some((i) => i.esSuelto) && (
+                            <span className="inline-flex px-1.5 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                              Con sueltos
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">
                         {money(pedido.total)}
@@ -173,6 +181,7 @@ function PedidosContent() {
                       </td>
                       <td className="py-3.5 px-4">
                         <PaymentBadge status={pedido.pagoEstado} />
+                        <div className="text-xs text-slate-500 mt-0.5">{pedido.metodoPago}</div>
                       </td>
                       <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                         <button
@@ -289,7 +298,7 @@ function PedidosContent() {
               <div className="flex justify-between py-1">
                 <span className="text-slate-500">Teléfono:</span>
                 <a
-                  href={`tel:${selectedOrder.clienteTelefono.replace(/\s+/g, "")}`}
+                  href={toSafeTelHref(selectedOrder.clienteTelefono)}
                   className="font-medium text-[#0f172a] hover:underline"
                 >
                   {selectedOrder.clienteTelefono}
@@ -299,7 +308,7 @@ function PedidosContent() {
                 <div className="flex justify-between py-1">
                   <span className="text-slate-500">Correo:</span>
                   <a
-                    href={`mailto:${selectedOrder.clienteEmail}`}
+                    href={toSafeMailtoHref(selectedOrder.clienteEmail)}
                     className="text-[#0f172a] hover:underline"
                   >
                     {selectedOrder.clienteEmail}
