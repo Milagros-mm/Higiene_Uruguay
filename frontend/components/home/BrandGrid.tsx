@@ -46,7 +46,7 @@ export function BrandGrid() {
           <div className="flex items-center gap-4 sm:gap-6 animate-scroll pause-hover py-2 pl-4 sm:pl-6">
             {infiniteBrands.map((brand, idx) => (
               <Link
-                key={`${brand.id}-${idx}`}
+                key={`${toSafeIdSegment(brand.id)}-${idx}`}
                 href={`/catalogo?marca=${toSafeIdSegment(brand.slug)}`}
                 className="group bg-slate-50 hover:bg-white px-5 py-3 rounded-xl border border-slate-200 hover:border-brand-cyan shadow-2xs hover:shadow-sm transition-all duration-200 flex items-center justify-center text-center h-20 min-w-[155px] sm:min-w-[180px] cursor-pointer shrink-0"
               >

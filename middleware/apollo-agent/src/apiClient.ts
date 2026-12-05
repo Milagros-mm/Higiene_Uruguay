@@ -77,9 +77,7 @@ export async function sendSyncBatch(
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const err = new Error(
-        `API respondió HTTP ${response.status}: ${JSON.stringify(data)}`,
-      ) as Error & { status?: number };
+      const err = new Error(`API respondió HTTP ${response.status}`) as Error & { status?: number };
       err.status = response.status;
       throw err;
     }

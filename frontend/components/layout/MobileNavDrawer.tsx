@@ -189,7 +189,7 @@ export function MobileNavDrawer({ isOpen, onClose, triggerRef }: MobileNavDrawer
                 if (!hasSubs) {
                   return (
                     <Link
-                      key={cat.id}
+                      key={toSafeIdSegment(cat.id)}
                       href={`/catalogo?rubro=${toSafeIdSegment(cat.slug)}`}
                       onClick={onClose}
                       className="min-h-[48px] px-4 flex items-center justify-between text-sm font-medium text-brand-blue hover:bg-slate-50 hover:text-brand-cyan transition-colors"

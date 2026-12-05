@@ -34,7 +34,7 @@ export default function MarcasPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
             {visibleBrands.map((brand) => (
               <Link
-                key={brand.id}
+                key={toSafeIdSegment(brand.id)}
                 href={`/catalogo?marca=${toSafeIdSegment(brand.slug)}`}
                 className="group bg-white border border-slate-200 hover:border-[#06b6d4] rounded-lg p-6 flex flex-col items-center justify-center min-h-[116px] text-center shadow-xs hover:shadow-sm transition-all"
               >

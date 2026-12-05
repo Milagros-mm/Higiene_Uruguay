@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { LayoutGrid, Award, Store, ChevronDown, ShoppingBag, Tags, X } from "lucide-react";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { getVisibleBrands, getVisibleCategoriesWithProducts } from "@/frontend/services/storeData";
+import { toSafeIdSegment } from "@/frontend/utils/safeUrl";
 
 type OpenMenu = null | "categorias" | "marcas";
 
@@ -214,7 +215,7 @@ export function QuickNav() {
               {categoriesWithSubs.map((cat) => (
                 <div key={cat.id} className="space-y-2">
                   <Link
-                    href={`/catalogo?rubro=${encodeURIComponent(cat.slug)}`}
+                    href={`/catalogo?rubro=${toSafeIdSegment(cat.slug)}`}
                     onClick={() => setOpenMenu(null)}
                     className="block text-sm font-bold text-brand-blue hover:text-brand-cyan transition-colors"
                   >
@@ -226,7 +227,7 @@ export function QuickNav() {
                       {cat.subcategories.map((sub) => (
                         <li key={sub.id}>
                           <Link
-                            href={`/catalogo?rubro=${encodeURIComponent(cat.slug)}&subrubro=${encodeURIComponent(sub.slug)}`}
+                            href={`/catalogo?rubro=${toSafeIdSegment(cat.slug)}&subrubro=${toSafeIdSegment(sub.slug)}`}
                             onClick={() => setOpenMenu(null)}
                             className="block text-sm text-slate-600 hover:text-brand-cyan transition-colors"
                           >
@@ -276,8 +277,8 @@ export function QuickNav() {
             <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-8 gap-y-3 pr-8">
               {visibleBrands.map((brand) => (
                 <Link
-                  key={brand.id}
-                  href={`/catalogo?marca=${encodeURIComponent(brand.slug)}`}
+                  key={toSafeIdSegment(brand.id)}
+                  href={`/catalogo?marca=${toSafeIdSegment(brand.slug)}`}
                   onClick={() => setOpenMenu(null)}
                   className="py-1.5 text-sm font-medium text-slate-700 hover:text-brand-cyan transition-colors"
                 >

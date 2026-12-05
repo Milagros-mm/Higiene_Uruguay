@@ -274,7 +274,7 @@ export default function AdminClientesPage() {
                 <div className="divide-y divide-slate-100">
                   {getCustomerOrders(selectedCustomer.id).map((ord) => (
                     <Link
-                      key={ord.id}
+                      key={toSafeIdSegment(ord.id)}
                       href={`/admin/pedidos?pedido=${toSafeIdSegment(ord.id)}`}
                       className="py-3 px-2 -mx-2 rounded-md hover:bg-slate-50 flex items-center justify-between gap-4 text-sm transition-colors"
                     >

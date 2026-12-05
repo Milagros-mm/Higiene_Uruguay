@@ -30,7 +30,7 @@ function signCloudinaryParams(params: Record<string, string | number>, apiSecret
     .map((key) => `${key}=${params[key]}`)
     .join("&");
 
-  return crypto.createHash("sha1").update(`${sortedQuery}${apiSecret}`).digest("hex");
+  return crypto.createHash("sha256").update(`${sortedQuery}${apiSecret}`).digest("hex");
 }
 
 export interface SignedUploadPayload {

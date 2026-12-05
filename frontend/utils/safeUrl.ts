@@ -2,6 +2,8 @@ const DEFAULT_IMAGE_FALLBACK = "/images/products/placeholder.svg";
 const SAFE_RELATIVE_PATH_REGEX = /^\/(?!\/)[a-zA-Z0-9._~:/?#[\]@!$&'()*+,;=%-]+$/;
 const SAFE_RASTER_DATA_URI_REGEX = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 const SAFE_EMAIL_REGEX = /^[^\s<>'"@]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+const SAFE_TEL_REGEX = /^\+?\d{3,20}$/;
+const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]{1,120}$/;
 
 /**
  * Validates external http/https URLs to prevent javascript:/data: injection in href attributes.
@@ -52,12 +54,15 @@ export function toSafeImageSrc(
 }
 
 /**
- * Builds a safe tel: href containing only digits and an optional leading +.
+ * Builds a safe tel: href after strict whitelist validation and URL encoding.
  */
 export function toSafeTelHref(raw?: string | null): string {
   if (!raw) return "#";
-  const cleaned = raw.trim().replace(/(?!^\+)[^\d]/g, "");
-  return cleaned ? `tel:${cleaned}` : "#";
+  const digits = raw.match(/\d+/g)?.join("") || "";
+  const prefix = raw.trim().startsWith("+") ? "+" : "";
+  const normalized = `${prefix}${digits}`;
+  if (!SAFE_TEL_REGEX.test(normalized)) return "#";
+  return `tel:${encodeURIComponent(normalized)}`;
 }
 
 /**
@@ -71,9 +76,12 @@ export function toSafeMailtoHref(raw?: string | null): string {
 }
 
 /**
- * Strips any character outside [a-zA-Z0-9_-] for safe internal route segments and query IDs.
+ * Strips any character outside [a-zA-Z0-9_-], validates against a strict allowlist,
+ * and URL-encodes the resulting identifier for safe internal routes.
  */
 export function toSafeIdSegment(raw?: string | null): string {
   if (!raw) return "";
-  return String(raw).replace(/[^a-zA-Z0-9_-]/g, "");
+  const cleaned = String(raw).replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!SAFE_ID_REGEX.test(cleaned)) return "";
+  return encodeURIComponent(cleaned);
 }
