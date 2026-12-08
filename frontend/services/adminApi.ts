@@ -1,10 +1,14 @@
 import type {
   AdminDiscount,
   AdminMarca,
+  AdminOrder,
+  AdminOrderItem,
   AdminProduct,
   AdminRubro,
   AdminSubrubro,
   AdminSyncLog,
+  OrderStatus,
+  PaymentStatus,
 } from "@/frontend/context/AdminCatalogContext";
 
 interface ApiCategoryItem {
@@ -185,13 +189,19 @@ export async function fetchAdminCatalogSnapshot(): Promise<{
   subrubros: AdminSubrubro[];
   marcas: AdminMarca[];
   productos: AdminProduct[];
+  descuentos: AdminDiscount[];
+  pedidos: AdminOrder[];
   syncLogs: AdminSyncLog[];
 }> {
-  const [catRes, subRes, brandRes, prodRes, logRes] = await Promise.all([
+  const [catRes, subRes, brandRes, prodRes, discountRes, orderRes, logRes] = await Promise.all([
     fetchJson<{ categories: ApiCategoryItem[] }>("/api/admin/categories"),
     fetchJson<{ subCategories: ApiSubCategoryItem[] }>("/api/admin/subcategories"),
     fetchJson<{ brands: ApiBrandItem[] }>("/api/admin/brands"),
     fetchJson<{ products: ApiProductItem[] }>("/api/admin/products?limit=500"),
+    fetchJson<{ discounts: ApiPublicDiscountItem[] }>("/api/admin/discounts").catch(() => ({
+      discounts: [],
+    })),
+    fetchJson<{ orders: ApiOrderItem[] }>("/api/admin/orders").catch(() => ({ orders: [] })),
     fetchJson<{ logs: ApiSyncLogItem[] }>("/api/sync/logs").catch(() => ({ logs: [] })),
   ]);
 
@@ -224,6 +234,8 @@ export async function fetchAdminCatalogSnapshot(): Promise<{
       cantidadProductos: b.productCount ?? 0,
     })),
     productos: prodRes.products.map(mapApiProductToAdmin),
+    descuentos: discountRes.discounts.map(mapApiDiscountToAdmin),
+    pedidos: orderRes.orders.map(mapApiOrderToAdmin),
     syncLogs: logRes.logs.map(mapApiSyncLogToAdmin),
   };
 }
@@ -238,6 +250,94 @@ interface ApiPublicDiscountItem {
   startsAt?: string | null;
   endsAt?: string | null;
   isActive: boolean;
+}
+
+interface ApiOrderItem {
+  id: string;
+  orderNumber?: string | null;
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string | null;
+  deliveryMode?: string | null;
+  deliveryAddress?: string | null;
+  notes?: string | null;
+  internalNote?: string | null;
+  bulkPreference?: string | null;
+  items: AdminOrderItem[];
+  subtotal?: number;
+  discountProducts?: number;
+  discountCart?: number;
+  total: number;
+  paymentMethod: string;
+  paymentStatus?: string | null;
+  status: string;
+  userId?: string | null;
+  createdAt: string;
+}
+
+function mapApiDiscountToAdmin(d: ApiPublicDiscountItem): AdminDiscount {
+  return {
+    id: d.id,
+    nombre: d.name,
+    aplicaA: d.targetType === "CATEGORY" ? "RUBRO" : "PRODUCTO",
+    targetId: d.targetId,
+    tipo: d.type === "FIXED_PRICE" ? "PRECIO_FIJO" : "PORCENTAJE",
+    valor: d.value,
+    fechaInicio: d.startsAt ? d.startsAt.slice(0, 10) : "",
+    fechaFin: d.endsAt ? d.endsAt.slice(0, 10) : "",
+    activo: d.isActive,
+  };
+}
+
+function mapDbOrderStatusToAdmin(status: string): OrderStatus {
+  if (status === "PENDIENTE" || status === "Pendiente") return "Pendiente";
+  if (
+    status === "Confirmado" ||
+    status === "En preparación" ||
+    status === "Listo para retirar o enviar" ||
+    status === "Entregado" ||
+    status === "Cancelado"
+  ) {
+    return status;
+  }
+  return "Pendiente";
+}
+
+function mapApiOrderToAdmin(order: ApiOrderItem): AdminOrder {
+  const created = new Date(order.createdAt);
+  const diasAtras = Number.isNaN(created.getTime())
+    ? 0
+    : Math.max(0, Math.floor((Date.now() - created.getTime()) / (24 * 60 * 60 * 1000)));
+
+  return {
+    id: order.id,
+    numero: order.orderNumber || order.id.slice(-6).toUpperCase(),
+    fecha: formatDateTime(order.createdAt),
+    diasAtras,
+    clienteId: order.userId || order.customerPhone,
+    clienteNombre: order.customerName,
+    clienteTelefono: order.customerPhone,
+    clienteEmail: order.customerEmail || undefined,
+    modalidadEntrega:
+      order.deliveryMode === "Envío a domicilio" ? "Envío a domicilio" : "Retiro en local",
+    direccionEntrega: order.deliveryAddress || undefined,
+    metodoPago: order.paymentMethod,
+    pagoEstado: order.paymentStatus === "Confirmado" ? "Confirmado" : "Pendiente",
+    notas: order.notes || undefined,
+    notaAjusteInterno: order.internalNote || undefined,
+    preferenciaSuelto:
+      order.bulkPreference === "Quitar del pedido"
+        ? "Quitar del pedido"
+        : order.bulkPreference === "Consultar reemplazo"
+          ? "Consultar reemplazo"
+          : undefined,
+    items: Array.isArray(order.items) ? order.items : [],
+    subtotal: order.subtotal ?? order.total,
+    descuentoProductos: order.discountProducts ?? 0,
+    descuentoCarrito: order.discountCart ?? 0,
+    total: order.total,
+    estado: mapDbOrderStatusToAdmin(order.status),
+  };
 }
 
 export async function fetchPublicCatalogSnapshot(): Promise<{
@@ -284,17 +384,7 @@ export async function fetchPublicCatalogSnapshot(): Promise<{
       cantidadProductos: b.productCount ?? 0,
     })),
     productos: res.products.map(mapApiProductToAdmin),
-    descuentos: (res.discounts || []).map((d) => ({
-      id: d.id,
-      nombre: d.name,
-      aplicaA: d.targetType === "CATEGORY" ? "RUBRO" : "PRODUCTO",
-      targetId: d.targetId,
-      tipo: d.type === "FIXED_PRICE" ? "PRECIO_FIJO" : "PORCENTAJE",
-      valor: d.value,
-      fechaInicio: d.startsAt ? d.startsAt.slice(0, 10) : "",
-      fechaFin: d.endsAt ? d.endsAt.slice(0, 10) : "",
-      activo: d.isActive,
-    })),
+    descuentos: (res.discounts || []).map(mapApiDiscountToAdmin),
   };
 }
 
@@ -520,6 +610,85 @@ export async function persistAdminProduct(
 
 export async function deactivateAdminProduct(id: string): Promise<void> {
   await fetchJson(`/api/admin/products/${id}`, { method: "DELETE" });
+}
+
+export async function persistAdminDiscount(
+  data: Omit<AdminDiscount, "id"> & { id?: string },
+): Promise<AdminDiscount> {
+  const payload = {
+    name: data.nombre.trim(),
+    targetType: data.aplicaA === "RUBRO" ? "CATEGORY" : "PRODUCT",
+    targetId: data.targetId,
+    type: data.tipo === "PRECIO_FIJO" ? "FIXED_PRICE" : "PERCENTAGE",
+    value: Number(data.valor) || 0,
+    startsAt: data.fechaInicio || null,
+    endsAt: data.fechaFin || null,
+    isActive: data.activo,
+  };
+
+  if (data.id) {
+    const res = await fetchJson<{ discount: ApiPublicDiscountItem }>(
+      `/api/admin/discounts/${data.id}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      },
+    );
+    return mapApiDiscountToAdmin(res.discount);
+  }
+
+  const res = await fetchJson<{ discount: ApiPublicDiscountItem }>("/api/admin/discounts", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return mapApiDiscountToAdmin(res.discount);
+}
+
+export async function patchAdminDiscountStatus(id: string, isActive: boolean): Promise<void> {
+  await fetchJson(`/api/admin/discounts/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ isActive }),
+  });
+}
+
+export async function removeAdminDiscount(id: string): Promise<void> {
+  await fetchJson(`/api/admin/discounts/${id}`, { method: "DELETE" });
+}
+
+export async function createStoreOrderApi(payload: {
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string;
+  deliveryMode: "Retiro en local" | "Envío a domicilio";
+  deliveryAddress?: string;
+  paymentMethod: string;
+  notes?: string;
+  bulkPreference?: "Consultar reemplazo" | "Quitar del pedido";
+  cartDiscount?: number;
+  shippingCost?: number;
+  items: Array<{ productId: string; quantity: number; presentation?: string }>;
+}): Promise<AdminOrder> {
+  const res = await fetchJson<{ order: ApiOrderItem }>("/api/orders", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return mapApiOrderToAdmin(res.order);
+}
+
+export async function patchAdminOrderApi(
+  id: string,
+  patch: {
+    status?: OrderStatus;
+    paymentStatus?: PaymentStatus;
+    internalNote?: string | null;
+    items?: AdminOrderItem[];
+  },
+): Promise<AdminOrder> {
+  const res = await fetchJson<{ order: ApiOrderItem }>(`/api/admin/orders/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+  return mapApiOrderToAdmin(res.order);
 }
 
 export async function uploadImageDirectlyToCloudinary(

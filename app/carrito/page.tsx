@@ -100,9 +100,12 @@ export default function CarritoCheckoutPage() {
   const [notes, setNotes] = useState("");
   const [saveGuestForNextTime, setSaveGuestForNextTime] = useState(true);
 
-  const [errors, setErrors] = useState<{ customerName?: string; phone?: string; address?: string }>(
-    {},
-  );
+  const [errors, setErrors] = useState<{
+    customerName?: string;
+    phone?: string;
+    address?: string;
+    submit?: string;
+  }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Estado de confirmación tras guardar el pedido
@@ -186,11 +189,12 @@ export default function CarritoCheckoutPage() {
 
   const finalTotal = subtotalAfterDiscounts + shippingCost;
 
-  const handleConfirmOrder = (e: React.FormEvent) => {
+  const handleConfirmOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting || confirmedOrder || items.length === 0) return;
 
-    const nextErrors: { customerName?: string; phone?: string; address?: string } = {};
+    const nextErrors: { customerName?: string; phone?: string; address?: string; submit?: string } =
+      {};
     if (!effectiveName.trim()) {
       nextErrors.customerName = "Ingresá tu nombre y apellido.";
     }
@@ -209,90 +213,102 @@ export default function CarritoCheckoutPage() {
     setErrors({});
     setIsSubmitting(true);
 
-    // Guardar datos de invitado para próxima compra si el cliente lo eligió
-    if (!sessionUser && saveGuestForNextTime) {
-      try {
-        localStorage.setItem(
-          GUEST_CHECKOUT_STORAGE_KEY,
-          JSON.stringify({
-            customerName: effectiveName.trim(),
-            phone: effectivePhone.trim(),
-            email: effectiveEmail.trim(),
-            address: address.trim(),
-            cornerStreet: cornerStreet.trim(),
-          }),
-        );
-      } catch {
-        // ignore storage errors
+    try {
+      // Guardar datos de invitado para próxima compra si el cliente lo eligió
+      if (!sessionUser && saveGuestForNextTime) {
+        try {
+          localStorage.setItem(
+            GUEST_CHECKOUT_STORAGE_KEY,
+            JSON.stringify({
+              customerName: effectiveName.trim(),
+              phone: effectivePhone.trim(),
+              email: effectiveEmail.trim(),
+              address: address.trim(),
+              cornerStreet: cornerStreet.trim(),
+            }),
+          );
+        } catch {
+          // ignore storage errors
+        }
       }
-    }
 
-    // 1. Guardar el pedido como "Pendiente" ANTES de abrir WhatsApp
-    const savedOrder = registerStoreOrder({
-      clienteNombre: effectiveName.trim(),
-      clienteTelefono: effectivePhone.trim(),
-      clienteEmail: effectiveEmail.trim() || undefined,
-      tieneCuenta: Boolean(sessionUser),
-      modalidadEntrega: deliveryType === "PICKUP" ? "Retiro en local" : "Envío a domicilio",
-      direccionEntrega:
-        deliveryType === "DELIVERY"
-          ? `${address.trim()}${cornerStreet.trim() ? ` (${cornerStreet.trim()})` : ""}`
-          : undefined,
-      metodoPago: selectedPaymentObj?.nombre || "Efectivo",
-      notas: notes.trim() || undefined,
-      preferenciaSuelto: hasInquiryItems ? bulkPreference : undefined,
-      items: items.map((item) => ({
-        productId: item.product.id,
-        nombre: item.product.name,
-        presentacion: item.selectedUnit || item.product.bulkPresentation,
-        cantidad: item.quantity,
-        precioUnitario: item.price,
-        descuentoAplicado:
-          item.product.originalPrice && item.product.originalPrice > item.price
-            ? (item.product.originalPrice - item.price) * item.quantity
+      // 1. Guardar el pedido como "Pendiente" ANTES de abrir WhatsApp
+      const savedOrder = await registerStoreOrder({
+        clienteNombre: effectiveName.trim(),
+        clienteTelefono: effectivePhone.trim(),
+        clienteEmail: effectiveEmail.trim() || undefined,
+        tieneCuenta: Boolean(sessionUser),
+        modalidadEntrega: deliveryType === "PICKUP" ? "Retiro en local" : "Envío a domicilio",
+        direccionEntrega:
+          deliveryType === "DELIVERY"
+            ? `${address.trim()}${cornerStreet.trim() ? ` (${cornerStreet.trim()})` : ""}`
             : undefined,
-        esSuelto: Boolean(item.product.isBulk),
-      })),
-      subtotal,
-      descuentoProductos: productDiscountTotal,
-      descuentoCarrito: promoProgress.discountAmount + transferDiscountAmount,
-      total: finalTotal,
-    });
+        metodoPago: selectedPaymentObj?.nombre || "Efectivo",
+        notas: notes.trim() || undefined,
+        preferenciaSuelto: hasInquiryItems ? bulkPreference : undefined,
+        items: items.map((item) => ({
+          productId: item.product.id,
+          nombre: item.product.name,
+          presentacion: item.selectedUnit || item.product.bulkPresentation,
+          cantidad: item.quantity,
+          precioUnitario: item.price,
+          descuentoAplicado:
+            item.product.originalPrice && item.product.originalPrice > item.price
+              ? (item.product.originalPrice - item.price) * item.quantity
+              : undefined,
+          esSuelto: Boolean(item.product.isBulk),
+        })),
+        subtotal,
+        descuentoProductos: productDiscountTotal,
+        descuentoCarrito: promoProgress.discountAmount + transferDiscountAmount,
+        costoEnvio: shippingCost,
+        total: finalTotal,
+      });
 
-    const checkoutData: CheckoutFormData = {
-      orderNumber: savedOrder.numero,
-      customerName: effectiveName.trim(),
-      phone: effectivePhone.trim(),
-      email: effectiveEmail.trim() || undefined,
-      deliveryType,
-      address: deliveryType === "DELIVERY" ? address.trim() : undefined,
-      cornerStreet: deliveryType === "DELIVERY" ? cornerStreet.trim() : undefined,
-      notes: notes.trim() || undefined,
-      bulkPreference: hasInquiryItems ? bulkPreference : undefined,
-      paymentMethod: isTransferSelected ? "TRANSFERENCIA" : "EFECTIVO",
-      paymentMethodLabel: selectedPaymentObj?.nombre,
-      productDiscountTotal,
-      spendDiscount: promoProgress.discountAmount,
-      transferDiscount: transferDiscountAmount,
-      transferDiscountPercent: isTransferSelected && transferPct > 0 ? transferPct : undefined,
-      shippingCost,
-      finalTotal,
-      storeAddress: storeConfig.direccion,
-      whatsappNumber: storeConfig.whatsapp,
-    };
+      const checkoutData: CheckoutFormData = {
+        orderNumber: savedOrder.numero,
+        customerName: effectiveName.trim(),
+        phone: effectivePhone.trim(),
+        email: effectiveEmail.trim() || undefined,
+        deliveryType,
+        address: deliveryType === "DELIVERY" ? address.trim() : undefined,
+        cornerStreet: deliveryType === "DELIVERY" ? cornerStreet.trim() : undefined,
+        notes: notes.trim() || undefined,
+        bulkPreference: hasInquiryItems ? bulkPreference : undefined,
+        paymentMethod: isTransferSelected ? "TRANSFERENCIA" : "EFECTIVO",
+        paymentMethodLabel: selectedPaymentObj?.nombre,
+        productDiscountTotal,
+        spendDiscount: promoProgress.discountAmount,
+        transferDiscount: transferDiscountAmount,
+        transferDiscountPercent: isTransferSelected && transferPct > 0 ? transferPct : undefined,
+        shippingCost,
+        finalTotal,
+        storeAddress: storeConfig.direccion,
+        whatsappNumber: storeConfig.whatsapp,
+      };
 
-    const whatsappMessage = buildWhatsAppOrderMessage(checkoutData, items, subtotal, false);
-    const whatsappUrl = getWhatsAppOrderUrl(checkoutData, items, subtotal);
+      const whatsappMessage = buildWhatsAppOrderMessage(checkoutData, items, subtotal, false);
+      const whatsappUrl = getWhatsAppOrderUrl(checkoutData, items, subtotal);
 
-    setConfirmedOrder({
-      orderNumber: savedOrder.numero,
-      whatsappUrl,
-      whatsappMessage,
-    });
-    clearCart();
+      setConfirmedOrder({
+        orderNumber: savedOrder.numero,
+        whatsappUrl,
+        whatsappMessage,
+      });
+      clearCart();
 
-    // 2. Abrir WhatsApp después de guardar el pedido
-    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+      // 2. Abrir WhatsApp después de guardar el pedido
+      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      setErrors({
+        submit:
+          error instanceof Error
+            ? error.message
+            : "No se pudo registrar el pedido. Intentá nuevamente.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleCopyMessage = async () => {
@@ -864,6 +880,12 @@ export default function CarritoCheckoutPage() {
                     </span>
                   </div>
                 </div>
+
+                {errors.submit && (
+                  <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-md px-3 py-2">
+                    {errors.submit}
+                  </p>
+                )}
 
                 <button
                   type="submit"

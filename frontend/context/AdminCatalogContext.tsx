@@ -13,19 +13,24 @@ import {
 import { DATA_SOURCE } from "@/frontend/services/storeData";
 import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 import {
+  createStoreOrderApi,
   deactivateAdminProduct,
   fetchAdminCatalogSnapshot,
   fetchPublicCatalogSnapshot,
   fetchSyncLogsSnapshot,
   patchAdminBrandStatus,
   patchAdminCategoryStatus,
+  patchAdminDiscountStatus,
+  patchAdminOrderApi,
   patchAdminSubCategoryStatus,
   persistAdminBrand,
   persistAdminCategory,
+  persistAdminDiscount,
   persistAdminProduct,
   persistAdminSubCategory,
   removeAdminBrand,
   removeAdminCategory,
+  removeAdminDiscount,
   removeAdminSubCategory,
 } from "@/frontend/services/adminApi";
 
@@ -329,8 +334,9 @@ interface AdminCatalogContextType {
     subtotal: number;
     descuentoProductos: number;
     descuentoCarrito: number;
+    costoEnvio?: number;
     total: number;
-  }) => AdminOrder;
+  }) => Promise<AdminOrder>;
   upsertStoreCustomer: (input: {
     nombre: string;
     telefono: string;
@@ -1255,6 +1261,8 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
             setSubrubros(snapshot.subrubros);
             setMarcas(snapshot.marcas);
             setProductos(snapshot.productos);
+            setDescuentos(snapshot.descuentos);
+            setPedidos(snapshot.pedidos);
             setSyncLogs(snapshot.syncLogs);
           } else {
             const publicSnapshot = await fetchPublicCatalogSnapshot();
@@ -1773,6 +1781,18 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
 
   // --- Descuentos ---
   const saveDescuento = async (data: Omit<AdminDiscount, "id"> & { id?: string }) => {
+    if (DATA_SOURCE === "api") {
+      const saved = await persistAdminDiscount(data);
+      if (data.id) {
+        setDescuentos((prev) => prev.map((d) => (d.id === data.id ? saved : d)));
+        showToast("Descuento guardado");
+      } else {
+        setDescuentos((prev) => [saved, ...prev]);
+        showToast("Descuento creado");
+      }
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 300));
     if (data.id) {
       setDescuentos((prev) => prev.map((d) => (d.id === data.id ? { ...data, id: data.id } : d)));
@@ -1784,11 +1804,29 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   };
 
   const toggleDescuentoStatus = (id: string) => {
-    setDescuentos((prev) => prev.map((d) => (d.id === id ? { ...d, activo: !d.activo } : d)));
+    const target = descuentos.find((d) => d.id === id);
+    if (!target) return;
+    const nextState = !target.activo;
+    setDescuentos((prev) => prev.map((d) => (d.id === id ? { ...d, activo: nextState } : d)));
+    if (DATA_SOURCE === "api") {
+      void patchAdminDiscountStatus(id, nextState).catch(() => {
+        setDescuentos((prev) =>
+          prev.map((d) => (d.id === id ? { ...d, activo: target.activo } : d)),
+        );
+        showToast("No se pudo actualizar el estado del descuento", "warning");
+      });
+    }
     showToast("Estado del descuento actualizado", "info");
   };
 
   const deleteDescuento = async (id: string) => {
+    if (DATA_SOURCE === "api") {
+      await removeAdminDiscount(id);
+      setDescuentos((prev) => prev.filter((d) => d.id !== id));
+      showToast("Descuento eliminado", "warning");
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 250));
     const previous = [...descuentos];
     setDescuentos((prev) => prev.filter((d) => d.id !== id));
@@ -1797,12 +1835,30 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
 
   // --- Pedidos y Consultas ---
   const updatePedidoStatus = (id: string, estado: OrderStatus) => {
+    const previous = pedidos.find((o) => o.id === id);
     setPedidos((prev) => prev.map((o) => (o.id === id ? { ...o, estado } : o)));
+    if (DATA_SOURCE === "api") {
+      void patchAdminOrderApi(id, { status: estado }).catch(() => {
+        if (previous) {
+          setPedidos((prev) => prev.map((o) => (o.id === id ? previous : o)));
+        }
+        showToast("No se pudo actualizar el estado del pedido", "warning");
+      });
+    }
     showToast(`Estado del pedido actualizado a "${estado}"`);
   };
 
   const updatePedidoPagoStatus = (id: string, pagoEstado: PaymentStatus) => {
+    const previous = pedidos.find((o) => o.id === id);
     setPedidos((prev) => prev.map((o) => (o.id === id ? { ...o, pagoEstado } : o)));
+    if (DATA_SOURCE === "api") {
+      void patchAdminOrderApi(id, { paymentStatus: pagoEstado }).catch(() => {
+        if (previous) {
+          setPedidos((prev) => prev.map((o) => (o.id === id ? previous : o)));
+        }
+        showToast("No se pudo actualizar el estado del pago", "warning");
+      });
+    }
     showToast(`Pago marcado como "${pagoEstado}"`);
   };
 
@@ -1811,6 +1867,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     items: AdminOrderItem[],
     notaAjusteInterno: string,
   ) => {
+    const previous = pedidos.find((o) => o.id === id);
     setPedidos((prev) =>
       prev.map((o) => {
         if (o.id !== id) return o;
@@ -1833,6 +1890,18 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         };
       }),
     );
+    if (DATA_SOURCE === "api") {
+      void patchAdminOrderApi(id, { items, internalNote: notaAjusteInterno })
+        .then((saved) => {
+          setPedidos((prev) => prev.map((o) => (o.id === id ? saved : o)));
+        })
+        .catch(() => {
+          if (previous) {
+            setPedidos((prev) => prev.map((o) => (o.id === id ? previous : o)));
+          }
+          showToast("No se pudo guardar el ajuste del pedido", "warning");
+        });
+    }
     showToast("Pedido actualizado correctamente");
   };
 
@@ -1930,7 +1999,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     return created;
   };
 
-  const registerStoreOrder: AdminCatalogContextType["registerStoreOrder"] = (input) => {
+  const registerStoreOrder: AdminCatalogContextType["registerStoreOrder"] = async (input) => {
     const customer = upsertStoreCustomer({
       nombre: input.clienteNombre,
       telefono: input.clienteTelefono,
@@ -1941,6 +2010,28 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
       cuit: input.cuit,
       tieneCuenta: input.tieneCuenta,
     });
+
+    if (DATA_SOURCE === "api") {
+      const savedOrder = await createStoreOrderApi({
+        customerName: input.clienteNombre,
+        customerPhone: input.clienteTelefono,
+        customerEmail: input.clienteEmail,
+        deliveryMode: input.modalidadEntrega,
+        deliveryAddress: input.direccionEntrega,
+        paymentMethod: input.metodoPago,
+        notes: input.notas,
+        bulkPreference: input.preferenciaSuelto,
+        cartDiscount: input.descuentoCarrito,
+        shippingCost: input.costoEnvio ?? 0,
+        items: input.items.map((item) => ({
+          productId: item.productId,
+          quantity: item.cantidad,
+          presentation: item.presentacion,
+        })),
+      });
+      setPedidos((prev) => [savedOrder, ...prev]);
+      return savedOrder;
+    }
 
     const maxNum = pedidos.reduce((acc, p) => {
       const parsed = Number.parseInt(p.numero, 10);

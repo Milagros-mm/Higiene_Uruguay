@@ -204,34 +204,44 @@ model ProductImage {
 // =========================================================================
 
 model Order {
-  id              String       @id @default(cuid()) // Número o código único del pedido
-  
-  // --- Datos de Contacto y Entrega ---
-  customerName    String                            // Nombre y apellido de quien compra
-  customerPhone   String                            // Teléfono / WhatsApp del cliente
-  deliveryAddress String?                           // Dirección de entrega o "Retiro en local"
-  notes           String?                           // Observaciones (ej: "Llamar antes de ir")
-  
-  // --- Contenido del Pedido y Total ---
-  items           Json                              // Copia exacta del carrito al comprar (productos, precio, cant)
-  total           Float                             // Importe total final a abonar
-  
-  // --- Pago y Estados ---
-  paymentMethod   String       @default("TRANSFERENCIA") // "TRANSFERENCIA" o "EFECTIVO"
-  bankAccountId   String?                           // Cuenta bancaria asignada para la transferencia
-  bankAccount     BankAccount? @relation(fields: [bankAccountId], references: [id])
-  couponId        String?                           // Cupón de descuento aplicado (si usó uno)
-  coupon          Coupon?      @relation(fields: [couponId], references: [id])
-  status          String       @default("PENDIENTE") // "PENDIENTE", "PAGADO", "ENTREGADO", "CANCELADO"
-  
-  // --- Usuario (Opcional, permite comprar como invitado sin cuenta) ---
-  userId          String?
-  user            User?        @relation(fields: [userId], references: [id])
+  id               String       @id @default(cuid()) // ID único interno del pedido
+  orderNumber      String?      @unique              // Número legible de pedido (ej: "1046")
 
-  createdAt       DateTime     @default(now())      // Fecha y hora en que se creó el pedido
-  updatedAt       DateTime     @updatedAt
+  // --- Datos de Contacto y Entrega ---
+  customerName     String                            // Nombre y apellido de quien compra
+  customerPhone    String                            // Teléfono / WhatsApp del cliente
+  customerEmail    String?                           // Email opcional del cliente
+  deliveryMode     String       @default("Retiro en local") // "Retiro en local" | "Envío a domicilio"
+  deliveryAddress  String?                           // Dirección de entrega
+  notes            String?                           // Observaciones (ej: "Llamar antes de ir")
+  internalNote     String?      @db.Text             // Nota de ajuste interno del admin
+  bulkPreference   String?                           // Preferencia ante faltante de sueltos
+
+  // --- Contenido del Pedido y Totales ---
+  items            Json                              // Copia exacta del carrito al comprar
+  subtotal         Float        @default(0)          // Subtotal bruto de ítems
+  discountProducts Float        @default(0)          // Descuentos aplicados por producto/rubro
+  discountCart     Float        @default(0)          // Descuentos de carrito y transferencia
+  total            Float                             // Importe total final a abonar
+
+  // --- Pago y Estados ---
+  paymentMethod    String       @default("TRANSFERENCIA") // Método de pago seleccionado
+  paymentStatus    String       @default("Pendiente")     // "Pendiente" | "Confirmado"
+  bankAccountId    String?                           // Cuenta bancaria asignada
+  bankAccount      BankAccount? @relation(fields: [bankAccountId], references: [id])
+  couponId         String?                           // Cupón de descuento aplicado
+  coupon           Coupon?      @relation(fields: [couponId], references: [id])
+  status           String       @default("PENDIENTE") // "PENDIENTE", "Confirmado", "En preparación", etc.
+
+  // --- Usuario (Opcional, permite comprar como invitado sin cuenta) ---
+  userId           String?
+  user             User?        @relation(fields: [userId], references: [id])
+
+  createdAt        DateTime     @default(now())      // Fecha y hora en que se creó el pedido
+  updatedAt        DateTime     @updatedAt
 
   @@index([status])
+  @@index([createdAt])
 }
 
 // =========================================================================
