@@ -45,8 +45,8 @@ function RegisterFormContent() {
       return;
     }
 
-    if (formData.password.length < 6) {
-      setErrorMessage("La contraseña debe tener al menos 6 caracteres.");
+    if (formData.password.length < 8) {
+      setErrorMessage("La contraseña debe tener al menos 8 caracteres.");
       return;
     }
 
@@ -196,8 +196,10 @@ function RegisterFormContent() {
               name="password"
               type={showPassword ? "text" : "password"}
               required
+              minLength={8}
               value={formData.password}
               onChange={handleChange}
+              placeholder="Mínimo 8 caracteres"
               className="w-full h-12 pl-4 pr-11 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm placeholder:text-slate-400 focus:outline-none focus:border-brand-cyan focus:ring-2 focus:ring-brand-cyan/20 transition-all"
             />
             <button

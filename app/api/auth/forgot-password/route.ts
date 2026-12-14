@@ -1,37 +1,84 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/backend/db/prisma";
+import {
+  issueOtpCode,
+  OTP_PURPOSE_PASSWORD_RESET,
+  OTP_TTL_MINUTES,
+} from "@/backend/auth/otpService";
+import { sendOtpEmail } from "@/backend/auth/otpMailer";
+import { AUTH_RATE_LIMITS, checkRateLimit, getClientIp } from "@/backend/auth/rateLimit";
+
+const forgotPasswordSchema = z.object({
+  email: z.string().trim().email("Por favor, ingresá un correo electrónico válido."),
+});
+
+const GENERIC_SUCCESS_MESSAGE =
+  "Si el correo está registrado, te enviamos un código de 6 dígitos que vence en 10 minutos.";
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const email = body?.email;
+    const clientIp = getClientIp(req);
+    const ipLimit = await checkRateLimit(
+      `auth:otp-request:ip:${clientIp}`,
+      AUTH_RATE_LIMITS.otpRequestByIp,
+    );
 
-    if (!email || typeof email !== "string") {
+    if (!ipLimit.allowed) {
       return NextResponse.json(
-        { error: "Por favor, ingresá un correo electrónico válido." },
+        { error: "Demasiadas solicitudes. Esperá unos minutos antes de pedir otro código." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(ipLimit.retryAfterSeconds) },
+        },
+      );
+    }
+
+    const body = await req.json();
+    const parsed = forgotPasswordSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Ingresá un correo electrónico válido." },
         { status: 400 },
       );
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = parsed.data.email.toLowerCase().trim();
 
-    // Consultar si el correo existe en la base de datos
-    const user = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
-    });
+    const emailLimit = await checkRateLimit(
+      `auth:otp-request:email:${normalizedEmail}`,
+      AUTH_RATE_LIMITS.otpRequestByEmail,
+    );
 
-    if (!user) {
+    if (!emailLimit.allowed) {
       return NextResponse.json(
-        { error: "No encontramos ninguna cuenta registrada con este correo electrónico." },
-        { status: 404 },
+        { error: "Ya enviamos varios códigos recientemente. Esperá unos minutos." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(emailLimit.retryAfterSeconds) },
+        },
       );
     }
 
-    // Aquí se generaría el token temporal y el envío del correo electrónico.
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true, email: true },
+    });
+
+    // Never reveal whether the email exists (prevents user enumeration).
+    if (user?.email) {
+      const { code } = await issueOtpCode(normalizedEmail, OTP_PURPOSE_PASSWORD_RESET);
+      await sendOtpEmail({
+        to: user.email,
+        code,
+        expiresMinutes: OTP_TTL_MINUTES,
+      });
+    }
+
     return NextResponse.json({
       success: true,
-      message:
-        "Te enviamos un correo electrónico con las instrucciones para restablecer tu contraseña.",
+      message: GENERIC_SUCCESS_MESSAGE,
     });
   } catch (error) {
     console.error("Error en recuperación de contraseña:", error);

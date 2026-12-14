@@ -64,6 +64,29 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
+model OtpCode {
+  id          String    @id @default(cuid())
+  email       String
+  purpose     String    @default("PASSWORD_RESET")
+  codeHash    String
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  lockedAt    DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([email, purpose, createdAt])
+}
+
+model RateLimitBucket {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
 // =========================================================================
 // 2. CATÁLOGO: RUBROS, SUBRUBROS Y MARCAS (Administrados en el E-commerce)
 // =========================================================================
