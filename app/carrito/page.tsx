@@ -101,7 +101,7 @@ export default function CarritoCheckoutPage() {
     "Consultar reemplazo",
   );
   const [notes, setNotes] = useState("");
-  const [saveGuestForNextTime, setSaveGuestForNextTime] = useState(true);
+  const [saveGuestForNextTime, setSaveGuestForNextTime] = useState(false);
 
   const [errors, setErrors] = useState<{
     customerName?: string;
@@ -169,6 +169,10 @@ export default function CarritoCheckoutPage() {
     freeShippingThreshold > 0
       ? Math.min(100, Math.round((discountedSubtotal / freeShippingThreshold) * 100))
       : 0;
+  const sameProgressThreshold =
+    promoProgress.isActive &&
+    freeShippingThreshold > 0 &&
+    promoProgress.threshold === freeShippingThreshold;
 
   const shippingCost =
     deliveryType === "DELIVERY" && storeConfig.envioDomicilioHabilitado
@@ -425,7 +429,8 @@ export default function CarritoCheckoutPage() {
                 <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
                   <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
                     <h2 className="text-sm font-semibold text-[#0f172a]">
-                      Productos ({totalItems})
+                      Productos ({items.length} {items.length === 1 ? "ítem" : "ítems"} ·{" "}
+                      {totalItems} {totalItems === 1 ? "unidad" : "unidades"})
                     </h2>
                     <Link
                       href="/catalogo"
@@ -435,16 +440,15 @@ export default function CarritoCheckoutPage() {
                     </Link>
                   </div>
 
-                  {/* Barras de progreso: Promoción del carrito y Envío gratis */}
+                  {/* Barra de progreso unificada si comparten umbral, o separadas si difieren */}
                   {(promoProgress.isActive || freeShippingThreshold > 0) && (
                     <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 space-y-2.5">
-                      {promoProgress.isActive && (
+                      {sameProgressThreshold ? (
                         <div>
                           <div className="flex items-center justify-between text-xs mb-1">
                             {promoProgress.isReached ? (
                               <span className="font-semibold text-emerald-700">
-                                Alcanzaste {promoProgress.discountPercent}% OFF de promoción del
-                                carrito
+                                ¡Alcanzaste {promoProgress.discountPercent}% OFF + envío gratis!
                               </span>
                             ) : (
                               <span className="text-slate-600">
@@ -452,7 +456,7 @@ export default function CarritoCheckoutPage() {
                                 <strong className="text-[#0f172a]">
                                   {money(promoProgress.remaining)}
                                 </strong>{" "}
-                                para {promoProgress.discountPercent}% OFF
+                                para {promoProgress.discountPercent}% OFF y envío gratis
                               </span>
                             )}
                             <span className="text-[11px] font-semibold text-slate-500">
@@ -461,40 +465,74 @@ export default function CarritoCheckoutPage() {
                           </div>
                           <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
                             <div
-                              className="bg-[#06b6d4] h-1.5 rounded-full transition-all"
+                              className={`h-1.5 rounded-full transition-all ${
+                                promoProgress.isReached ? "bg-emerald-500" : "bg-[#06b6d4]"
+                              }`}
                               style={{ width: `${promoProgress.percentage}%` }}
                             />
                           </div>
                         </div>
-                      )}
+                      ) : (
+                        <>
+                          {promoProgress.isActive && (
+                            <div>
+                              <div className="flex items-center justify-between text-xs mb-1">
+                                {promoProgress.isReached ? (
+                                  <span className="font-semibold text-emerald-700">
+                                    Alcanzaste {promoProgress.discountPercent}% OFF de promoción del
+                                    carrito
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-600">
+                                    Te faltan{" "}
+                                    <strong className="text-[#0f172a]">
+                                      {money(promoProgress.remaining)}
+                                    </strong>{" "}
+                                    para {promoProgress.discountPercent}% OFF
+                                  </span>
+                                )}
+                                <span className="text-[11px] font-semibold text-slate-500">
+                                  {promoProgress.percentage}%
+                                </span>
+                              </div>
+                              <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                                <div
+                                  className="bg-[#06b6d4] h-1.5 rounded-full transition-all"
+                                  style={{ width: `${promoProgress.percentage}%` }}
+                                />
+                              </div>
+                            </div>
+                          )}
 
-                      {freeShippingThreshold > 0 && (
-                        <div>
-                          <div className="flex items-center justify-between text-xs mb-1">
-                            {qualifiesFreeShipping ? (
-                              <span className="font-semibold text-emerald-700">
-                                Tenés envío gratis en este pedido
-                              </span>
-                            ) : (
-                              <span className="text-slate-600">
-                                Te faltan{" "}
-                                <strong className="text-[#0f172a]">
-                                  {money(shippingRemaining)}
-                                </strong>{" "}
-                                para envío gratis
-                              </span>
-                            )}
-                            <span className="text-[11px] font-semibold text-slate-500">
-                              {shippingPct}%
-                            </span>
-                          </div>
-                          <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                            <div
-                              className="bg-emerald-500 h-1.5 rounded-full transition-all"
-                              style={{ width: `${shippingPct}%` }}
-                            />
-                          </div>
-                        </div>
+                          {freeShippingThreshold > 0 && (
+                            <div>
+                              <div className="flex items-center justify-between text-xs mb-1">
+                                {qualifiesFreeShipping ? (
+                                  <span className="font-semibold text-emerald-700">
+                                    Tenés envío gratis en este pedido
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-600">
+                                    Te faltan{" "}
+                                    <strong className="text-[#0f172a]">
+                                      {money(shippingRemaining)}
+                                    </strong>{" "}
+                                    para envío gratis
+                                  </span>
+                                )}
+                                <span className="text-[11px] font-semibold text-slate-500">
+                                  {shippingPct}%
+                                </span>
+                              </div>
+                              <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                                <div
+                                  className="bg-emerald-500 h-1.5 rounded-full transition-all"
+                                  style={{ width: `${shippingPct}%` }}
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   )}
@@ -521,11 +559,14 @@ export default function CarritoCheckoutPage() {
                           <div className="text-sm font-semibold text-[#0f172a] leading-snug">
                             {item.product.name}
                           </div>
-                          {(item.selectedUnit || item.product.bulkPresentation) && (
+                          {(item.product.bulkPresentation || item.selectedUnit) && (
                             <div className="text-xs text-slate-500">
-                              {item.selectedUnit || item.product.bulkPresentation}
+                              {item.product.bulkPresentation || item.selectedUnit}
                             </div>
                           )}
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            {money(item.price)} c/u
+                          </div>
                           {item.product.isBulk && (
                             <div className="text-[11px] font-medium text-amber-800 mt-0.5">
                               Suelto · confirmar disponibilidad
@@ -783,6 +824,16 @@ export default function CarritoCheckoutPage() {
                     })}
                   </div>
 
+                  {isTransferSelected &&
+                    transferPct > 0 &&
+                    transferDiscountAmount === 0 &&
+                    promoConfig.stackWithProductDiscounts === false && (
+                      <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                        El {transferPct}% OFF por transferencia aplica sobre productos sin oferta
+                        previa (no se acumula con descuentos ya aplicados).
+                      </p>
+                    )}
+
                   {hasInquiryItems && (
                     <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 space-y-2">
                       <div className="flex items-start gap-2 text-xs text-amber-900">
@@ -855,11 +906,20 @@ export default function CarritoCheckoutPage() {
                     </div>
                   )}
 
-                  {transferDiscountAmount > 0 && (
+                  {transferDiscountAmount > 0 ? (
                     <div className="flex justify-between text-emerald-700">
                       <span>Descuento por transferencia ({transferPct}%)</span>
                       <span>-{money(transferDiscountAmount)}</span>
                     </div>
+                  ) : (
+                    isTransferSelected &&
+                    transferPct > 0 &&
+                    promoConfig.stackWithProductDiscounts === false && (
+                      <div className="flex justify-between text-xs text-slate-500">
+                        <span>Transferencia ({transferPct}%)</span>
+                        <span>No acumulable con ofertas</span>
+                      </div>
+                    )
                   )}
 
                   <div className="flex justify-between text-slate-600">

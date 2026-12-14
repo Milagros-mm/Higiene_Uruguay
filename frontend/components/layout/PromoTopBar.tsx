@@ -7,6 +7,7 @@ import { useCart } from "@/frontend/context/CartContext";
 import { money } from "@/frontend/utils/store";
 
 const ROTATION_INTERVAL_MS = 5000;
+const FADE_TRANSITION_MS = 280;
 
 export function PromoTopBar() {
   const { storeConfig } = useAdminCatalog();
@@ -45,15 +46,20 @@ export function PromoTopBar() {
 
   useEffect(() => {
     if (messages.length <= 1) return;
+    let swapTimeout: ReturnType<typeof setTimeout> | undefined;
+
     const timer = setInterval(() => {
       setVisible(false);
-      setTimeout(() => {
+      swapTimeout = setTimeout(() => {
         setActiveIndex((prev) => (prev + 1) % messages.length);
         setVisible(true);
-      }, 280);
+      }, FADE_TRANSITION_MS);
     }, ROTATION_INTERVAL_MS);
 
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (swapTimeout) clearTimeout(swapTimeout);
+    };
   }, [messages.length]);
 
   if (messages.length === 0) return null;
@@ -61,10 +67,10 @@ export function PromoTopBar() {
   const currentMessage = messages[activeIndex % messages.length];
 
   return (
-    <div className="bg-brand-cyan text-white py-1.5 md:py-2 px-4 text-center text-xs md:text-sm font-semibold flex items-center justify-center gap-2 tracking-normal">
+    <div className="bg-brand-cyan text-white h-9 sm:h-10 px-4 text-center text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 tracking-normal overflow-hidden">
       <Truck className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
       <span
-        className={`transition-opacity duration-300 leading-tight ${
+        className={`transition-opacity duration-300 leading-none truncate max-w-full ${
           visible ? "opacity-100" : "opacity-0"
         }`}
       >

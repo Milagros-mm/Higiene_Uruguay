@@ -389,9 +389,9 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full h-11 px-4 rounded-full font-bold text-xs uppercase tracking-wider text-emerald-800 bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-300 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full h-11 px-4 rounded-full font-bold text-xs uppercase tracking-wider text-emerald-800 bg-white hover:bg-emerald-50 border-2 border-emerald-600 flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <MessageCircle className="w-4 h-4 text-emerald-600" />
+                  <MessageCircle className="w-4 h-4 text-emerald-700" />
                   <span>{LABELS.whatsappInquiry}</span>
                 </a>
               </div>
