@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCart } from "@/frontend/context/CartContext";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { money } from "@/frontend/utils/store";
+import { DEFAULT_PRODUCT_PLACEHOLDER, sanitizeImageUrl } from "@/frontend/services/storeData";
 import {
   X,
   ShoppingBag,
@@ -25,7 +26,8 @@ export function CartDrawer() {
     isOpen,
     closeCart,
     totalItems,
-    subtotal,
+    grossSubtotal,
+    productDiscountTotal,
     discountedSubtotal,
     promoProgress,
     updateQuantity,
@@ -242,9 +244,12 @@ export function CartDrawer() {
                     >
                       {/* Miniatura de la imagen */}
                       <div className="relative w-18 h-18 rounded-xl bg-slate-50 shrink-0 overflow-hidden border border-slate-100 flex items-center justify-center p-1">
-                        {item.product.images && item.product.images[0] ? (
+                        {sanitizeImageUrl(item.product.images?.[0]) ? (
                           <Image
-                            src={item.product.images[0]}
+                            src={
+                              sanitizeImageUrl(item.product.images?.[0]) ||
+                              DEFAULT_PRODUCT_PLACEHOLDER
+                            }
                             alt={item.product.name}
                             fill
                             sizes="72px"
@@ -366,9 +371,18 @@ export function CartDrawer() {
               {/* Desglose de totales */}
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-xs text-slate-500">
-                  <span>Subtotal ({totalItems} productos):</span>
-                  <span className="font-semibold text-slate-700">{money(subtotal)}</span>
+                  <span>
+                    Subtotal ({totalItems} {totalItems === 1 ? "unidad" : "unidades"}):
+                  </span>
+                  <span className="font-semibold text-slate-700">{money(grossSubtotal)}</span>
                 </div>
+
+                {productDiscountTotal > 0 && (
+                  <div className="flex items-center justify-between text-xs font-semibold text-emerald-600">
+                    <span>Descuento en productos:</span>
+                    <span>-{money(productDiscountTotal)}</span>
+                  </div>
+                )}
 
                 {promoProgress.isReached && promoProgress.discountAmount > 0 && (
                   <div className="flex items-center justify-between text-xs font-bold text-emerald-600">

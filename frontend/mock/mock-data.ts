@@ -59,7 +59,7 @@ export const allProducts: Product[] = [
       "Piscinas de lona, hormigón o fibra, sanitarios, pisos de cemento, veredas y desagües.",
     yieldInfo: "Rinde hasta 50 baldes de limpieza profunda o 200.000 litros de agua tratada.",
     precautions:
-      "Usar guantes y protección ocular. No mezclar nunca con amoníaco, detergentes ácidos ni lavandinas.",
+      "Usar guantes y protección ocular. No mezclar nunca con amoníaco, detergentes ácidos ni otros productos de limpieza u otras lavandinas de distinta concentración.",
     bulkPresentation: "Bidón 10 Litros",
   },
   {
