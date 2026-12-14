@@ -665,7 +665,7 @@ const INITIAL_DESCUENTOS: AdminDiscount[] = [
     tipo: "PRECIO_FIJO",
     valor: 3500,
     fechaInicio: "2026-11-10",
-    fechaFin: "2026-11-30",
+    fechaFin: "2026-12-31",
     activo: true,
   },
 ];

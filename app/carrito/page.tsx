@@ -32,7 +32,8 @@ import {
   getWhatsAppOrderUrl,
   GUEST_CHECKOUT_STORAGE_KEY,
 } from "@/frontend/utils/store";
-import { DEFAULT_PRODUCT_PLACEHOLDER } from "@/frontend/services/storeData";
+import { DEFAULT_PRODUCT_PLACEHOLDER, sanitizeImageUrl } from "@/frontend/services/storeData";
+import { computeCartTotals } from "@/frontend/utils/cartTotals";
 import type { CheckoutFormData } from "@/types";
 
 interface SavedGuestData {
@@ -58,6 +59,8 @@ export default function CarritoCheckoutPage() {
   const {
     items,
     totalItems,
+    grossSubtotal,
+    productDiscountTotal,
     subtotal,
     discountedSubtotal,
     promoProgress,
@@ -123,18 +126,7 @@ export default function CarritoCheckoutPage() {
   const effectivePhone = phone || sessionUser?.phone || "";
   const effectiveEmail = email || sessionUser?.email || "";
 
-  // Cálculos de descuentos, envío y transferencia
-  const productDiscountTotal = useMemo(
-    () =>
-      items.reduce((acc, item) => {
-        if (item.product.originalPrice && item.product.originalPrice > item.price) {
-          return acc + (item.product.originalPrice - item.price) * item.quantity;
-        }
-        return acc;
-      }, 0),
-    [items],
-  );
-
+  // Cálculos de descuentos, envío y transferencia (usando fuente única computeCartTotals)
   const selectedPaymentObj =
     enabledPaymentMethods.find((m) => m.id === paymentMethodId) || enabledPaymentMethods[0];
   const isTransferSelected = selectedPaymentObj?.id === "transferencia";
@@ -166,8 +158,6 @@ export default function CarritoCheckoutPage() {
     discountedSubtotal,
   ]);
 
-  const subtotalAfterDiscounts = Math.max(0, discountedSubtotal - transferDiscountAmount);
-
   const freeShippingThreshold =
     storeConfig.envioDomicilioHabilitado && storeConfig.envioGratisDesde > 0
       ? storeConfig.envioGratisDesde
@@ -187,7 +177,17 @@ export default function CarritoCheckoutPage() {
         : storeConfig.costoEnvioBase || 0
       : 0;
 
-  const finalTotal = subtotalAfterDiscounts + shippingCost;
+  const cartTotals = useMemo(
+    () =>
+      computeCartTotals(items, {
+        promoDiscount: promoProgress.discountAmount,
+        transferDiscount: transferDiscountAmount,
+        shippingCost,
+      }),
+    [items, promoProgress.discountAmount, transferDiscountAmount, shippingCost],
+  );
+
+  const finalTotal = cartTotals.finalTotal;
 
   const handleConfirmOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -509,7 +509,7 @@ export default function CarritoCheckoutPage() {
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={toSafeImageSrc(
-                              item.product.images?.[0],
+                              sanitizeImageUrl(item.product.images?.[0]),
                               DEFAULT_PRODUCT_PLACEHOLDER,
                             )}
                             alt={item.product.name}
@@ -838,7 +838,7 @@ export default function CarritoCheckoutPage() {
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between text-slate-600">
                     <span>Subtotal</span>
-                    <span>{money(subtotal)}</span>
+                    <span>{money(grossSubtotal)}</span>
                   </div>
 
                   {productDiscountTotal > 0 && (

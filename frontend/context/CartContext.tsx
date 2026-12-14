@@ -7,8 +7,20 @@ import {
   getStoredPromotionConfig,
   DEFAULT_PROMOTION_CONFIG,
 } from "@/frontend/utils/store";
+import {
+  DATA_SOURCE,
+  DEFAULT_PRODUCT_PLACEHOLDER,
+  sanitizeImageUrl,
+} from "@/frontend/services/storeData";
+import { allProducts } from "@/frontend/mock/mock-data";
+import {
+  CatalogPriceSnapshot,
+  computeCartTotals,
+  reconcileCartItems,
+} from "@/frontend/utils/cartTotals";
 
 const CART_STORAGE_KEY = "higiene_uruguay_cart";
+const CART_CATALOG_FETCH_TIMEOUT_MS = 5000;
 
 export interface PromoProgressInfo {
   threshold: number;
@@ -27,6 +39,8 @@ interface CartContextType {
   isOpen: boolean;
   isLoaded: boolean;
   totalItems: number;
+  grossSubtotal: number;
+  productDiscountTotal: number;
   subtotal: number;
   discountedSubtotal: number;
   hasInquiryItems: boolean;
@@ -63,9 +77,79 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setPromoConfig(getStoredPromotionConfig());
   }, []);
 
-  // 1. Cargar carrito y promoConfig desde localStorage al montar en cliente
+  // 1. Cargar carrito y promoConfig desde localStorage al montar en cliente y revalidar precios/imágenes
   useEffect(() => {
     let cancelled = false;
+
+    const reconcileStoredCart = async (parsedItems: CartItem[]) => {
+      // Sanitize images and reconcile against mock catalog immediately as baseline.
+      const localSnapshots: CatalogPriceSnapshot[] = allProducts.map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        name: p.name,
+        price: p.price,
+        originalPrice: p.originalPrice,
+        images: p.images,
+        bulkPresentation: p.bulkPresentation,
+      }));
+
+      if (DATA_SOURCE !== "api") {
+        if (!cancelled) {
+          setItems(
+            reconcileCartItems(
+              parsedItems,
+              localSnapshots,
+              sanitizeImageUrl,
+              DEFAULT_PRODUCT_PLACEHOLDER,
+            ),
+          );
+        }
+        return;
+      }
+
+      // First sanitize images right away, then refresh live prices from PostgreSQL API.
+      if (!cancelled) {
+        setItems(
+          reconcileCartItems(parsedItems, [], sanitizeImageUrl, DEFAULT_PRODUCT_PLACEHOLDER),
+        );
+      }
+
+      try {
+        const response = await fetch("/api/catalog?limit=100", {
+          signal: AbortSignal.timeout(CART_CATALOG_FETCH_TIMEOUT_MS),
+        });
+        if (!response.ok || cancelled) return;
+        const data = (await response.json()) as {
+          productos?: Array<{
+            id: string;
+            slug?: string;
+            nombre?: string;
+            precio: number;
+            precioAnterior?: number;
+            imagenes?: string[];
+            contenido?: string;
+          }>;
+        };
+        if (!Array.isArray(data.productos) || cancelled) return;
+
+        const apiSnapshots: CatalogPriceSnapshot[] = data.productos.map((p) => ({
+          id: p.id,
+          slug: p.slug,
+          name: p.nombre,
+          price: p.precio,
+          originalPrice: p.precioAnterior,
+          images: p.imagenes,
+          bulkPresentation: p.contenido,
+        }));
+
+        setItems((current) =>
+          reconcileCartItems(current, apiSnapshots, sanitizeImageUrl, DEFAULT_PRODUCT_PLACEHOLDER),
+        );
+      } catch (error) {
+        console.warn("No se pudieron revalidar precios del carrito contra la API:", error);
+      }
+    };
+
     queueMicrotask(() => {
       if (cancelled) return;
       try {
@@ -73,7 +157,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed)) {
-            setItems(parsed);
+            void reconcileStoredCart(parsed);
           }
         }
         refreshPromoConfig();
@@ -123,10 +207,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       product.bulkUnit ||
       (product.isBulk ? "Presentación fijada" : "Unidad");
 
-    const unitPrice = product.price;
+    const sanitizedImages = (product.images || [])
+      .map((img) => sanitizeImageUrl(img))
+      .filter((img): img is string => Boolean(img));
+    const normalizedProduct: Product = {
+      ...product,
+      images: sanitizedImages.length > 0 ? sanitizedImages : [DEFAULT_PRODUCT_PLACEHOLDER],
+    };
+
+    const unitPrice = Math.round(product.price);
 
     let addedCartItem: CartItem = {
-      product,
+      product: normalizedProduct,
       quantity,
       selectedUnit: unit,
       price: unitPrice,
@@ -207,10 +299,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setItems([]);
   }, []);
 
-  // Cálculos derivados
+  // Cálculos derivados (fuente única de verdad vía computeCartTotals)
   const totalItems = useMemo(() => items.reduce((sum, item) => sum + item.quantity, 0), [items]);
 
-  const subtotal = useMemo(() => items.reduce((sum, item) => sum + item.totalPrice, 0), [items]);
+  const baseTotals = useMemo(() => computeCartTotals(items), [items]);
+  const grossSubtotal = baseTotals.grossSubtotal;
+  const productDiscountTotal = baseTotals.productDiscountTotal;
+  const subtotal = baseTotals.netSubtotal;
 
   const hasInquiryItems = useMemo(
     () => items.some((item) => item.product.requiresStockInquiry || item.product.isBulk),
@@ -262,6 +357,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       isOpen,
       isLoaded,
       totalItems,
+      grossSubtotal,
+      productDiscountTotal,
       subtotal,
       discountedSubtotal,
       hasInquiryItems,
@@ -284,6 +381,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       isOpen,
       isLoaded,
       totalItems,
+      grossSubtotal,
+      productDiscountTotal,
       subtotal,
       discountedSubtotal,
       hasInquiryItems,
