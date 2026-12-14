@@ -41,3 +41,13 @@ yarn-error.log*
 next-env.d.ts
 
 /app/generated/prisma
+
+# Local ERP exports, exploration scripts and generated reports (keep local only)
+middleware/data/*.xlsx
+middleware/data/*.xls
+middleware/data/*.csv
+middleware/extractor-local/
+middleware/scripts/explore-store-db.ts
+middleware/scripts/sync-apollo.ts
+middleware/GUIA_CONFIGURACION.md
+reporte_*.txt
