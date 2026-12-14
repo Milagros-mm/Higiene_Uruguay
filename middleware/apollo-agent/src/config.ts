@@ -48,14 +48,27 @@ export function loadConfig(): AgentConfig {
     : DEFAULT_BATCH_SIZE;
 
   const rawPort = parseInt(process.env.GESCOM_DB_PORT || "3306", 10);
+  const database = (process.env.GESCOM_DB_NAME || "").trim();
+  const user = (process.env.GESCOM_DB_USER || "").trim();
+  const password = process.env.GESCOM_DB_PASS;
+
+  if (!database) {
+    throw new Error("Falta GESCOM_DB_NAME en el archivo .env del agente");
+  }
+  if (!user) {
+    throw new Error("Falta GESCOM_DB_USER en el archivo .env del agente");
+  }
+  if (password === undefined) {
+    throw new Error("Falta GESCOM_DB_PASS en el archivo .env del agente");
+  }
 
   return {
     gescomDb: {
       host: (process.env.GESCOM_DB_HOST || "localhost").trim(),
       port: Number.isFinite(rawPort) ? rawPort : 3306,
-      database: (process.env.GESCOM_DB_NAME || "agc_sql_datosges").trim(),
-      user: (process.env.GESCOM_DB_USER || "agc_guest").trim(),
-      password: process.env.GESCOM_DB_PASS || "guest",
+      database,
+      user,
+      password,
     },
     api: {
       baseUrl,

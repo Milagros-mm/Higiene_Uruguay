@@ -277,6 +277,7 @@ interface AdminCatalogContextType {
   clientes: AdminCustomer[];
   consultas: AdminInquiry[];
   syncLogs: AdminSyncLog[];
+  isHydrated: boolean;
   isSyncing: boolean;
   storeConfig: AdminStoreConfig;
   productViews: ProductViewEvent[];
@@ -2089,6 +2090,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         clientes,
         consultas,
         syncLogs,
+        isHydrated,
         isSyncing,
         storeConfig,
         productViews,

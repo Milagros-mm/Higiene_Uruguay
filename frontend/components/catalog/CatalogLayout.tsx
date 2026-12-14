@@ -10,6 +10,7 @@ import {
   Package,
   X,
   RotateCcw,
+  Loader2,
 } from "lucide-react";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { useCart } from "@/frontend/context/CartContext";
@@ -46,7 +47,8 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { productos, rubros, subrubros, marcas, descuentos, storeConfig } = useAdminCatalog();
+  const { productos, rubros, subrubros, marcas, descuentos, storeConfig, isHydrated } =
+    useAdminCatalog();
   const { promoConfig } = useCart();
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -560,7 +562,12 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
         </aside>
 
         <div className="lg:col-span-9 xl:col-span-10 space-y-6">
-          {result.items.length > 0 ? (
+          {!isHydrated ? (
+            <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3">
+              <Loader2 className="w-8 h-8 animate-spin text-[#06b6d4] mx-auto" />
+              <p className="text-sm text-slate-500">Cargando productos del catálogo...</p>
+            </div>
+          ) : result.items.length > 0 ? (
             <>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
                 {result.items.map((product) => (

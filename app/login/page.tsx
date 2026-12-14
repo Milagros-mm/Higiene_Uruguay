@@ -9,10 +9,19 @@ import { Footer } from "@/frontend/components/layout/Footer";
 import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
 import { Eye, EyeOff, AlertCircle, Loader2 } from "lucide-react";
 
+function getSafeCallbackUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (/^\/(?!\/)/.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/cuenta";
+  const explicitCallback = getSafeCallbackUrl(searchParams.get("callbackUrl"));
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,7 +49,18 @@ function LoginFormContent() {
         return;
       }
 
-      router.push(callbackUrl);
+      let destination = explicitCallback;
+      if (!destination) {
+        const sessionRes = await fetch("/api/auth/session", { cache: "no-store" }).catch(
+          () => null,
+        );
+        const sessionData = sessionRes?.ok
+          ? ((await sessionRes.json().catch(() => null)) as { user?: { role?: string } } | null)
+          : null;
+        destination = sessionData?.user?.role === "ADMIN" ? "/admin" : "/cuenta";
+      }
+
+      router.push(destination);
       router.refresh();
     } catch (err) {
       console.error("Error al iniciar sesión:", err);
@@ -149,7 +169,11 @@ function LoginFormContent() {
           <p className="text-sm text-slate-600">
             ¿No tenés cuenta aún?{" "}
             <Link
-              href={`/registro${callbackUrl !== "/cuenta" ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : ""}`}
+              href={
+                explicitCallback && explicitCallback !== "/cuenta"
+                  ? `/registro?callbackUrl=${encodeURIComponent(explicitCallback)}`
+                  : "/registro"
+              }
               className="text-brand-cyan font-bold hover:underline"
             >
               Crear cuenta

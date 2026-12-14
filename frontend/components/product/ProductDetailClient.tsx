@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { FrontendProduct } from "@/frontend/adapters/productAdapter";
 import { LABELS } from "@/frontend/constants/labels";
 import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
 import { ProductCard } from "@/components/product/ProductCard";
 import { STORE, money, recordProductView } from "@/frontend/utils/store";
+import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 import { useCart } from "@/frontend/context/CartContext";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import {
@@ -63,7 +63,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
     setOpenAccordion((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const images = product.images && product.images.length > 0 ? product.images : [];
+  const images = (product.images || []).map((img) => toSafeImageSrc(img, "")).filter(Boolean);
   const currentImage = images[selectedImageIndex] || null;
 
   const handleIncrement = () => setQuantity((prev) => prev + 1);
@@ -142,13 +142,11 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
           <div className="lg:col-span-6 flex flex-col gap-4">
             <div className="relative aspect-square w-full rounded-2xl bg-slate-50 border border-slate-100 overflow-hidden flex items-center justify-center p-6 group">
               {currentImage ? (
-                <Image
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
                   src={currentImage}
                   alt={product.name}
-                  fill
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="object-contain p-4 group-hover:scale-110 transition-transform duration-300"
+                  className="w-full h-full object-contain p-4 group-hover:scale-110 transition-transform duration-300"
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center text-slate-300">
@@ -189,12 +187,11 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                     }`}
                     aria-label={`Ver imagen ${idx + 1}`}
                   >
-                    <Image
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
                       src={img}
                       alt={`Miniatura ${idx + 1}`}
-                      fill
-                      sizes="80px"
-                      className="object-contain p-1.5"
+                      className="w-full h-full object-contain p-1.5"
                     />
                   </button>
                 ))}
