@@ -9,6 +9,7 @@ export const OTP_MAX_ATTEMPTS = 5;
 const OTP_MIN_VALUE = 100000;
 const OTP_MAX_VALUE_EXCLUSIVE = 1000000;
 const MS_PER_MINUTE = 60 * 1000;
+const OTP_SCRYPT_KEY_LENGTH = 32;
 
 export interface OtpRecord {
   id: string;
@@ -45,10 +46,8 @@ function getOtpSecret(): string {
 }
 
 export function hashOtpCode(email: string, purpose: string, code: string): string {
-  return crypto
-    .createHmac("sha256", getOtpSecret())
-    .update(`${email.toLowerCase().trim()}:${purpose}:${code.trim()}`)
-    .digest("hex");
+  const salt = `${getOtpSecret()}:${email.toLowerCase().trim()}:${purpose}`;
+  return crypto.scryptSync(code.trim(), salt, OTP_SCRYPT_KEY_LENGTH).toString("hex");
 }
 
 function timingSafeHexEqual(a: string, b: string): boolean {
