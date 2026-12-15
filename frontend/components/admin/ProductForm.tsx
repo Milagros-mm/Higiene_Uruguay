@@ -28,14 +28,26 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
 
   const sincronizado = initialProduct ? initialProduct.sincronizado : false;
 
-  // 1. Datos básicos
+  // 1. Datos básicos (merge legacy fields into unified description if present)
+  const initialUnifiedDescription = [
+    initialProduct?.descripcion?.trim(),
+    initialProduct?.modoDeUso?.trim()
+      ? `Modo de uso y dilución: ${initialProduct.modoDeUso.trim()}`
+      : "",
+    initialProduct?.superficiesAptas?.trim()
+      ? `Superficies aptas: ${initialProduct.superficiesAptas.trim()}`
+      : "",
+    initialProduct?.advertencias?.trim()
+      ? `Advertencias: ${initialProduct.advertencias.trim()}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
   const [barcode, setBarcode] = useState(initialProduct?.barcode || "");
   const [nombre, setNombre] = useState(initialProduct?.nombre || "");
   const [presentacion, setPresentacion] = useState(initialProduct?.presentacion || "");
-  const [descripcion, setDescripcion] = useState(initialProduct?.descripcion || "");
-  const [modoDeUso, setModoDeUso] = useState(initialProduct?.modoDeUso || "");
-  const [superficiesAptas, setSuperficiesAptas] = useState(initialProduct?.superficiesAptas || "");
-  const [advertencias, setAdvertencias] = useState(initialProduct?.advertencias || "");
+  const [descripcion, setDescripcion] = useState(initialUnifiedDescription);
 
   // 2. Fotos
   const [imagenes, setImagenes] = useState<string[]>(initialProduct?.imagenes || []);
@@ -167,9 +179,9 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
         nombreOriginalSistema: initialProduct?.nombreOriginalSistema || "",
         nombre: nombre.trim(),
         descripcion: descripcion.trim(),
-        modoDeUso: modoDeUso.trim(),
-        advertencias: advertencias.trim(),
-        superficiesAptas: superficiesAptas.trim(),
+        modoDeUso: "",
+        advertencias: "",
+        superficiesAptas: "",
         presentacion: presentacion.trim(),
         precioSistema: parsedPrice,
         stock: esSuelto ? 0 : Math.max(0, Number(stockInput) || 0),
@@ -342,58 +354,13 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Descripción</label>
               <AutoResizeTextarea
-                rows={3}
+                rows={4}
                 value={descripcion}
                 onChange={(e) => {
                   setDescripcion(e.target.value);
                   markDirty();
                 }}
-                placeholder="Características principales y usos del producto..."
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                Modo de uso y dilución (opcional)
-              </label>
-              <AutoResizeTextarea
-                rows={2}
-                value={modoDeUso}
-                onChange={(e) => {
-                  setModoDeUso(e.target.value);
-                  markDirty();
-                }}
-                placeholder="Indicación breve de cómo aplicarlo o diluirlo..."
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                Superficies recomendadas (opcional)
-              </label>
-              <AutoResizeTextarea
-                rows={2}
-                value={superficiesAptas}
-                onChange={(e) => {
-                  setSuperficiesAptas(e.target.value);
-                  markDirty();
-                }}
-                placeholder="Ej: Pisos cerámicos, piletas, azulejos"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                Precauciones (opcional)
-              </label>
-              <AutoResizeTextarea
-                rows={2}
-                value={advertencias}
-                onChange={(e) => {
-                  setAdvertencias(e.target.value);
-                  markDirty();
-                }}
-                placeholder="Ej: No mezclar con ácidos ni amoníaco"
+                placeholder="Características principales, modo de uso, superficies recomendadas y advertencias..."
               />
             </div>
           </div>
