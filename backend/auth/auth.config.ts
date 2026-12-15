@@ -13,7 +13,7 @@ export const authConfig = {
 
       if (pathname.startsWith("/admin")) {
         if (!isLoggedIn) return false;
-        if (role !== "ADMIN") {
+        if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
           return Response.redirect(new URL("/", nextUrl));
         }
         return true;

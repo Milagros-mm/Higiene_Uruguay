@@ -10,18 +10,8 @@ import { STORE, money, recordProductView } from "@/frontend/utils/store";
 import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 import { useCart } from "@/frontend/context/CartContext";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
-import {
-  ShoppingCart,
-  Check,
-  Plus,
-  Minus,
-  MessageCircle,
-  Truck,
-  Store,
-  Package,
-  Star,
-  Users,
-} from "lucide-react";
+import { ShoppingCart, Check, Plus, Minus, Truck, Store, Package, Star, Users } from "lucide-react";
+import { WhatsAppIcon } from "@/frontend/components/ui/WhatsAppIcon";
 
 interface ProductDetailClientProps {
   product: FrontendProduct;
@@ -390,7 +380,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                   rel="noopener noreferrer"
                   className="w-full h-11 px-4 rounded-full font-bold text-xs uppercase tracking-wider text-emerald-800 bg-white hover:bg-emerald-50 border-2 border-emerald-600 flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <MessageCircle className="w-4 h-4 text-emerald-700" />
+                  <WhatsAppIcon className="w-4 h-4 text-emerald-700" />
                   <span>{LABELS.whatsappInquiry}</span>
                 </a>
               </div>
@@ -412,7 +402,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                 <div className="flex items-start gap-3 text-xs text-slate-600">
                   <Truck className="w-4 h-4 text-brand-cyan shrink-0 mt-0.5" />
                   <div>
-                    <strong className="text-slate-800 block">{LABELS.homeDeliveryTitle}</strong>
+                    <strong className="text-slate-800 block">Envíos a cargo del cliente</strong>
                     <span>
                       {storeConfig.costoEnvioBase > 0
                         ? `${money(storeConfig.costoEnvioBase)}${
@@ -420,7 +410,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                               ? ` · Gratis desde ${money(storeConfig.envioGratisDesde)}`
                               : ""
                           } en Concepción del Uruguay`
-                        : LABELS.homeDeliveryDesc}
+                        : "Coordiná por WhatsApp quién y cuándo retira o despacha tu pedido."}
                     </span>
                   </div>
                 </div>

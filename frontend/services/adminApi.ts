@@ -1,15 +1,18 @@
 import type {
+  AdminCustomer,
   AdminDiscount,
   AdminMarca,
   AdminOrder,
   AdminOrderItem,
   AdminProduct,
   AdminRubro,
+  AdminStoreConfig,
   AdminSubrubro,
   AdminSyncLog,
   OrderStatus,
   PaymentStatus,
 } from "@/frontend/context/AdminCatalogContext";
+import type { StorePromotionConfig } from "@/frontend/utils/store";
 
 interface ApiCategoryItem {
   id: string;
@@ -734,4 +737,85 @@ export async function uploadImageDirectlyToCloudinary(
     url: uploaded.secure_url,
     publicId: uploaded.public_id,
   };
+}
+
+export interface ApiPanelUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: "SUPER_ADMIN" | "ADMIN" | string;
+  createdAt: string;
+}
+
+export async function fetchPublicStoreConfigApi(): Promise<{
+  storeConfig: Partial<AdminStoreConfig> | null;
+  promoConfig: Partial<StorePromotionConfig> | null;
+}> {
+  return fetchJson("/api/store-config", { cache: "no-store" });
+}
+
+export async function saveAdminStoreConfigApi(
+  storeConfig: AdminStoreConfig,
+  promoConfig?: StorePromotionConfig,
+): Promise<void> {
+  await fetchJson("/api/admin/config", {
+    method: "PUT",
+    body: JSON.stringify({ storeConfig, promoConfig }),
+  });
+}
+
+export async function fetchAdminCustomersApi(): Promise<AdminCustomer[]> {
+  const res = await fetchJson<{ customers: AdminCustomer[] }>("/api/admin/customers", {
+    cache: "no-store",
+  });
+  return Array.isArray(res.customers) ? res.customers : [];
+}
+
+export async function fetchMyOrdersApi(): Promise<AdminOrder[]> {
+  const res = await fetchJson<{ orders: ApiOrderItem[] }>("/api/orders", {
+    cache: "no-store",
+  });
+  return Array.isArray(res.orders) ? res.orders.map(mapApiOrderToAdmin) : [];
+}
+
+export async function fetchPanelUsersApi(): Promise<{
+  users: ApiPanelUser[];
+  currentUserId: string;
+  canManageUsers: boolean;
+}> {
+  return fetchJson("/api/admin/users", { cache: "no-store" });
+}
+
+export async function createPanelUserApi(payload: {
+  name: string;
+  email: string;
+  role: "ADMIN" | "SUPER_ADMIN";
+  password: string;
+}): Promise<ApiPanelUser> {
+  const res = await fetchJson<{ user: ApiPanelUser }>("/api/admin/users", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return res.user;
+}
+
+export async function updatePanelUserApi(
+  id: string,
+  payload: {
+    name?: string;
+    role?: "ADMIN" | "SUPER_ADMIN" | "CUSTOMER";
+    password?: string;
+  },
+): Promise<ApiPanelUser> {
+  const res = await fetchJson<{ user: ApiPanelUser }>(`/api/admin/users/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+  return res.user;
+}
+
+export async function revokePanelUserApi(id: string): Promise<void> {
+  await fetchJson(`/api/admin/users/${id}`, {
+    method: "DELETE",
+  });
 }

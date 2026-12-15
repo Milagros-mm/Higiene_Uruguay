@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
@@ -26,10 +26,12 @@ import {
 import { useCart } from "@/frontend/context/CartContext";
 import { GUEST_CHECKOUT_STORAGE_KEY, money } from "@/frontend/utils/store";
 import {
+  DATA_SOURCE,
   DEFAULT_PRODUCT_PLACEHOLDER,
   mapAdminProductToStoreProduct,
   mapStoreProductToCartProduct,
 } from "@/frontend/services/storeData";
+import { fetchMyOrdersApi } from "@/frontend/services/adminApi";
 
 const CUSTOMER_PROFILE_STORAGE_KEY = "higiene_uruguay_customer_profile";
 
@@ -92,21 +94,39 @@ function MiCuentaContent() {
 
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [apiOrders, setApiOrders] = useState<AdminOrder[]>([]);
+
+  useEffect(() => {
+    if (DATA_SOURCE !== "api" || !isAuthenticated) return;
+    let cancelled = false;
+    fetchMyOrdersApi()
+      .then((orders) => {
+        if (!cancelled) setApiOrders(orders);
+      })
+      .catch((err) => {
+        console.error("Error cargando pedidos del usuario:", err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
 
   const effectiveName = name || sessionUser?.name || "";
   const effectiveEmail = email || sessionUser?.email || "";
   const effectivePhone = phone || sessionUser?.phone || "";
 
   const myOrders = useMemo(() => {
+    if (DATA_SOURCE === "api") {
+      return apiOrders;
+    }
     const normalizedEmail = effectiveEmail.trim().toLowerCase();
     const normalizedPhone = effectivePhone.replace(/\D/g, "");
-    const matched = pedidos.filter(
+    return pedidos.filter(
       (ord) =>
         (normalizedEmail && (ord.clienteEmail || "").toLowerCase() === normalizedEmail) ||
         (normalizedPhone && ord.clienteTelefono.replace(/\D/g, "") === normalizedPhone),
     );
-    return matched;
-  }, [pedidos, effectiveEmail, effectivePhone]);
+  }, [apiOrders, pedidos, effectiveEmail, effectivePhone]);
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();

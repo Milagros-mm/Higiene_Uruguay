@@ -57,7 +57,8 @@ function LoginFormContent() {
         const sessionData = sessionRes?.ok
           ? ((await sessionRes.json().catch(() => null)) as { user?: { role?: string } } | null)
           : null;
-        destination = sessionData?.user?.role === "ADMIN" ? "/admin" : "/cuenta";
+        const userRole = sessionData?.user?.role;
+        destination = userRole === "ADMIN" || userRole === "SUPER_ADMIN" ? "/admin" : "/cuenta";
       }
 
       router.push(destination);

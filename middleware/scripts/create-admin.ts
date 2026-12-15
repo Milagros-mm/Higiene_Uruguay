@@ -7,6 +7,8 @@ async function createAdminUser(): Promise<void> {
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
   const name = process.env.ADMIN_NAME?.trim() || "Administrador";
+  const rawRole = (process.env.ADMIN_ROLE || "ADMIN").trim().toUpperCase();
+  const role = rawRole === "SUPER_ADMIN" ? "SUPER_ADMIN" : "ADMIN";
 
   if (!email || !password || password.length < 8) {
     console.error(
@@ -23,13 +25,13 @@ async function createAdminUser(): Promise<void> {
       update: {
         name,
         password: hashedPassword,
-        role: "ADMIN",
+        role,
       },
       create: {
         email,
         name,
         password: hashedPassword,
-        role: "ADMIN",
+        role,
       },
       select: { id: true, email: true, role: true },
     });

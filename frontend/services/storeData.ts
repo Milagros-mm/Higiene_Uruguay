@@ -22,7 +22,7 @@ import type { Product } from "@/types";
 export type DataSourceMode = "mock" | "api";
 
 export const DATA_SOURCE: DataSourceMode =
-  process.env.NEXT_PUBLIC_DATA_SOURCE === "api" ? "api" : "mock";
+  process.env.NEXT_PUBLIC_DATA_SOURCE === "mock" ? "mock" : "api";
 
 export const DEFAULT_PRODUCT_PLACEHOLDER = "/images/products/placeholder.svg";
 

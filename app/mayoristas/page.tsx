@@ -2,18 +2,8 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
-import {
-  Search,
-  Plus,
-  Minus,
-  Trash2,
-  MessageCircle,
-  Copy,
-  Check,
-  RefreshCw,
-  Info,
-  Package,
-} from "lucide-react";
+import { Search, Plus, Minus, Trash2, Copy, Check, RefreshCw, Info, Package } from "lucide-react";
+import { WhatsAppIcon } from "@/frontend/components/ui/WhatsAppIcon";
 import { Header } from "@/frontend/components/layout/Header";
 import { Footer } from "@/frontend/components/layout/Footer";
 import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
@@ -533,7 +523,7 @@ export default function MayoristasPage() {
                 type="submit"
                 className="w-full py-3 px-4 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                <MessageCircle className="w-4 h-4" />
+                <WhatsAppIcon className="w-4 h-4" />
                 <span>Consultar por WhatsApp</span>
               </button>
 

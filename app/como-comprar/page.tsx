@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import { ShoppingBag, ClipboardList, MessageCircle, ArrowRight } from "lucide-react";
+import { ShoppingBag, ClipboardList, ArrowRight } from "lucide-react";
+import { WhatsAppIcon } from "@/frontend/components/ui/WhatsAppIcon";
 import { Header } from "@/frontend/components/layout/Header";
 import { Footer } from "@/frontend/components/layout/Footer";
 import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
@@ -29,7 +30,7 @@ const STEPS = [
   },
   {
     number: "3",
-    icon: MessageCircle,
+    icon: WhatsAppIcon,
     title: "Confirmá por WhatsApp",
     description:
       "Al finalizar, el pedido queda registrado con su número y se abre WhatsApp con el detalle listo para coordinar entrega y pago con nuestro equipo.",
