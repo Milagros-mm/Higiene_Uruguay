@@ -13,7 +13,7 @@ export default function TerminosPage() {
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Header />
 
-      <main className="flex-1 container mx-auto max-w-3xl px-4 py-8 sm:py-12">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
         <Breadcrumbs
           items={[{ label: "Inicio", href: "/" }, { label: "Términos y Condiciones" }]}
           className="mb-6"

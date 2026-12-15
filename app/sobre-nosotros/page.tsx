@@ -24,7 +24,7 @@ export default function SobreNosotrosPage() {
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Header />
 
-      <main className="flex-1 container mx-auto max-w-5xl px-4 py-8 sm:py-12 space-y-8">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
         <Breadcrumbs items={[{ label: "Inicio", href: "/" }, { label: "Sobre Nosotros" }]} />
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0f172a]">
