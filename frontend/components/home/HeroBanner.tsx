@@ -57,12 +57,12 @@ export function HeroBanner() {
           <img
             src={toSafeImageSrc(activeSlide.imageUrl, "/banners/hero-1.jpg")}
             alt={storeConfig.nombre || "Higiene Uruguay"}
-            className="w-full h-full object-cover object-center"
+            className="w-full h-full object-cover object-[center_20%]"
           />
           {/* Fundido suave solo en el borde izquierdo de la foto en escritorio */}
           <div
             aria-hidden="true"
-            className="hidden sm:block absolute inset-y-0 left-0 w-40 lg:w-52 bg-gradient-to-r from-[#0f172a] via-[#0f172a]/70 to-transparent"
+            className="hidden sm:block absolute inset-y-0 left-0 w-28 lg:w-36 bg-gradient-to-r from-[#0f172a] via-[#0f172a]/70 to-transparent"
           />
         </div>
 

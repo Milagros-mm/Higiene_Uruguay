@@ -122,13 +122,13 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           {/* Columna Izquierda: Galería con miniaturas y zoom */}
           <div className="lg:col-span-6 flex flex-col gap-4">
-            <div className="relative aspect-square w-full rounded-2xl bg-slate-50 border border-slate-100 overflow-hidden flex items-center justify-center p-6 group">
+            <div className="relative aspect-square w-full rounded-2xl bg-white border border-slate-200/80 overflow-hidden flex items-center justify-center p-6 group">
               {currentImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={currentImage}
                   alt={product.name}
-                  className="w-full h-full object-contain p-4 group-hover:scale-110 transition-transform duration-300"
+                  className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center text-slate-300">
@@ -216,14 +216,28 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                 {product.name}
               </h1>
 
-              {/* Contenido / Tamaño visible */}
-              {product.content && (
-                <div className="mb-4">
+              {/* Contenido / Presentación, SKU y disponibilidad */}
+              <div className="flex flex-wrap items-center gap-2 mb-4">
+                {product.content && (
                   <span className="inline-block text-xs font-semibold text-slate-700 bg-slate-100 px-3 py-1 rounded-lg">
                     Presentación: {product.content}
                   </span>
-                </div>
-              )}
+                )}
+                {product.sku && (
+                  <span className="inline-block text-xs font-medium text-slate-500 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg">
+                    SKU: {product.sku}
+                  </span>
+                )}
+                <span
+                  className={`inline-block text-xs font-semibold px-2.5 py-1 rounded-lg ${
+                    product.inStock
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      : "bg-slate-100 text-slate-600 border border-slate-200"
+                  }`}
+                >
+                  {product.inStock ? "Disponible" : "Sin stock"}
+                </span>
+              </div>
 
               {/* Reseñas Reales (Solo si la API las provee) */}
               {hasReviews && (
@@ -237,7 +251,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
               {/* Bloque de Precios */}
               <div className="mb-6 p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-1.5">
                 {product.originalPrice && product.originalPrice > product.price && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm text-slate-400 line-through">
                       {money(product.originalPrice)}
                     </span>
@@ -246,6 +260,9 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                         -{product.discountPercentage}%
                       </span>
                     )}
+                    <span className="text-xs font-semibold text-emerald-700">
+                      Ahorrás {money(product.originalPrice - product.price)}
+                    </span>
                   </div>
                 )}
 
@@ -396,7 +413,15 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                   <Truck className="w-4 h-4 text-brand-cyan shrink-0 mt-0.5" />
                   <div>
                     <strong className="text-slate-800 block">{LABELS.homeDeliveryTitle}</strong>
-                    <span>{LABELS.homeDeliveryDesc}</span>
+                    <span>
+                      {storeConfig.costoEnvioBase > 0
+                        ? `${money(storeConfig.costoEnvioBase)}${
+                            storeConfig.envioGratisDesde > 0
+                              ? ` · Gratis desde ${money(storeConfig.envioGratisDesde)}`
+                              : ""
+                          } en Concepción del Uruguay`
+                        : LABELS.homeDeliveryDesc}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -446,7 +471,11 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-5">
+          <div
+            className={`grid grid-cols-2 sm:grid-cols-2 gap-3 sm:gap-4 md:gap-5 ${
+              relatedProducts.length === 3 ? "md:grid-cols-3" : "md:grid-cols-4"
+            }`}
+          >
             {relatedProducts.map((relProduct) => (
               <div key={relProduct.id} className="h-full">
                 <ProductCard product={relProduct} />

@@ -516,17 +516,30 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
               <X className="w-3 h-3" />
             </button>
           )}
-          {selectedBrands.map((brand) => (
-            <button
-              key={brand}
-              type="button"
-              onClick={() => handleToggleBrand(brand)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-300 text-xs font-medium text-slate-700 hover:border-slate-400 cursor-pointer"
-            >
-              <span>Marca: {brand}</span>
-              <X className="w-3 h-3" />
-            </button>
-          ))}
+          {selectedBrands.map((brand) => {
+            const matchedBrand = marcas.find(
+              (m) =>
+                m.slug.toLowerCase() === brand.toLowerCase() ||
+                m.nombre.toLowerCase() === brand.toLowerCase(),
+            );
+            const brandDisplayName =
+              matchedBrand?.nombre ||
+              brand
+                .split("-")
+                .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : ""))
+                .join(" ");
+            return (
+              <button
+                key={brand}
+                type="button"
+                onClick={() => handleToggleBrand(brand)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-300 text-xs font-medium text-slate-700 hover:border-slate-400 cursor-pointer"
+              >
+                <span>Marca: {brandDisplayName}</span>
+                <X className="w-3 h-3" />
+              </button>
+            );
+          })}
           {(precioMinParam !== undefined || precioMaxParam !== undefined) && (
             <button
               type="button"

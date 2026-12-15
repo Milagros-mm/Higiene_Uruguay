@@ -177,7 +177,7 @@ export function QuickNav() {
             className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-brand-slate hover:text-brand-cyan hover:bg-cyan-50/50 transition-all shrink-0"
           >
             <Tags className="h-4 w-4 text-brand-cyan shrink-0" />
-            <span>Por mayor</span>
+            <span>Cotización mayorista</span>
           </Link>
 
           <Link
