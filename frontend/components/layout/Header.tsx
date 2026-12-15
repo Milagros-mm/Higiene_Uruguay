@@ -233,7 +233,7 @@ export function Header() {
         </Suspense>
       </div>
 
-      <div className="lg:hidden bg-white border-b border-border px-3 py-2">
+      <div className="lg:hidden bg-white border-b border-border px-3 py-1.5">
         <form onSubmit={handleSearch} className="relative w-full">
           <div className="relative flex items-center">
             <Search className="absolute left-3.5 h-4 w-4 text-muted-foreground pointer-events-none" />
@@ -242,7 +242,7 @@ export function Header() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={SEARCH_PLACEHOLDER}
-              className="w-full h-10 pl-10 pr-24 rounded-full border border-slate-200 bg-slate-50 text-brand-slate text-sm placeholder:text-muted-foreground focus:bg-white focus:border-brand-cyan focus:outline-none focus:ring-2 focus:ring-brand-cyan/20 transition-all"
+              className="w-full h-9 pl-10 pr-24 rounded-full border border-slate-200 bg-slate-50 text-brand-slate text-sm placeholder:text-muted-foreground focus:bg-white focus:border-brand-cyan focus:outline-none focus:ring-2 focus:ring-brand-cyan/20 transition-all"
             />
             <button
               type="submit"

@@ -2,16 +2,11 @@
 
 import React, { useMemo } from "react";
 import Link from "next/link";
-import { Phone, Mail, CreditCard, ArrowRight, MessageCircle } from "lucide-react";
+import { Mail, ArrowRight, MessageCircle } from "lucide-react";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { getVisibleCategoriesWithProducts } from "@/frontend/services/storeData";
 import { STORE } from "@/frontend/utils/store";
-import {
-  toSafeHttpUrl,
-  toSafeImageSrc,
-  toSafeMailtoHref,
-  toSafeTelHref,
-} from "@/frontend/utils/safeUrl";
+import { toSafeHttpUrl, toSafeImageSrc, toSafeMailtoHref } from "@/frontend/utils/safeUrl";
 
 export function Footer() {
   const { storeConfig, rubros, subrubros, productos } = useAdminCatalog();
@@ -21,24 +16,16 @@ export function Footer() {
     [rubros, subrubros, productos],
   );
 
-  const enabledPayments = useMemo(
-    () => storeConfig.mediosPago.filter((m) => m.habilitado),
-    [storeConfig.mediosPago],
-  );
-
   const storeName = storeConfig.nombre || STORE.name;
   const logoUrl = toSafeImageSrc(storeConfig.logoUrl, "/logotipo.png");
-  const phoneDisplay = storeConfig.telefono || STORE.phoneDisplay;
-  const phoneHref = toSafeTelHref(phoneDisplay);
   const whatsappDigits = (storeConfig.whatsapp || STORE.whatsapp).replace(/\D/g, "");
   const instagramUrl = toSafeHttpUrl(storeConfig.instagram || STORE.instagramUrl);
   const email = storeConfig.email || "";
   const emailHref = toSafeMailtoHref(email);
-  const transferPct = storeConfig.descuentoTransferenciaPorcentaje || 0;
 
   return (
     <footer className="bg-[#0f172a] text-slate-300 border-t border-slate-800">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 md:py-12">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-10 md:py-12">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
           {/* 1. Logo versión blanca y redes */}
           <div>
@@ -50,7 +37,7 @@ export function Footer() {
                 className="h-11 w-auto max-w-[190px] object-contain brightness-0 invert"
               />
             </Link>
-            <p className="text-sm text-slate-300 mb-6 leading-relaxed">
+            <p className="text-sm text-slate-300 mb-5 leading-relaxed">
               Productos de limpieza profesional, desinfección y mantenimiento en Concepción del
               Uruguay.
             </p>
@@ -135,71 +122,41 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* 4. Contacto mínimo y medios de pago (el detalle completo vive en /contacto) */}
-          <div className="space-y-4">
-            <div>
-              <h3 className="font-display text-sm font-semibold tracking-normal text-white mb-3">
-                Contacto
-              </h3>
-              <ul className="space-y-2 text-sm text-slate-300">
-                {phoneDisplay && (
-                  <li className="flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-[#22d3ee] shrink-0" />
-                    <a href={phoneHref} className="hover:text-white transition-colors">
-                      {phoneDisplay}
-                    </a>
-                  </li>
-                )}
+          {/* 4. Atención online (sin repetir dirección/horarios/teléfono de Nuestra Tienda) */}
+          <div>
+            <h3 className="font-display text-sm font-semibold tracking-normal text-white mb-4">
+              Atención al cliente
+            </h3>
+            <ul className="space-y-2.5 text-sm text-slate-300">
+              <li className="flex items-center gap-2">
+                <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
+                <a
+                  href={`https://wa.me/${whatsappDigits}?text=${encodeURIComponent("Hola, quería hacer una consulta")}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-white transition-colors"
+                >
+                  Escribinos por WhatsApp
+                </a>
+              </li>
+              {email && (
                 <li className="flex items-center gap-2">
-                  <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
-                  <a
-                    href={`https://wa.me/${whatsappDigits}?text=${encodeURIComponent("Hola, quería hacer una consulta")}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-white transition-colors"
-                  >
-                    WhatsApp directo
+                  <Mail className="w-4 h-4 text-[#22d3ee] shrink-0" />
+                  <a href={emailHref} className="hover:text-white transition-colors break-all">
+                    {email}
                   </a>
                 </li>
-                {email && (
-                  <li className="flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-[#22d3ee] shrink-0" />
-                    <a href={emailHref} className="hover:text-white transition-colors break-all">
-                      {email}
-                    </a>
-                  </li>
-                )}
-                <li className="pt-1">
-                  <Link
-                    href="/contacto"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#22d3ee] hover:underline"
-                  >
-                    <span>Ver dirección y horarios</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            {enabledPayments.length > 0 && (
-              <div>
-                <h3 className="font-display text-sm font-semibold tracking-normal text-white mb-2 flex items-center gap-1.5">
-                  <CreditCard className="w-4 h-4 text-[#22d3ee]" />
-                  <span>Medios de pago</span>
-                </h3>
-                <div className="flex flex-wrap gap-1.5">
-                  {enabledPayments.map((m) => (
-                    <span
-                      key={m.id}
-                      className="inline-flex px-2.5 py-1 rounded-md bg-white/10 border border-white/15 text-xs text-slate-100"
-                    >
-                      {m.nombre}
-                      {m.id === "transferencia" && transferPct > 0 ? ` (-${transferPct}%)` : ""}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+              )}
+              <li className="pt-1">
+                <Link
+                  href="/contacto"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#22d3ee] hover:underline"
+                >
+                  <span>Dirección, teléfono y horarios</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </li>
+            </ul>
           </div>
         </div>
 
