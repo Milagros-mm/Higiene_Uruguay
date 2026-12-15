@@ -26,6 +26,60 @@ export const DATA_SOURCE: DataSourceMode =
 
 export const DEFAULT_PRODUCT_PLACEHOLDER = "/images/products/placeholder.svg";
 
+const CATEGORY_PLACEHOLDERS = {
+  accessories: "/images/products/placeholder-accessories.svg",
+  paper: "/images/products/placeholder-paper.svg",
+  spray: "/images/products/placeholder-spray.svg",
+  chemical: "/images/products/bidon.svg",
+} as const;
+
+/**
+ * Returns a neutral category-appropriate placeholder SVG when a product does not yet have a real photo.
+ */
+export function getCategoryPlaceholderImage(
+  categorySlugOrName?: string,
+  productName?: string,
+): string {
+  const hint = `${categorySlugOrName || ""} ${productName || ""}`.toLowerCase();
+
+  if (
+    hint.includes("accesorio") ||
+    hint.includes("mopa") ||
+    hint.includes("escoba") ||
+    hint.includes("secador") ||
+    hint.includes("trapo")
+  ) {
+    return CATEGORY_PLACEHOLDERS.accessories;
+  }
+
+  if (
+    hint.includes("papel") ||
+    hint.includes("toalla") ||
+    hint.includes("servilleta") ||
+    hint.includes("institucional")
+  ) {
+    return CATEGORY_PLACEHOLDERS.paper;
+  }
+
+  if (hint.includes("gatillo") || hint.includes("limpiavidrios") || hint.includes("spray")) {
+    return CATEGORY_PLACEHOLDERS.spray;
+  }
+
+  if (
+    hint.includes("quimico") ||
+    hint.includes("cloro") ||
+    hint.includes("piscina") ||
+    hint.includes("desinfec") ||
+    hint.includes("detergente") ||
+    hint.includes("desengrasante") ||
+    hint.includes("suelto")
+  ) {
+    return CATEGORY_PLACEHOLDERS.chemical;
+  }
+
+  return DEFAULT_PRODUCT_PLACEHOLDER;
+}
+
 const KNOWN_PRODUCT_SLUGS: Record<string, string> = {
   p1: "cloro-liquido-10l",
   p2: "detergente-enzimatico",
@@ -261,9 +315,18 @@ export function mapAdminProductToStoreProduct(
       )
     : {};
 
-  const sanitizedImages = (prod.imagenes || [])
+  const categoryPlaceholder = getCategoryPlaceholderImage(
+    rubro?.slug || rubro?.nombre,
+    prod.nombre,
+  );
+  const rawSanitizedImages = (prod.imagenes || [])
     .map((img) => sanitizeImageUrl(img))
     .filter((img): img is string => Boolean(img));
+  const sanitizedImages =
+    rawSanitizedImages.length > 0 &&
+    !(rawSanitizedImages.length === 1 && rawSanitizedImages[0] === "/images/products/bidon.svg")
+      ? rawSanitizedImages
+      : [categoryPlaceholder];
 
   return {
     id: prod.id,

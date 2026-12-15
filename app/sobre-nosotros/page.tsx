@@ -2,13 +2,13 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, MapPin, Clock } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Header } from "@/frontend/components/layout/Header";
 import { Footer } from "@/frontend/components/layout/Footer";
 import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
 import { WhatsAppFloatingBtn } from "@/frontend/components/layout/WhatsAppFloatingBtn";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
-import { formatHoursLines, STORE } from "@/frontend/utils/store";
+import { STORE } from "@/frontend/utils/store";
 import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 
 export default function SobreNosotrosPage() {
@@ -45,20 +45,20 @@ export default function SobreNosotrosPage() {
                 {description}
               </p>
 
-              <div className="space-y-2.5 pt-2 text-sm text-slate-600">
-                <div className="flex items-start gap-2.5">
-                  <MapPin className="w-4 h-4 text-brand-cyan shrink-0 mt-1" />
-                  <span>{storeConfig.direccion || STORE.address}</span>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <Clock className="w-4 h-4 text-brand-cyan shrink-0 mt-1" />
-                  <div className="space-y-0.5">
-                    {formatHoursLines(storeConfig.horarios).map((line, i) => (
-                      <p key={i}>{line}</p>
-                    ))}
-                  </div>
-                </div>
-              </div>
+              <ul className="space-y-2 pt-2 text-sm text-slate-600">
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-brand-cyan shrink-0 mt-0.5" />
+                  <span>Atención personalizada para hogares, comercios e instituciones.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-brand-cyan shrink-0 mt-0.5" />
+                  <span>Línea profesional, químicos sueltos, piscinas y papelería.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-brand-cyan shrink-0 mt-0.5" />
+                  <span>Retiro en el local y envíos en Concepción del Uruguay.</span>
+                </li>
+              </ul>
             </div>
 
             <div className="flex flex-wrap gap-3">
@@ -70,10 +70,10 @@ export default function SobreNosotrosPage() {
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
-                href="/mayoristas"
+                href="/contacto"
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[#0f172a] text-sm font-semibold transition-colors"
               >
-                <span>Cotización mayorista</span>
+                <span>Ubicación y horarios</span>
               </Link>
             </div>
           </div>

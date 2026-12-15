@@ -77,7 +77,7 @@ function LoginFormContent() {
           items={[
             { label: "Inicio", href: "/" },
             { label: "Mi Cuenta", href: "/cuenta" },
-            { label: "Login" },
+            { label: "Iniciar sesión" },
           ]}
         />
       </div>

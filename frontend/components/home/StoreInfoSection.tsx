@@ -1,25 +1,23 @@
 "use client";
 
 import React from "react";
-import { ArrowRight, MapPin, Clock, Phone } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Phone } from "lucide-react";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
-import { formatHoursLines, STORE } from "@/frontend/utils/store";
-import { toSafeHttpUrl, toSafeImageSrc, toSafeTelHref } from "@/frontend/utils/safeUrl";
+import { STORE } from "@/frontend/utils/store";
+import { toSafeImageSrc, toSafeTelHref } from "@/frontend/utils/safeUrl";
 
 export function StoreInfoSection() {
   const { storeConfig } = useAdminCatalog();
 
   const storeName = storeConfig.nombre || STORE.name;
-  const address = storeConfig.direccion || STORE.address;
-  const hoursLines = formatHoursLines(storeConfig.horarios);
   const phoneDisplay = storeConfig.telefono || STORE.phoneDisplay;
   const phoneHref = toSafeTelHref(phoneDisplay);
-  const mapsUrl = toSafeHttpUrl(storeConfig.mapsUrl || STORE.mapsUrl);
   const photoUrl = toSafeImageSrc(storeConfig.home?.nuestraTiendaFotoUrl, "/showroom/local.jpg");
   const description =
     storeConfig.home?.nuestraTiendaTexto ||
-    "Somos tus aliados en limpieza, higiene y desinfección, orientados a comercios, industrias, instituciones y hogares particulares. Visitanos y recibí asesoramiento personalizado.";
+    "Somos tus aliados en limpieza, higiene y desinfección, orientados a comercios, industrias, instituciones y hogares particulares. Visitanos en Concepción del Uruguay y recibí asesoramiento personalizado.";
 
   return (
     <section
@@ -40,7 +38,7 @@ export function StoreInfoSection() {
             </div>
           </div>
 
-          {/* Derecha: Texto e información */}
+          {/* Derecha: Presentación breve + accesos a Contacto */}
           <div className="lg:w-1/2 w-full space-y-5">
             <SectionTitle title="Nuestra Tienda" className="mb-0" />
 
@@ -48,44 +46,14 @@ export function StoreInfoSection() {
               {description}
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-              <div className="bg-white p-4 rounded-xl border border-slate-200 flex items-start gap-3">
-                <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-brand-cyan shrink-0">
-                  <MapPin className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-sm text-[#0f172a]">Ubicación</h3>
-                  <p className="text-xs text-slate-600 mt-0.5">{address}</p>
-                </div>
-              </div>
-
-              <div className="bg-white p-4 rounded-xl border border-slate-200 flex items-start gap-3">
-                <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-brand-cyan shrink-0">
-                  <Clock className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-sm text-[#0f172a]">Horarios</h3>
-                  <div className="text-xs text-slate-600 mt-0.5 space-y-0.5">
-                    {hoursLines.map((line, i) => (
-                      <p key={i}>{line}</p>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
             <div className="pt-2 flex flex-wrap gap-3">
-              {mapsUrl && (
-                <a
-                  href={mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-lg bg-brand-cyan hover:bg-brand-cyan-dark text-white font-semibold text-sm shadow-xs transition-colors"
-                >
-                  <span>Cómo llegar</span>
-                  <ArrowRight className="w-4 h-4" />
-                </a>
-              )}
+              <Link
+                href="/contacto"
+                className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-lg bg-brand-cyan hover:bg-brand-cyan-dark text-white font-semibold text-sm shadow-xs transition-colors"
+              >
+                <span>Ver ubicación y horarios</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
               {phoneDisplay && (
                 <a
                   href={phoneHref}

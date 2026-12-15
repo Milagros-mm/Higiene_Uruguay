@@ -89,7 +89,7 @@ export function CategoryGrid() {
 
           <div
             ref={scrollRef}
-            className="flex items-center justify-start sm:justify-center gap-6 sm:gap-8 md:gap-10 overflow-x-auto py-2 px-6 snap-x snap-mandatory no-scrollbar"
+            className="flex items-start justify-start sm:justify-center gap-6 sm:gap-8 md:gap-10 overflow-x-auto py-2 px-6 snap-x snap-mandatory no-scrollbar"
           >
             {categories.map((category) => {
               const Icon = getCategoryIcon(category.slug);
