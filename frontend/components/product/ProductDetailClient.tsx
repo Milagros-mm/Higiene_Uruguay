@@ -19,7 +19,6 @@ import {
   Truck,
   Store,
   Package,
-  ChevronDown,
   Star,
   Users,
 } from "lucide-react";
@@ -45,23 +44,6 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
     product.variants && product.variants.length > 0 ? product.variants[0].id : null,
   );
-
-  // Estados de acordeones
-  const [openAccordion, setOpenAccordion] = useState<{
-    description: boolean;
-    instructions: boolean;
-    warnings: boolean;
-    surfaces: boolean;
-  }>({
-    description: true,
-    instructions: true,
-    warnings: false,
-    surfaces: false,
-  });
-
-  const toggleAccordion = (key: keyof typeof openAccordion) => {
-    setOpenAccordion((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
 
   const images = (product.images || []).map((img) => toSafeImageSrc(img, "")).filter(Boolean);
   const currentImage = images[selectedImageIndex] || null;
@@ -389,9 +371,9 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full h-11 px-4 rounded-full font-bold text-xs uppercase tracking-wider text-emerald-800 bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-300 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full h-11 px-4 rounded-full font-bold text-xs uppercase tracking-wider text-emerald-800 bg-white hover:bg-emerald-50 border-2 border-emerald-600 flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <MessageCircle className="w-4 h-4 text-emerald-600" />
+                  <MessageCircle className="w-4 h-4 text-emerald-700" />
                   <span>{LABELS.whatsappInquiry}</span>
                 </a>
               </div>
@@ -422,101 +404,30 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
           </div>
         </div>
 
-        {/* 3. Secciones Tipo Acordeón (Descripción, Modo de Uso, Advertencias, Superficies) */}
-        <div className="mt-10 pt-8 border-t border-slate-200 space-y-4">
-          {/* Acordeón: Descripción */}
-          <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
-            <button
-              type="button"
-              onClick={() => toggleAccordion("description")}
-              className="w-full flex items-center justify-between p-4 text-left font-bold text-sm text-brand-blue hover:text-brand-cyan transition-colors cursor-pointer bg-slate-50/50"
-              aria-expanded={openAccordion.description}
-            >
-              <span>{LABELS.description}</span>
-              <ChevronDown
-                className={`w-4 h-4 text-slate-400 transition-transform ${
-                  openAccordion.description ? "rotate-180 text-brand-cyan" : ""
-                }`}
-              />
-            </button>
-            {openAccordion.description && (
-              <div className="p-4 sm:p-5 text-sm text-slate-600 leading-relaxed border-t border-slate-100">
-                <p>{product.description}</p>
-              </div>
+        {/* 3. Descripción unificada (incluye modo de uso, superficies y advertencias si existen) */}
+        <div className="mt-10 pt-8 border-t border-slate-200">
+          <h2 className="font-bold text-base text-brand-blue mb-3">{LABELS.description}</h2>
+          <div className="text-sm text-slate-600 leading-relaxed space-y-3 whitespace-pre-line">
+            {product.description && <p>{product.description}</p>}
+            {product.instructions && (
+              <p>
+                <strong className="text-slate-800">Modo de uso y dilución: </strong>
+                {product.instructions}
+              </p>
+            )}
+            {product.suitableSurfaces && (
+              <p>
+                <strong className="text-slate-800">Superficies aptas: </strong>
+                {product.suitableSurfaces}
+              </p>
+            )}
+            {product.warnings && (
+              <p>
+                <strong className="text-slate-800">Advertencias: </strong>
+                {product.warnings}
+              </p>
             )}
           </div>
-
-          {/* Acordeón: Modo de Uso y Dilución */}
-          {product.instructions && (
-            <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
-              <button
-                type="button"
-                onClick={() => toggleAccordion("instructions")}
-                className="w-full flex items-center justify-between p-4 text-left font-bold text-sm text-brand-blue hover:text-brand-cyan transition-colors cursor-pointer bg-slate-50/50"
-                aria-expanded={openAccordion.instructions}
-              >
-                <span>{LABELS.instructions}</span>
-                <ChevronDown
-                  className={`w-4 h-4 text-slate-400 transition-transform ${
-                    openAccordion.instructions ? "rotate-180 text-brand-cyan" : ""
-                  }`}
-                />
-              </button>
-              {openAccordion.instructions && (
-                <div className="p-4 sm:p-5 text-sm text-slate-700 leading-relaxed border-t border-slate-100 font-mono text-xs sm:text-sm bg-slate-50/30">
-                  <p>{product.instructions}</p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Acordeón: Advertencias y Seguridad */}
-          {product.warnings && (
-            <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
-              <button
-                type="button"
-                onClick={() => toggleAccordion("warnings")}
-                className="w-full flex items-center justify-between p-4 text-left font-bold text-sm text-red-700 hover:text-red-800 transition-colors cursor-pointer bg-red-50/30"
-                aria-expanded={openAccordion.warnings}
-              >
-                <span>{LABELS.warnings}</span>
-                <ChevronDown
-                  className={`w-4 h-4 text-red-400 transition-transform ${
-                    openAccordion.warnings ? "rotate-180 text-red-600" : ""
-                  }`}
-                />
-              </button>
-              {openAccordion.warnings && (
-                <div className="p-4 sm:p-5 text-xs sm:text-sm text-red-900 leading-relaxed border-t border-red-100 bg-red-50/20">
-                  <p>{product.warnings}</p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Acordeón: Superficies Recomendadas */}
-          {product.suitableSurfaces && (
-            <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
-              <button
-                type="button"
-                onClick={() => toggleAccordion("surfaces")}
-                className="w-full flex items-center justify-between p-4 text-left font-bold text-sm text-brand-blue hover:text-brand-cyan transition-colors cursor-pointer bg-slate-50/50"
-                aria-expanded={openAccordion.surfaces}
-              >
-                <span>{LABELS.surfaces}</span>
-                <ChevronDown
-                  className={`w-4 h-4 text-slate-400 transition-transform ${
-                    openAccordion.surfaces ? "rotate-180 text-brand-cyan" : ""
-                  }`}
-                />
-              </button>
-              {openAccordion.surfaces && (
-                <div className="p-4 sm:p-5 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100">
-                  <p>{product.suitableSurfaces}</p>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </div>
 

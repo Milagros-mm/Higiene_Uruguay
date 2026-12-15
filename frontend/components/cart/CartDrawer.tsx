@@ -279,7 +279,7 @@ export function CartDrawer() {
                           {/* Presentación y Badge de Suelto */}
                           <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                             <span className="inline-block text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
-                              {item.selectedUnit}
+                              {item.product.bulkPresentation || item.selectedUnit}
                             </span>
                             {item.product.isBulk && (
                               <span className="inline-flex items-center text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
@@ -339,11 +339,9 @@ export function CartDrawer() {
                             <span className="font-extrabold text-sm text-slate-900 block leading-tight">
                               {money(item.totalPrice)}
                             </span>
-                            {item.quantity > 1 && (
-                              <span className="text-[10px] text-slate-400">
-                                {money(item.price)} c/u
-                              </span>
-                            )}
+                            <span className="text-[10px] text-slate-500">
+                              {money(item.price)} c/u
+                            </span>
                           </div>
                         </div>
                       </div>
