@@ -342,7 +342,13 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
         <div className="border-t border-slate-200 pt-4">
           <button
             type="button"
-            onClick={() => updateUrlParams({ ofertas: ofertasParam ? undefined : "true" })}
+            onClick={() =>
+              updateUrlParams(
+                ofertasParam
+                  ? { ofertas: undefined }
+                  : { ofertas: "true", rubro: undefined, subrubro: undefined },
+              )
+            }
             aria-pressed={ofertasParam}
             className="w-full flex items-center justify-between text-sm text-slate-700 cursor-pointer"
           >
@@ -606,23 +612,72 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
               )}
             </>
           ) : (
-            <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3">
+            <div className="bg-white border border-slate-200 rounded-xl p-8 sm:p-12 text-center space-y-5">
               <Package className="w-10 h-10 text-slate-300 mx-auto" />
-              <h2 className="text-base font-semibold text-[#0f172a]">
-                No encontramos productos con esos filtros
-              </h2>
-              <p className="text-sm text-slate-600 max-w-md mx-auto">
-                Probá limpiando los filtros o explorando todo el catálogo disponible.
-              </p>
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={handleClearAll}
-                  className="inline-flex items-center gap-2 mt-2 min-h-[44px] px-4 py-2 rounded-lg bg-[#0f172a] hover:bg-[#1e293b] text-white text-sm font-medium cursor-pointer"
+              <div className="space-y-1.5">
+                <h2 className="text-base font-semibold text-[#0f172a]">
+                  No encontramos productos con esos filtros
+                </h2>
+                <p className="text-sm text-slate-600 max-w-md mx-auto">
+                  Probá limpiando los filtros, explorando una categoría o consultanos por WhatsApp
+                  si buscás un producto específico.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={handleClearAll}
+                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-lg bg-[#0f172a] hover:bg-[#1e293b] text-white text-sm font-medium cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Ver todo el catálogo</span>
+                  </button>
+                )}
+
+                <a
+                  href={`https://wa.me/${(storeConfig.whatsapp || "5493442456789").replace(/\D/g, "")}?text=${encodeURIComponent(
+                    qParam
+                      ? `Hola, no encontré "${qParam}" en la tienda online. ¿Lo tienen disponible?`
+                      : "Hola, ¿no encuentro un producto en el catálogo, me pueden asesorar?",
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-lg border-2 border-emerald-600 bg-white hover:bg-emerald-50 text-emerald-800 text-sm font-semibold transition-colors"
                 >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Ver todo el catálogo</span>
-                </button>
+                  <span>¿No encontrás lo que buscás? Consultanos por WhatsApp</span>
+                </a>
+              </div>
+
+              {displayedCategories.filter((c) => !c.isOther).length > 0 && (
+                <div className="pt-4 border-t border-slate-100 space-y-2.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    Categorías sugeridas
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {displayedCategories
+                      .filter((c) => !c.isOther)
+                      .slice(0, 6)
+                      .map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() =>
+                            updateUrlParams({
+                              rubro: cat.slug,
+                              subrubro: undefined,
+                              q: undefined,
+                              ofertas: undefined,
+                            })
+                          }
+                          className="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-cyan-50 hover:text-brand-cyan text-xs font-medium text-slate-700 transition-colors cursor-pointer"
+                        >
+                          {cat.name}
+                        </button>
+                      ))}
+                  </div>
+                </div>
               )}
             </div>
           )}

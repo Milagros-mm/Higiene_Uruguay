@@ -2,10 +2,10 @@
 
 import React, { useMemo } from "react";
 import Link from "next/link";
-import { MapPin, Clock, Phone, Mail, CreditCard } from "lucide-react";
+import { Phone, Mail, CreditCard, ArrowRight, MessageCircle } from "lucide-react";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { getVisibleCategoriesWithProducts } from "@/frontend/services/storeData";
-import { formatHoursLines, STORE } from "@/frontend/utils/store";
+import { STORE } from "@/frontend/utils/store";
 import {
   toSafeHttpUrl,
   toSafeImageSrc,
@@ -28,8 +28,6 @@ export function Footer() {
 
   const storeName = storeConfig.nombre || STORE.name;
   const logoUrl = toSafeImageSrc(storeConfig.logoUrl, "/logotipo.png");
-  const address = storeConfig.direccion || STORE.address;
-  const hoursLines = formatHoursLines(storeConfig.horarios);
   const phoneDisplay = storeConfig.telefono || STORE.phoneDisplay;
   const phoneHref = toSafeTelHref(phoneDisplay);
   const whatsappDigits = (storeConfig.whatsapp || STORE.whatsapp).replace(/\D/g, "");
@@ -40,7 +38,7 @@ export function Footer() {
 
   return (
     <footer className="bg-[#0f172a] text-slate-300 border-t border-slate-800">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 md:py-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 md:py-12">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
           {/* 1. Logo versión blanca y redes */}
           <div>
@@ -137,25 +135,13 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* 4. Contacto y medios de pago */}
-          <div className="space-y-5">
+          {/* 4. Contacto mínimo y medios de pago (el detalle completo vive en /contacto) */}
+          <div className="space-y-4">
             <div>
               <h3 className="font-display text-sm font-semibold tracking-normal text-white mb-3">
                 Contacto
               </h3>
               <ul className="space-y-2 text-sm text-slate-300">
-                <li className="flex items-start gap-2">
-                  <MapPin className="w-4 h-4 text-[#22d3ee] shrink-0 mt-0.5" />
-                  <span>{address}</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Clock className="w-4 h-4 text-[#22d3ee] shrink-0 mt-0.5" />
-                  <div className="space-y-0.5">
-                    {hoursLines.map((line, i) => (
-                      <p key={i}>{line}</p>
-                    ))}
-                  </div>
-                </li>
                 {phoneDisplay && (
                   <li className="flex items-center gap-2">
                     <Phone className="w-4 h-4 text-[#22d3ee] shrink-0" />
@@ -164,6 +150,17 @@ export function Footer() {
                     </a>
                   </li>
                 )}
+                <li className="flex items-center gap-2">
+                  <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
+                  <a
+                    href={`https://wa.me/${whatsappDigits}?text=${encodeURIComponent("Hola, quería hacer una consulta")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-white transition-colors"
+                  >
+                    WhatsApp directo
+                  </a>
+                </li>
                 {email && (
                   <li className="flex items-center gap-2">
                     <Mail className="w-4 h-4 text-[#22d3ee] shrink-0" />
@@ -172,6 +169,15 @@ export function Footer() {
                     </a>
                   </li>
                 )}
+                <li className="pt-1">
+                  <Link
+                    href="/contacto"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#22d3ee] hover:underline"
+                  >
+                    <span>Ver dirección y horarios</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </li>
               </ul>
             </div>
 
@@ -197,7 +203,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 pt-8 border-t border-slate-800 text-center text-sm text-slate-400">
+        <div className="mt-8 pt-6 border-t border-slate-800 text-center text-sm text-slate-400">
           <p>
             &copy; {new Date().getFullYear()} {storeName}. Todos los derechos reservados.
           </p>

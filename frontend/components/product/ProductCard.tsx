@@ -4,7 +4,11 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { ShoppingCart, Check } from "lucide-react";
 import { FrontendProduct } from "@/frontend/adapters/productAdapter";
-import { DEFAULT_PRODUCT_PLACEHOLDER, StoreProduct } from "@/frontend/services/storeData";
+import {
+  DEFAULT_PRODUCT_PLACEHOLDER,
+  getCategoryPlaceholderImage,
+  StoreProduct,
+} from "@/frontend/services/storeData";
 import { Product } from "@/types";
 import { money } from "@/frontend/utils/store";
 import { useCart } from "@/frontend/context/CartContext";
@@ -32,10 +36,14 @@ export function ProductCard({ product }: ProductCardProps) {
   const presentation = product.presentation || product.content || product.bulkPresentation || "";
   const isBulk = Boolean(product.isBulk);
   const canBuy = isBulk ? true : product.inStock !== false;
+  const fallbackImage = getCategoryPlaceholderImage(categoryName, product.name);
   const imageSrc =
     product.images && product.images.length > 0 && product.images[0]
-      ? product.images[0]
-      : DEFAULT_PRODUCT_PLACEHOLDER;
+      ? product.images[0] === "/images/products/bidon.svg" ||
+        product.images[0] === DEFAULT_PRODUCT_PLACEHOLDER
+        ? fallbackImage
+        : product.images[0]
+      : fallbackImage;
 
   const hasDiscount = Boolean(product.originalPrice && product.originalPrice > product.price);
   const discountPercentage =
