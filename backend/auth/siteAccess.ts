@@ -1,4 +1,4 @@
-import { isAdminRole } from "@/backend/auth/requireAdmin";
+import { isAdminRole } from "@/backend/auth/roles";
 
 export type RouteAccessDecision =
   | { action: "allow" }

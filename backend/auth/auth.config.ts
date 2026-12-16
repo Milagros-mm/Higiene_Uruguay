@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { evaluateRouteAccess } from "@/backend/auth/siteAccess";
 
 export const authConfig = {
+  trustHost: true,
   providers: [],
   pages: {
     signIn: "/login",

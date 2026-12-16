@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import proxyMiddleware from "../proxy";
 import { verifyAdminAccess, verifySuperAdminAccess } from "../backend/auth/requireAdmin";
 import { evaluateRouteAccess } from "../backend/auth/siteAccess";
 import { isPasswordBreached, validatePasswordStrength } from "../backend/auth/passwordPolicy";
@@ -306,4 +307,8 @@ test("evaluateRouteAccess blocks public store and APIs in private mode except lo
     }),
     { action: "allow" },
   );
+});
+
+test("proxy middleware initializes cleanly without circular authConfig TDZ error", () => {
+  assert.equal(typeof proxyMiddleware, "function");
 });
