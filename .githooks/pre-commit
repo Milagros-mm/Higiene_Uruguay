@@ -1,0 +1,18 @@
+#!/bin/sh
+set -e
+
+# 1. Block committing any .env files (allow *.env.example templates only)
+staged_env_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '(^|/)\.env(\..+)?$' | grep -vE '\.env\.example$' || true)
+if [ -n "$staged_env_files" ]; then
+  echo "ERROR: Blocked commit containing environment file(s):"
+  echo "$staged_env_files"
+  echo "Remove them from staging with: git reset HEAD <file>"
+  exit 1
+fi
+
+# 2. Scan staged changes for secrets using gitleaks when available
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --config .gitleaks.toml
+else
+  echo "WARN: gitleaks is not installed locally; skipping staged secret scan (CI will still scan on push)."
+fi

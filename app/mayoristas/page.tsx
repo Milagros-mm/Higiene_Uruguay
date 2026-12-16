@@ -13,9 +13,16 @@ import { DEFAULT_PRODUCT_PLACEHOLDER, sanitizeImageUrl } from "@/frontend/servic
 import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 import {
   GUEST_CHECKOUT_STORAGE_KEY,
+  money,
   STORE,
   WHOLESALE_LIST_STORAGE_KEY,
 } from "@/frontend/utils/store";
+import {
+  computeWholesaleRetailReferenceTotal,
+  isWholesaleProductAvailable,
+  MAX_WHOLESALE_QUANTITY,
+  normalizeWholesaleQuantity,
+} from "@/frontend/utils/wholesale";
 
 interface WholesaleListItem {
   productId: string;
@@ -23,6 +30,7 @@ interface WholesaleListItem {
   presentation: string;
   image: string;
   isBulk: boolean;
+  retailUnitPrice?: number;
   quantity: number;
 }
 
@@ -80,6 +88,7 @@ export default function MayoristasPage() {
   const { productos, storeConfig } = useAdminCatalog();
 
   const [listItems, setListItems] = useState<WholesaleListItem[]>([]);
+  const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
   const [hydrated, setHydrated] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -125,8 +134,30 @@ export default function MayoristasPage() {
   const effectiveName = contactName || sessionUser?.name || "";
   const effectivePhone = phone || sessionUser?.phone || "";
 
-  // Productos consultables: incluye productos sin stock (es solo consulta)
+  // Productos consultables: incluye sueltos aunque no tengan stock; no sueltos sin stock quedan visibles pero bloqueados
   const searchableProducts = useMemo(() => productos.filter((p) => p.activo), [productos]);
+
+  const productPriceMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of productos) {
+      map.set(p.id, p.precioSistema);
+    }
+    return map;
+  }, [productos]);
+
+  const enrichedListItems = useMemo(
+    () =>
+      listItems.map((item) => ({
+        ...item,
+        retailUnitPrice: productPriceMap.get(item.productId) ?? item.retailUnitPrice ?? 0,
+      })),
+    [listItems, productPriceMap],
+  );
+
+  const retailReferenceTotal = useMemo(
+    () => computeWholesaleRetailReferenceTotal(enrichedListItems),
+    [enrichedListItems],
+  );
 
   const suggestions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -142,11 +173,21 @@ export default function MayoristasPage() {
   }, [searchableProducts, searchQuery]);
 
   const handleAddProduct = (prod: (typeof searchableProducts)[number]) => {
+    if (!isWholesaleProductAvailable(prod)) return;
+
     const img = sanitizeImageUrl(prod.imagenes?.[0]) || DEFAULT_PRODUCT_PLACEHOLDER;
     setListItems((prev) => {
       const exists = prev.find((i) => i.productId === prod.id);
       if (exists) {
-        return prev.map((i) => (i.productId === prod.id ? { ...i, quantity: i.quantity + 1 } : i));
+        return prev.map((i) =>
+          i.productId === prod.id
+            ? {
+                ...i,
+                retailUnitPrice: prod.precioSistema,
+                quantity: normalizeWholesaleQuantity(i.quantity + 1),
+              }
+            : i,
+        );
       }
       return [
         ...prev,
@@ -156,9 +197,16 @@ export default function MayoristasPage() {
           presentation: prod.presentacion || "",
           image: img,
           isBulk: Boolean(prod.esSuelto),
+          retailUnitPrice: prod.precioSistema,
           quantity: 1,
         },
       ];
+    });
+    setQtyDrafts((prev) => {
+      if (!(prod.id in prev)) return prev;
+      const next = { ...prev };
+      delete next[prod.id];
+      return next;
     });
     setSearchQuery("");
     setShowSuggestions(false);
@@ -168,15 +216,61 @@ export default function MayoristasPage() {
   const handleUpdateQty = (productId: string, nextQty: number) => {
     if (nextQty <= 0) {
       setListItems((prev) => prev.filter((i) => i.productId !== productId));
+      setQtyDrafts((prev) => {
+        if (!(productId in prev)) return prev;
+        const next = { ...prev };
+        delete next[productId];
+        return next;
+      });
       return;
     }
+    const normalizedQty = normalizeWholesaleQuantity(nextQty);
     setListItems((prev) =>
-      prev.map((i) => (i.productId === productId ? { ...i, quantity: nextQty } : i)),
+      prev.map((i) => (i.productId === productId ? { ...i, quantity: normalizedQty } : i)),
     );
+    setQtyDrafts((prev) => {
+      if (!(productId in prev)) return prev;
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
+  };
+
+  const handleQtyInputChange = (productId: string, rawValue: string) => {
+    const digitsOnly = rawValue.replace(/\D/g, "");
+    if (!digitsOnly) {
+      setQtyDrafts((prev) => ({ ...prev, [productId]: "" }));
+      return;
+    }
+    const parsed = Number.parseInt(digitsOnly, 10);
+    if (!Number.isFinite(parsed) || parsed < 1) {
+      setQtyDrafts((prev) => ({ ...prev, [productId]: "" }));
+      return;
+    }
+    const normalizedQty = normalizeWholesaleQuantity(parsed);
+    setQtyDrafts((prev) => ({ ...prev, [productId]: String(normalizedQty) }));
+    setListItems((prev) =>
+      prev.map((i) => (i.productId === productId ? { ...i, quantity: normalizedQty } : i)),
+    );
+  };
+
+  const handleQtyInputBlur = (productId: string) => {
+    setQtyDrafts((prev) => {
+      if (!(productId in prev)) return prev;
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
   };
 
   const handleRemoveItem = (productId: string) => {
     setListItems((prev) => prev.filter((i) => i.productId !== productId));
+    setQtyDrafts((prev) => {
+      if (!(productId in prev)) return prev;
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -266,10 +360,13 @@ export default function MayoristasPage() {
           </p>
         </div>
 
-        {/* Aviso visible sin precios */}
-        <div className="p-3.5 rounded-lg bg-cyan-50 border border-cyan-200 text-sm text-[#0f172a] flex items-center gap-2.5">
-          <Info className="w-4 h-4 text-[#0891b2] shrink-0" />
-          <span className="font-medium">Los precios por mayor te los informamos por WhatsApp.</span>
+        {/* Aviso visible de referencia minorista vs precio mayorista */}
+        <div className="p-3.5 rounded-lg bg-cyan-50 border border-cyan-200 text-sm text-[#0f172a] flex items-start gap-2.5">
+          <Info className="w-4 h-4 text-[#0891b2] shrink-0 mt-0.5" />
+          <span className="font-medium">
+            Los precios por mayor te los informamos por WhatsApp. Los importes mostrados
+            corresponden al precio de lista minorista solo como tope máximo de referencia.
+          </span>
         </div>
 
         <form
@@ -298,43 +395,71 @@ export default function MayoristasPage() {
 
                 {showSuggestions && suggestions.length > 0 && (
                   <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-lg max-h-72 overflow-y-auto no-scrollbar divide-y divide-slate-100">
-                    {suggestions.map((prod) => (
-                      <button
-                        key={prod.id}
-                        type="button"
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          handleAddProduct(prod);
-                        }}
-                        className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center gap-3 transition-colors cursor-pointer"
-                      >
-                        <div className="w-10 h-10 rounded bg-slate-50 border border-slate-200 p-1 shrink-0 flex items-center justify-center">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={toSafeImageSrc(
-                              sanitizeImageUrl(prod.imagenes?.[0]),
-                              DEFAULT_PRODUCT_PLACEHOLDER,
-                            )}
-                            alt={prod.nombre}
-                            className="w-full h-full object-contain"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-medium text-[#0f172a] truncate">
-                            {prod.nombre}
+                    {suggestions.map((prod) => {
+                      const available = isWholesaleProductAvailable(prod);
+                      return (
+                        <button
+                          key={prod.id}
+                          type="button"
+                          disabled={!available}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            if (available) {
+                              handleAddProduct(prod);
+                            }
+                          }}
+                          className={`w-full px-3.5 py-2.5 text-left flex items-center gap-3 transition-colors ${
+                            available
+                              ? "hover:bg-slate-50 cursor-pointer"
+                              : "bg-slate-50/70 opacity-70 cursor-not-allowed"
+                          }`}
+                        >
+                          <div className="w-10 h-10 rounded bg-slate-50 border border-slate-200 p-1 shrink-0 flex items-center justify-center">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={toSafeImageSrc(
+                                sanitizeImageUrl(prod.imagenes?.[0]),
+                                DEFAULT_PRODUCT_PLACEHOLDER,
+                              )}
+                              alt={prod.nombre}
+                              className="w-full h-full object-contain"
+                            />
                           </div>
-                          <div className="text-xs text-slate-500 flex items-center gap-2">
-                            {prod.presentacion && <span>{prod.presentacion}</span>}
-                            {prod.esSuelto && (
-                              <span className="text-amber-800 font-medium">· Suelto</span>
-                            )}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-medium text-[#0f172a] truncate">
+                                {prod.nombre}
+                              </span>
+                              {!available && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-200 text-slate-700 shrink-0">
+                                  Sin stock
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-slate-500 flex items-center gap-2 flex-wrap">
+                              {prod.presentacion && <span>{prod.presentacion}</span>}
+                              {prod.precioSistema > 0 && (
+                                <span className="text-slate-600 font-medium">
+                                  · Ref. minorista: {money(prod.precioSistema)}
+                                </span>
+                              )}
+                              {prod.esSuelto && (
+                                <span className="text-amber-800 font-medium">· Suelto</span>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                        <span className="text-xs font-semibold text-[#0891b2] shrink-0">
-                          + Agregar
-                        </span>
-                      </button>
-                    ))}
+                          {available ? (
+                            <span className="text-xs font-semibold text-[#0891b2] shrink-0">
+                              + Agregar
+                            </span>
+                          ) : (
+                            <span className="text-xs font-medium text-slate-500 shrink-0">
+                              No disponible
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -342,71 +467,121 @@ export default function MayoristasPage() {
               {errors.list && <p className="text-xs text-red-600">{errors.list}</p>}
 
               {/* Lista de productos seleccionados (tarjetas en celular, filas en escritorio) */}
-              {listItems.length > 0 ? (
-                <div className="space-y-2.5 sm:space-y-0 sm:divide-y sm:divide-slate-100 sm:border sm:border-slate-200 sm:rounded-lg overflow-hidden">
-                  {listItems.map((item) => (
-                    <div
-                      key={item.productId}
-                      className="p-3.5 rounded-lg sm:rounded-none border border-slate-200 sm:border-0 bg-slate-50/60 sm:bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-12 h-12 rounded-md bg-white border border-slate-200 p-1 shrink-0 flex items-center justify-center">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={toSafeImageSrc(item.image, DEFAULT_PRODUCT_PLACEHOLDER)}
-                            alt={item.name}
-                            className="w-full h-full object-contain"
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-sm font-semibold text-[#0f172a] leading-snug">
-                            {item.name}
-                          </div>
-                          {item.presentation && (
-                            <div className="text-xs text-slate-500">{item.presentation}</div>
-                          )}
-                          {item.isBulk && (
-                            <div className="text-[11px] font-medium text-amber-800 mt-0.5">
-                              Suelto · confirmar disponibilidad
+              {enrichedListItems.length > 0 ? (
+                <div className="space-y-3">
+                  <div className="space-y-2.5 sm:space-y-0 sm:divide-y sm:divide-slate-100 sm:border sm:border-slate-200 sm:rounded-lg overflow-hidden">
+                    {enrichedListItems.map((item) => {
+                      const draftValue =
+                        item.productId in qtyDrafts
+                          ? qtyDrafts[item.productId]
+                          : String(item.quantity);
+                      const lineReferenceTotal =
+                        item.retailUnitPrice > 0
+                          ? Math.round(item.retailUnitPrice * item.quantity)
+                          : 0;
+
+                      return (
+                        <div
+                          key={item.productId}
+                          className="p-3.5 rounded-lg sm:rounded-none border border-slate-200 sm:border-0 bg-slate-50/60 sm:bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-12 h-12 rounded-md bg-white border border-slate-200 p-1 shrink-0 flex items-center justify-center">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={toSafeImageSrc(item.image, DEFAULT_PRODUCT_PLACEHOLDER)}
+                                alt={item.name}
+                                className="w-full h-full object-contain"
+                              />
                             </div>
-                          )}
+                            <div className="min-w-0">
+                              <div className="text-sm font-semibold text-[#0f172a] leading-snug">
+                                {item.name}
+                              </div>
+                              {item.presentation && (
+                                <div className="text-xs text-slate-500">{item.presentation}</div>
+                              )}
+                              {item.retailUnitPrice > 0 && (
+                                <div className="text-xs text-slate-600 mt-0.5">
+                                  Ref. minorista: {money(item.retailUnitPrice)} c/u
+                                  {item.quantity > 1 && lineReferenceTotal > 0 && (
+                                    <span className="text-slate-500">
+                                      {" "}
+                                      · Subtotal ref.: {money(lineReferenceTotal)}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                              {item.isBulk && (
+                                <div className="text-[11px] font-medium text-amber-800 mt-0.5">
+                                  Suelto · confirmar disponibilidad
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/80">
+                            <div className="flex items-center gap-1 border border-slate-300 bg-white rounded-md p-0.5">
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateQty(item.productId, item.quantity - 1)}
+                                className="p-1.5 text-slate-600 hover:text-[#0f172a] cursor-pointer"
+                                aria-label="Restar cantidad"
+                              >
+                                <Minus className="w-3.5 h-3.5" />
+                              </button>
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                max={MAX_WHOLESALE_QUANTITY}
+                                value={draftValue}
+                                onChange={(e) =>
+                                  handleQtyInputChange(item.productId, e.target.value)
+                                }
+                                onBlur={() => handleQtyInputBlur(item.productId)}
+                                aria-label={`Cantidad para ${item.name}`}
+                                className="w-14 text-center text-sm font-semibold text-[#0f172a] bg-transparent outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateQty(item.productId, item.quantity + 1)}
+                                className="p-1.5 text-slate-600 hover:text-[#0f172a] cursor-pointer"
+                                aria-label="Sumar cantidad"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveItem(item.productId)}
+                              className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer"
+                              aria-label="Quitar producto"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {retailReferenceTotal > 0 && (
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-medium text-slate-600">
+                          Total estimativo de lista minorista (tope máximo de referencia)
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          El precio mayorista real te lo confirma la tienda por WhatsApp.
                         </div>
                       </div>
-
-                      <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/80">
-                        <div className="flex items-center gap-1.5 border border-slate-300 bg-white rounded-md p-0.5">
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateQty(item.productId, item.quantity - 1)}
-                            className="p-1.5 text-slate-600 hover:text-[#0f172a] cursor-pointer"
-                            aria-label="Restar cantidad"
-                          >
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                          <span className="w-8 text-center text-sm font-semibold text-[#0f172a]">
-                            {item.quantity}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateQty(item.productId, item.quantity + 1)}
-                            className="p-1.5 text-slate-600 hover:text-[#0f172a] cursor-pointer"
-                            aria-label="Sumar cantidad"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveItem(item.productId)}
-                          className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer"
-                          aria-label="Quitar producto"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                      <div className="text-lg font-bold text-[#0f172a] shrink-0">
+                        {money(retailReferenceTotal)}
                       </div>
                     </div>
-                  ))}
+                  )}
                 </div>
               ) : (
                 <div className="border border-dashed border-slate-300 rounded-lg p-8 text-center space-y-2">

@@ -50,3 +50,10 @@ Para cargar los productos desde el archivo Excel definitivo, utiliza el comando:
 pnpm db:seed
 ```
 *(Nota: El script definitivo de lectura de Excel está pendiente de la recepción del archivo único).*
+
+## Seguridad y Hooks de Git
+
+Para activar el hook local que bloquea commits con archivos `.env` y escanea secretos con `gitleaks` antes de subir cambios:
+```bash
+git config core.hooksPath .githooks
+```
