@@ -67,9 +67,19 @@ SYNC_BATCH_SIZE=100
 ### 4. Primera prueba manual
 1. Verificá que la PC del local tenga **conexión a internet** (la necesita para enviar los productos a Vercel).
 2. Hacé doble clic en **`sync-una-vez.bat`**.
-3. En la ventana negra vas a ver la cantidad de artículos leídos de `stock_articulo` y los lotes enviados (`200 OK`).
+3. Esperá a que la ventana negra termine de procesar todos los lotes (no la cierres antes de tiempo).
 4. Si algo falla, revisá el detalle en `C:\HigieneUruguay\apollo-agent\logs\sync-YYYY-MM-DD.log`.
-5. Entrá desde el navegador a **`https://higiene-uruguay.vercel.app/admin/sincronizacion`** y **`/admin/productos`** para confirmar que cargaron los artículos reales.
+
+#### Cómo comprobar si la sincronización funcionó
+1. **En la ventana negra (consola):**
+   - Primero te muestra cuántos artículos leyó de Apolo (`Artículos leídos de stock_articulo: ...`).
+   - Después sube **todos** los productos en esa misma corrida divididos de a 100 (`Lote 1/N procesado`, `Lote 2/N procesado`, ..., hasta `Lote N/N procesado`).
+   - Cuando termina todo bien, vas a ver el mensaje **`Sincronización finalizada correctamente`**.
+2. **En tu página web (`https://higiene-uruguay.vercel.app`):**
+   - Iniciá sesión como administrador y entrá a **`/admin/sincronizacion`**: tiene que aparecer un registro nuevo con la fecha/hora de la prueba y la cantidad de productos creados o actualizados.
+   - Entrá a **`/admin/productos`** para confirmar que ya figuran cargados los artículos reales de Apolo (con nombre, precio y stock).
+3. **Si volvés a ejecutar `sync-una-vez.bat` sin haber cambiado nada en Apolo:**
+   - Es normal que diga **`Sin cambios detectados desde la última sincronización (0 requests enviados)`**: el archivo `sync-state.json` guarda qué productos ya subieron para no repetir trabajo ni pisar datos sin cambios. En futuras corridas solo va a enviar productos nuevos o los que hayan cambiado de precio, stock o estado.
 
 ### 5. Automatizar cada 10–15 minutos (Programador de Tareas de Windows)
 Solo hacé este paso después de confirmar que `sync-una-vez.bat` funcionó bien:
