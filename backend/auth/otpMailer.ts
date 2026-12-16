@@ -1,5 +1,9 @@
+import nodemailer from "nodemailer";
+
 const RESEND_API_URL = "https://api.resend.com/emails";
 const EMAIL_SEND_TIMEOUT_MS = 5000;
+const DEFAULT_SMTP_HOST = "smtp.gmail.com";
+const DEFAULT_SMTP_PORT = 465;
 
 export interface SendOtpEmailParams {
   to: string;
@@ -7,30 +11,8 @@ export interface SendOtpEmailParams {
   expiresMinutes: number;
 }
 
-/**
- * Sends a password reset OTP email via Resend when configured.
- * Never logs the OTP code itself in production.
- */
-export async function sendOtpEmail({
-  to,
-  code,
-  expiresMinutes,
-}: SendOtpEmailParams): Promise<{ delivered: boolean }> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.EMAIL_FROM?.trim() || "Higiene Uruguay <no-reply@higieneuruguay.com>";
-
-  if (!apiKey) {
-    if (process.env.NODE_ENV !== "production") {
-      console.info(
-        `[OTP Mailer] RESEND_API_KEY not configured; OTP generated for recovery (expires in ${expiresMinutes} min).`,
-      );
-    } else {
-      console.warn("[OTP Mailer] RESEND_API_KEY is missing in production; email not delivered.");
-    }
-    return { delivered: false };
-  }
-
-  const html = `
+function buildOtpHtml(code: string, expiresMinutes: number): string {
+  return `
     <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; color: #0f172a;">
       <h2 style="color: #0e7490;">Código de recuperación de contraseña</h2>
       <p>Recibimos una solicitud para restablecer tu contraseña en <strong>Higiene Uruguay</strong>.</p>
@@ -43,29 +25,123 @@ export async function sendOtpEmail({
       </p>
     </div>
   `;
+}
+
+async function sendViaResend(params: {
+  apiKey: string;
+  from: string;
+  to: string;
+  subject: string;
+  html: string;
+}): Promise<boolean> {
+  const response = await fetch(RESEND_API_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${params.apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: params.from,
+      to: [params.to],
+      subject: params.subject,
+      html: params.html,
+    }),
+    signal: AbortSignal.timeout(EMAIL_SEND_TIMEOUT_MS),
+  });
+
+  if (!response.ok) {
+    console.error("[OTP Mailer] Resend returned non-OK status:", response.status);
+    return false;
+  }
+
+  return true;
+}
+
+async function sendViaSmtp(params: {
+  host: string;
+  port: number;
+  user: string;
+  pass: string;
+  from: string;
+  to: string;
+  subject: string;
+  html: string;
+}): Promise<boolean> {
+  const transporter = nodemailer.createTransport({
+    host: params.host,
+    port: params.port,
+    secure: params.port === 465,
+    auth: {
+      user: params.user,
+      pass: params.pass,
+    },
+    connectionTimeout: EMAIL_SEND_TIMEOUT_MS,
+    greetingTimeout: EMAIL_SEND_TIMEOUT_MS,
+    socketTimeout: EMAIL_SEND_TIMEOUT_MS,
+  });
+
+  await transporter.sendMail({
+    from: params.from,
+    to: params.to,
+    subject: params.subject,
+    html: params.html,
+  });
+
+  return true;
+}
+
+/**
+ * Sends a password reset OTP email using Resend when configured, or Gmail/SMTP otherwise.
+ * Never logs the OTP code itself.
+ */
+export async function sendOtpEmail({
+  to,
+  code,
+  expiresMinutes,
+}: SendOtpEmailParams): Promise<{ delivered: boolean }> {
+  const subject = "Tu código de recuperación — Higiene Uruguay";
+  const html = buildOtpHtml(code, expiresMinutes);
+
+  const resendApiKey = process.env.RESEND_API_KEY?.trim();
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpPass = process.env.SMTP_PASS?.trim();
+  const smtpHost = process.env.SMTP_HOST?.trim() || DEFAULT_SMTP_HOST;
+  const parsedPort = Number.parseInt(process.env.SMTP_PORT || String(DEFAULT_SMTP_PORT), 10);
+  const smtpPort = Number.isFinite(parsedPort) ? parsedPort : DEFAULT_SMTP_PORT;
 
   try {
-    const response = await fetch(RESEND_API_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to: [to],
-        subject: "Tu código de recuperación — Higiene Uruguay",
-        html,
-      }),
-      signal: AbortSignal.timeout(EMAIL_SEND_TIMEOUT_MS),
-    });
-
-    if (!response.ok) {
-      console.error("[OTP Mailer] Email provider returned non-OK status:", response.status);
-      return { delivered: false };
+    if (resendApiKey) {
+      const from =
+        process.env.EMAIL_FROM?.trim() || "Higiene Uruguay <no-reply@higieneuruguay.com>";
+      const delivered = await sendViaResend({ apiKey: resendApiKey, from, to, subject, html });
+      return { delivered };
     }
 
-    return { delivered: true };
+    if (smtpUser && smtpPass) {
+      const from = process.env.EMAIL_FROM?.trim() || `Higiene Uruguay <${smtpUser}>`;
+      const delivered = await sendViaSmtp({
+        host: smtpHost,
+        port: smtpPort,
+        user: smtpUser,
+        pass: smtpPass,
+        from,
+        to,
+        subject,
+        html,
+      });
+      return { delivered };
+    }
+
+    if (process.env.NODE_ENV !== "production") {
+      console.info(
+        `[OTP Mailer] No email provider configured; OTP generated for recovery (expires in ${expiresMinutes} min).`,
+      );
+    } else {
+      console.warn(
+        "[OTP Mailer] Neither RESEND_API_KEY nor SMTP_USER/SMTP_PASS is configured in production.",
+      );
+    }
+    return { delivered: false };
   } catch (error) {
     console.error("[OTP Mailer] Failed to deliver OTP email:", error);
     return { delivered: false };
