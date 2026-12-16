@@ -41,8 +41,15 @@ export interface OtpRepository {
 export type VerifyOtpResult =
   { ok: true } | { ok: false; reason: "INVALID_OR_EXPIRED" | "LOCKED"; message: string };
 
-function getOtpSecret(): string {
-  return process.env.AUTH_SECRET || "dev-otp-fallback-secret";
+export function getOtpSecret(): string {
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (secret) {
+    return secret;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET environment variable is required in production");
+  }
+  return "dev-only-local-otp-secret";
 }
 
 export function hashOtpCode(email: string, purpose: string, code: string): string {

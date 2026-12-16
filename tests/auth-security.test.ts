@@ -6,6 +6,7 @@ import { verifyAdminAccess, verifySuperAdminAccess } from "../backend/auth/requi
 import { evaluateRouteAccess } from "../backend/auth/siteAccess";
 import { isPasswordBreached, validatePasswordStrength } from "../backend/auth/passwordPolicy";
 import {
+  getOtpSecret,
   issueOtpCode,
   OTP_MAX_ATTEMPTS,
   OTP_PURPOSE_PASSWORD_RESET,
@@ -311,4 +312,30 @@ test("evaluateRouteAccess blocks public store and APIs in private mode except lo
 
 test("proxy middleware initializes cleanly without circular authConfig TDZ error", () => {
   assert.equal(typeof proxyMiddleware, "function");
+});
+
+test("getOtpSecret throws in production when AUTH_SECRET is missing", () => {
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevAuthSecret = process.env.AUTH_SECRET;
+  const envMut = process.env as Record<string, string | undefined>;
+
+  try {
+    envMut.NODE_ENV = "production";
+    delete envMut.AUTH_SECRET;
+    assert.throws(() => getOtpSecret(), /AUTH_SECRET/);
+
+    envMut.AUTH_SECRET = "test-prod-secret";
+    assert.equal(getOtpSecret(), "test-prod-secret");
+  } finally {
+    if (prevNodeEnv === undefined) {
+      delete envMut.NODE_ENV;
+    } else {
+      envMut.NODE_ENV = prevNodeEnv;
+    }
+    if (prevAuthSecret === undefined) {
+      delete envMut.AUTH_SECRET;
+    } else {
+      envMut.AUTH_SECRET = prevAuthSecret;
+    }
+  }
 });

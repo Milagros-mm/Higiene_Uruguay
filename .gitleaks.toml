@@ -1,0 +1,17 @@
+title = "Higiene Uruguay Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist non-secret example environment templates and CI build placeholders"
+paths = [
+  '''^\.env\.example$''',
+  '''^middleware/\.env\.example$''',
+  '''^middleware/apollo-agent/\.env\.example$''',
+]
+regexes = [
+  '''ci-placeholder-secret-for-build-only''',
+  '''replace-with-32-byte-random-secret''',
+  '''replace-with-strong-random-hex-key''',
+]
