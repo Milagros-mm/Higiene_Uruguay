@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/backend/auth/auth";
 import { prisma } from "@/backend/db/prisma";
+import {
+  ROLE_SUPER_ADMIN,
+  ROLE_ADMIN,
+  ROLE_CUSTOMER,
+  isAdminRole,
+  isSuperAdminRole,
+} from "@/backend/auth/roles";
 
-export const ROLE_SUPER_ADMIN = "SUPER_ADMIN";
-export const ROLE_ADMIN = "ADMIN";
-export const ROLE_CUSTOMER = "CUSTOMER";
+export { ROLE_SUPER_ADMIN, ROLE_ADMIN, ROLE_CUSTOMER, isAdminRole, isSuperAdminRole };
 
 export interface AdminSessionUser {
   id: string;
@@ -17,14 +22,6 @@ export type AdminAccessResult =
   { ok: true; user: AdminSessionUser } | { ok: false; status: 401 | 403; error: string };
 
 type FindUserByIdFn = (id: string) => Promise<AdminSessionUser | null>;
-
-export function isAdminRole(role?: string | null): boolean {
-  return role === ROLE_ADMIN || role === ROLE_SUPER_ADMIN;
-}
-
-export function isSuperAdminRole(role?: string | null): boolean {
-  return role === ROLE_SUPER_ADMIN;
-}
 
 /**
  * Verifies admin authorization strictly on the server against the database
