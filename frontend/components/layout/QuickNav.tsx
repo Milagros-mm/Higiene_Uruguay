@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutGrid, Award, Store, ChevronDown, ShoppingBag, Tags, X } from "lucide-react";
+import { LayoutGrid, Award, Store, ChevronDown, ShoppingBag, Tags, Percent, X } from "lucide-react";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { getVisibleBrands, getVisibleCategoriesWithProducts } from "@/frontend/services/storeData";
 import { toSafeIdSegment } from "@/frontend/utils/safeUrl";
@@ -169,6 +169,15 @@ export function QuickNav() {
           >
             <ShoppingBag className="h-4 w-4 text-brand-cyan shrink-0" />
             <span>Catálogo</span>
+          </Link>
+
+          <Link
+            href="/catalogo?ofertas=true"
+            onClick={() => setOpenMenu(null)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-brand-cyan bg-cyan-50/80 border border-cyan-200/80 hover:bg-cyan-100/70 transition-all shrink-0"
+          >
+            <Percent className="h-4 w-4 text-brand-cyan shrink-0" />
+            <span>Ofertas</span>
           </Link>
 
           <Link

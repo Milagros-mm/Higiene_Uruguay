@@ -1,17 +1,28 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { FrontendProduct } from "@/frontend/adapters/productAdapter";
 import { LABELS } from "@/frontend/constants/labels";
 import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
 import { ProductCard } from "@/components/product/ProductCard";
-import { STORE, money, recordProductView } from "@/frontend/utils/store";
+import { money, recordProductView } from "@/frontend/utils/store";
 import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 import { useCart } from "@/frontend/context/CartContext";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
-import { ShoppingCart, Check, Plus, Minus, Truck, Store, Package, Star, Users } from "lucide-react";
-import { WhatsAppIcon } from "@/frontend/components/ui/WhatsAppIcon";
+import {
+  ShoppingCart,
+  Check,
+  Plus,
+  Minus,
+  Truck,
+  Store,
+  Package,
+  Star,
+  Users,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 
 interface ProductDetailClientProps {
   product: FrontendProduct;
@@ -21,6 +32,17 @@ interface ProductDetailClientProps {
 export function ProductDetailClient({ product, relatedProducts }: ProductDetailClientProps) {
   const { addItem } = useCart();
   const { storeConfig } = useAdminCatalog();
+  const relatedCarouselRef = useRef<HTMLDivElement>(null);
+
+  const handleScrollRelated = (direction: "left" | "right") => {
+    const container = relatedCarouselRef.current;
+    if (!container) return;
+    const step = Math.max(container.clientWidth * 0.75, 280);
+    container.scrollBy({
+      left: direction === "left" ? -step : step,
+      behavior: "smooth",
+    });
+  };
 
   // Registra vista anónima del producto para "Productos más vistos" del panel (/admin)
   useEffect(() => {
@@ -67,11 +89,6 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
     setTimeout(() => setIsAdded(false), 1600);
   };
 
-  const whatsappDigits = (storeConfig.whatsapp || STORE.whatsapp).replace(/\D/g, "");
-  const whatsappUrl = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
-    LABELS.whatsappMessage(product.name, money(product.price)),
-  )}`;
-
   // Breadcrumbs oficiales: Inicio > Catálogo > Rubro > Subrubro > Producto
   const breadcrumbItems = [
     { label: "Inicio", href: "/" },
@@ -110,9 +127,35 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
       {/* 2. Tarjeta Principal Tipo Tienda Nube */}
       <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 md:p-10 shadow-xs mb-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-          {/* Columna Izquierda: Galería con miniaturas y zoom */}
-          <div className="lg:col-span-6 flex flex-col gap-4">
-            <div className="relative aspect-square w-full rounded-2xl bg-white border border-slate-200/80 overflow-hidden flex items-center justify-center p-6 group">
+          {/* Columna Izquierda: Galería con miniaturas laterales en desktop */}
+          <div className="lg:col-span-6 flex flex-col-reverse lg:flex-row gap-3.5 items-start">
+            {/* Miniaturas navegables */}
+            {images.length > 1 && (
+              <div className="flex lg:flex-col items-center gap-2.5 overflow-x-auto lg:overflow-x-visible lg:overflow-y-auto w-full lg:w-20 shrink-0 pb-1 lg:pb-0 lg:max-h-[480px]">
+                {images.map((img, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setSelectedImageIndex(idx)}
+                    className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-slate-50 border-2 overflow-hidden shrink-0 transition-all cursor-pointer ${
+                      selectedImageIndex === idx
+                        ? "border-brand-cyan shadow-xs ring-1 ring-brand-cyan/20"
+                        : "border-slate-200 hover:border-slate-300"
+                    }`}
+                    aria-label={`Ver imagen ${idx + 1}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={img}
+                      alt={`Miniatura ${idx + 1}`}
+                      className="w-full h-full object-contain p-1.5"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="relative flex-1 aspect-square w-full rounded-2xl bg-white border border-slate-200/80 overflow-hidden flex items-center justify-center p-6 group">
               {currentImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -136,39 +179,13 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
 
               {/* Leyenda Imagen Ilustrativa */}
               {product.isIllustrativeImage && (
-                <div className="absolute bottom-3 left-4 right-4 text-center pointer-events-none">
+                <div className="absolute bottom-3 left-3 pointer-events-none">
                   <span className="text-[10px] font-medium text-slate-500 bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded-md shadow-2xs">
                     {LABELS.illustrativeImage}
                   </span>
                 </div>
               )}
             </div>
-
-            {/* Miniaturas navegables */}
-            {images.length > 1 && (
-              <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
-                {images.map((img, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setSelectedImageIndex(idx)}
-                    className={`relative w-20 h-20 rounded-xl bg-slate-50 border-2 overflow-hidden shrink-0 transition-all cursor-pointer ${
-                      selectedImageIndex === idx
-                        ? "border-brand-cyan shadow-xs ring-1 ring-brand-cyan/20"
-                        : "border-slate-200 hover:border-slate-300"
-                    }`}
-                    aria-label={`Ver imagen ${idx + 1}`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={img}
-                      alt={`Miniatura ${idx + 1}`}
-                      className="w-full h-full object-contain p-1.5"
-                    />
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
           {/* Columna Derecha: Información Comercial y Compra */}
@@ -206,28 +223,21 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                 {product.name}
               </h1>
 
-              {/* Contenido / Presentación, SKU y disponibilidad */}
-              <div className="flex flex-wrap items-center gap-2 mb-4">
-                {product.content && (
-                  <span className="inline-block text-xs font-semibold text-slate-700 bg-slate-100 px-3 py-1 rounded-lg">
-                    Presentación: {product.content}
-                  </span>
-                )}
-                {product.sku && (
-                  <span className="inline-block text-xs font-medium text-slate-500 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg">
-                    SKU: {product.sku}
-                  </span>
-                )}
-                <span
-                  className={`inline-block text-xs font-semibold px-2.5 py-1 rounded-lg ${
-                    product.inStock
-                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                      : "bg-slate-100 text-slate-600 border border-slate-200"
-                  }`}
-                >
-                  {product.inStock ? "Disponible" : "Sin stock"}
-                </span>
-              </div>
+              {/* Contenido / Presentación y aviso sin stock */}
+              {(product.content || !product.inStock) && (
+                <div className="flex flex-wrap items-center gap-2 mb-4">
+                  {product.content && (
+                    <span className="inline-block text-xs font-semibold text-slate-700 bg-slate-100 px-3 py-1 rounded-lg">
+                      Presentación: {product.content}
+                    </span>
+                  )}
+                  {!product.inStock && (
+                    <span className="inline-block text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200">
+                      Sin stock
+                    </span>
+                  )}
+                </div>
+              )}
 
               {/* Reseñas Reales (Solo si la API las provee) */}
               {hasReviews && (
@@ -372,17 +382,6 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                     )}
                   </button>
                 </div>
-
-                {/* Botón WhatsApp */}
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full h-11 px-4 rounded-full font-bold text-xs uppercase tracking-wider text-emerald-800 bg-white hover:bg-emerald-50 border-2 border-emerald-600 flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <WhatsAppIcon className="w-4 h-4 text-emerald-700" />
-                  <span>{LABELS.whatsappInquiry}</span>
-                </a>
               </div>
 
               {/* Bloque Entrega */}
@@ -446,31 +445,50 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
         </div>
       </div>
 
-      {/* 4. Productos Relacionados */}
+      {/* 4. Productos Relacionados en Carrusel */}
       {relatedProducts.length > 0 && (
         <div className="mt-12">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-xl sm:text-2xl font-bold text-brand-blue tracking-tight">
               {LABELS.relatedProductsTitle}
             </h2>
-            <Link
-              href="/productos"
-              className="text-xs sm:text-sm font-bold text-brand-cyan hover:underline"
-            >
-              {LABELS.viewAllCatalog}
-            </Link>
           </div>
 
-          <div
-            className={`grid grid-cols-2 sm:grid-cols-2 gap-3 sm:gap-4 md:gap-5 ${
-              relatedProducts.length === 3 ? "md:grid-cols-3" : "md:grid-cols-4"
-            }`}
-          >
-            {relatedProducts.map((relProduct) => (
-              <div key={relProduct.id} className="h-full">
-                <ProductCard product={relProduct} />
-              </div>
-            ))}
+          <div className="relative">
+            {relatedProducts.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleScrollRelated("left")}
+                  aria-label="Productos similares anteriores"
+                  className="hidden sm:flex absolute -left-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white border border-slate-200 shadow-md items-center justify-center text-slate-600 hover:text-brand-cyan hover:border-brand-cyan transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleScrollRelated("right")}
+                  aria-label="Siguientes productos similares"
+                  className="hidden sm:flex absolute -right-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white border border-slate-200 shadow-md items-center justify-center text-slate-600 hover:text-brand-cyan hover:border-brand-cyan transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </>
+            )}
+
+            <div
+              ref={relatedCarouselRef}
+              className="flex gap-4 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {relatedProducts.map((relProduct) => (
+                <div
+                  key={relProduct.id}
+                  className="w-[72%] sm:w-[46%] md:w-[31%] lg:w-[23.5%] shrink-0"
+                >
+                  <ProductCard product={relProduct} />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
