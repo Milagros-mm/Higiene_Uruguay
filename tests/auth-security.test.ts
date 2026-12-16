@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { verifyAdminAccess, verifySuperAdminAccess } from "../backend/auth/requireAdmin";
+import { evaluateRouteAccess } from "../backend/auth/siteAccess";
 import { isPasswordBreached, validatePasswordStrength } from "../backend/auth/passwordPolicy";
 import {
   issueOtpCode,
@@ -248,4 +249,61 @@ test("checkRateLimit blocks requests over limit and resets after window", async 
     new Date(t0.getTime() + 61_000),
   );
   assert.equal(afterWindow.allowed, true);
+});
+
+test("evaluateRouteAccess blocks public store and APIs in private mode except login, sync, health, and admins", () => {
+  assert.deepEqual(evaluateRouteAccess({ pathname: "/", isLoggedIn: false, isPrivateMode: true }), {
+    action: "redirect_login",
+  });
+  assert.deepEqual(
+    evaluateRouteAccess({ pathname: "/registro", isLoggedIn: false, isPrivateMode: true }),
+    { action: "redirect_login" },
+  );
+  assert.deepEqual(
+    evaluateRouteAccess({
+      pathname: "/catalogo",
+      isLoggedIn: true,
+      role: "CUSTOMER",
+      isPrivateMode: true,
+    }),
+    { action: "redirect_login" },
+  );
+  assert.deepEqual(
+    evaluateRouteAccess({ pathname: "/api/catalog", isLoggedIn: false, isPrivateMode: true }),
+    {
+      action: "deny_api",
+      status: 401,
+      message: "Tienda en preparación. Iniciá sesión como administrador.",
+    },
+  );
+  assert.deepEqual(
+    evaluateRouteAccess({ pathname: "/api/sync/products", isLoggedIn: false, isPrivateMode: true }),
+    { action: "allow" },
+  );
+  assert.deepEqual(
+    evaluateRouteAccess({ pathname: "/api/health", isLoggedIn: false, isPrivateMode: true }),
+    { action: "allow" },
+  );
+  assert.deepEqual(
+    evaluateRouteAccess({ pathname: "/login", isLoggedIn: false, isPrivateMode: true }),
+    { action: "allow" },
+  );
+  assert.deepEqual(
+    evaluateRouteAccess({
+      pathname: "/",
+      isLoggedIn: true,
+      role: "SUPER_ADMIN",
+      isPrivateMode: true,
+    }),
+    { action: "allow" },
+  );
+  assert.deepEqual(
+    evaluateRouteAccess({
+      pathname: "/admin/productos",
+      isLoggedIn: true,
+      role: "ADMIN",
+      isPrivateMode: true,
+    }),
+    { action: "allow" },
+  );
 });

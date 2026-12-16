@@ -34,6 +34,13 @@ const registerSchema = z
 
 export async function POST(req: Request) {
   try {
+    if (process.env.SITE_PRIVATE_MODE === "true") {
+      return NextResponse.json(
+        { error: "El registro público está temporalmente deshabilitado." },
+        { status: 403 },
+      );
+    }
+
     const clientIp = getClientIp(req);
     const ipLimit = await checkRateLimit(
       `auth:register:ip:${clientIp}`,
