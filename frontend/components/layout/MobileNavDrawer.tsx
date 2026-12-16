@@ -4,20 +4,10 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
-import {
-  X,
-  ChevronDown,
-  Phone,
-  Clock,
-  MessageCircle,
-  User,
-  Package,
-  LogOut,
-  LogIn,
-} from "lucide-react";
+import { X, ChevronDown, Phone, Clock, User, Package, LogOut, LogIn } from "lucide-react";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { getVisibleCategoriesWithProducts } from "@/frontend/services/storeData";
-import { formatHoursLines, STORE } from "@/frontend/utils/store";
+import { formatHoursLines } from "@/frontend/utils/store";
 import { toSafeIdSegment, toSafeImageSrc, toSafeTelHref } from "@/frontend/utils/safeUrl";
 
 interface MobileNavDrawerProps {
@@ -45,25 +35,19 @@ export function MobileNavDrawer({ isOpen, onClose, triggerRef }: MobileNavDrawer
   const isAuthenticated = status === "authenticated" && Boolean(session?.user);
   const firstName = (session?.user?.name || "Cliente").trim().split(" ")[0];
 
-  // Notificar al botón flotante de WhatsApp y bloquear scroll de fondo
+  // Bloquear scroll de fondo mientras el drawer está abierto
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent("nav-drawer-toggle", { detail: { open: isOpen } }));
-
-    if (isOpen) {
-      const prevOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      // Llevar foco al botón cerrar al abrir
-      requestAnimationFrame(() => {
-        closeBtnRef.current?.focus();
-      });
-      return () => {
-        document.body.style.overflow = prevOverflow;
-      };
-    } else if (triggerRef?.current) {
-      // Devolver foco al disparador si estaba abierto
-      window.dispatchEvent(new CustomEvent("nav-drawer-toggle", { detail: { open: false } }));
-    }
-  }, [isOpen, triggerRef]);
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    // Llevar foco al botón cerrar al abrir
+    requestAnimationFrame(() => {
+      closeBtnRef.current?.focus();
+    });
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
 
   // Escape y Focus Trap dentro del drawer
   useEffect(() => {
@@ -105,8 +89,10 @@ export function MobileNavDrawer({ isOpen, onClose, triggerRef }: MobileNavDrawer
 
   if (!isOpen) return null;
 
-  const whatsappDigits = (storeConfig.whatsapp || STORE.whatsapp).replace(/\D/g, "");
-  const phoneDisplay = storeConfig.telefono || STORE.phoneDisplay;
+  const showPublicPhone =
+    Boolean(storeConfig.mostrarTelefonoPublico) && Boolean(storeConfig.telefono?.trim());
+  const phoneDisplay = showPublicPhone ? storeConfig.telefono.trim() : "";
+  const phoneHref = phoneDisplay ? toSafeTelHref(phoneDisplay) : "";
   const hoursLines = formatHoursLines(storeConfig.horarios);
 
   const handleNuestraTienda = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -328,21 +314,14 @@ export function MobileNavDrawer({ isOpen, onClose, triggerRef }: MobileNavDrawer
             )}
           </div>
 
-          {/* 4. Contacto */}
+          {/* 4. Horarios y teléfono (si está habilitado) */}
           <div className="p-4 space-y-2.5 bg-slate-50/70 text-xs text-slate-600">
-            <div className="font-semibold text-slate-500">Contacto</div>
-            <a
-              href={`https://wa.me/${whatsappDigits}?text=${encodeURIComponent("Hola, quería consultar por productos de la tienda")}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[44px] flex items-center gap-2.5 text-sm font-medium text-brand-blue hover:text-brand-cyan transition-colors"
-            >
-              <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
-              <span>Escribir por WhatsApp</span>
-            </a>
-            {phoneDisplay && (
+            <div className="font-semibold text-slate-500">
+              {showPublicPhone && phoneHref ? "Contacto y horarios" : "Horarios de atención"}
+            </div>
+            {showPublicPhone && phoneHref && (
               <a
-                href={toSafeTelHref(phoneDisplay)}
+                href={phoneHref}
                 className="min-h-[44px] flex items-center gap-2.5 text-sm text-slate-700 hover:text-brand-cyan transition-colors"
               >
                 <Phone className="w-4 h-4 text-brand-cyan shrink-0" />

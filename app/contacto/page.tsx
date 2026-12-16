@@ -16,7 +16,10 @@ export default function ContactoPage() {
 
   const address = storeConfig.direccion || STORE.address;
   const hours = storeConfig.horarios || `${STORE.hours.weekdays} | ${STORE.hours.saturday}`;
-  const phoneDisplay = storeConfig.telefono || STORE.phoneDisplay;
+  const showPublicPhone =
+    Boolean(storeConfig.mostrarTelefonoPublico) && Boolean(storeConfig.telefono?.trim());
+  const phoneDisplay = showPublicPhone ? storeConfig.telefono.trim() : "";
+  const phoneHref = phoneDisplay ? toSafeTelHref(phoneDisplay) : "";
   const whatsappDigits = (storeConfig.whatsapp || STORE.whatsapp).replace(/\D/g, "");
   const mapsUrl = toSafeHttpUrl(storeConfig.mapsUrl || STORE.mapsUrl);
   const instagramUrl = toSafeHttpUrl(storeConfig.instagram);
@@ -30,7 +33,9 @@ export default function ContactoPage() {
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0f172a]">Contacto</h1>
           <p className="text-sm text-slate-600 mt-1">
-            Escribinos por WhatsApp, llamanos o acercate a nuestro local.
+            {showPublicPhone
+              ? "Escribinos por WhatsApp, llamanos o acercate a nuestro local."
+              : "Escribinos por WhatsApp o acercate a nuestro local."}
           </p>
         </div>
 
@@ -85,49 +90,48 @@ export default function ContactoPage() {
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2.5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#0f172a]">
-              <Phone className="w-4 h-4 text-[#0891b2]" />
-              <span>Otros canales</span>
+          {(showPublicPhone || storeConfig.email || instagramUrl) && (
+            <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2.5">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#0f172a]">
+                <Phone className="w-4 h-4 text-[#0891b2]" />
+                <span>Otros canales</span>
+              </div>
+              <div className="space-y-1.5 text-sm text-slate-600">
+                {showPublicPhone && phoneHref && (
+                  <div>
+                    Teléfono:{" "}
+                    <a href={phoneHref} className="font-medium text-[#0f172a] hover:underline">
+                      {phoneDisplay}
+                    </a>
+                  </div>
+                )}
+                {storeConfig.email && (
+                  <div className="flex items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-slate-400" />
+                    <a
+                      href={toSafeMailtoHref(storeConfig.email)}
+                      className="font-medium text-[#0f172a] hover:underline"
+                    >
+                      {storeConfig.email}
+                    </a>
+                  </div>
+                )}
+                {instagramUrl && (
+                  <div className="flex items-center gap-1.5">
+                    <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+                    <a
+                      href={instagramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-[#0891b2] hover:underline"
+                    >
+                      Instagram
+                    </a>
+                  </div>
+                )}
+              </div>
             </div>
-            <div className="space-y-1.5 text-sm text-slate-600">
-              {phoneDisplay && (
-                <div>
-                  Teléfono:{" "}
-                  <a
-                    href={toSafeTelHref(phoneDisplay)}
-                    className="font-medium text-[#0f172a] hover:underline"
-                  >
-                    {phoneDisplay}
-                  </a>
-                </div>
-              )}
-              {storeConfig.email && (
-                <div className="flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 text-slate-400" />
-                  <a
-                    href={toSafeMailtoHref(storeConfig.email)}
-                    className="font-medium text-[#0f172a] hover:underline"
-                  >
-                    {storeConfig.email}
-                  </a>
-                </div>
-              )}
-              {instagramUrl && (
-                <div className="flex items-center gap-1.5">
-                  <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
-                  <a
-                    href={instagramUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-medium text-[#0891b2] hover:underline"
-                  >
-                    Instagram
-                  </a>
-                </div>
-              )}
-            </div>
-          </div>
+          )}
         </div>
       </main>
 

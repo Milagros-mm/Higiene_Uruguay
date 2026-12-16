@@ -30,6 +30,7 @@ const storeConfigSchema = z.object({
   nombre: z.string().trim().min(1).max(120),
   logoUrl: z.string().trim().max(2000).optional().default(""),
   telefono: z.string().trim().max(60).optional().default(""),
+  mostrarTelefonoPublico: z.boolean().default(false),
   whatsapp: z.string().trim().max(40).optional().default(""),
   email: z.string().trim().max(150).optional().default(""),
   direccion: z.string().trim().max(250).optional().default(""),

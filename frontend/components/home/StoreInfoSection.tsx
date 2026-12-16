@@ -13,8 +13,10 @@ export function StoreInfoSection() {
   const storeName = storeConfig.nombre || STORE.name;
   const address = storeConfig.direccion || STORE.address;
   const hoursLines = formatHoursLines(storeConfig.horarios);
-  const phoneDisplay = storeConfig.telefono || STORE.phoneDisplay;
-  const phoneHref = toSafeTelHref(phoneDisplay);
+  const showPublicPhone =
+    Boolean(storeConfig.mostrarTelefonoPublico) && Boolean(storeConfig.telefono?.trim());
+  const phoneDisplay = showPublicPhone ? storeConfig.telefono.trim() : "";
+  const phoneHref = phoneDisplay ? toSafeTelHref(phoneDisplay) : "";
   const mapsUrl = toSafeHttpUrl(storeConfig.mapsUrl || STORE.mapsUrl);
   const photoUrl = toSafeImageSrc(storeConfig.home?.nuestraTiendaFotoUrl, "/showroom/local.jpg");
   const description =
@@ -86,7 +88,7 @@ export function StoreInfoSection() {
                   <ArrowRight className="w-4 h-4" />
                 </a>
               )}
-              {phoneDisplay && (
+              {showPublicPhone && phoneHref && (
                 <a
                   href={phoneHref}
                   className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-lg border border-slate-300 bg-white text-[#0f172a] font-semibold text-sm hover:border-brand-cyan hover:text-brand-cyan transition-colors"
