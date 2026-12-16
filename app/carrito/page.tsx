@@ -71,6 +71,7 @@ export default function CarritoCheckoutPage() {
     clearCart,
   } = useCart();
   const { storeConfig, registerStoreOrder } = useAdminCatalog();
+  const safeEmptyLogoUrl = storeConfig.logoUrl ? toSafeImageSrc(storeConfig.logoUrl, "") : "";
 
   const savedGuest = useMemo(() => readSavedGuestData(), []);
 
@@ -395,17 +396,33 @@ export default function CarritoCheckoutPage() {
             </div>
           </div>
         ) : items.length === 0 ? (
-          <div className="max-w-lg mx-auto bg-white border border-slate-200 rounded-xl p-10 text-center space-y-4">
-            <ShoppingBag className="w-10 h-10 text-slate-300 mx-auto" />
-            <h1 className="font-display text-xl font-bold text-[#0f172a]">Tu carrito está vacío</h1>
-            <p className="text-sm text-slate-500">
-              Agregá productos desde el catálogo para armar tu pedido y enviarlo por WhatsApp.
-            </p>
+          <div className="max-w-xl mx-auto bg-white border border-slate-200 rounded-3xl px-6 py-12 sm:p-14 text-center shadow-xs space-y-5">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-cyan-50/70 border border-cyan-100 flex items-center justify-center p-2.5">
+              {safeEmptyLogoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={safeEmptyLogoUrl}
+                  alt="Higiene Uruguay"
+                  className="w-full h-full object-contain opacity-65"
+                />
+              ) : (
+                <ShoppingBag className="w-8 h-8 text-brand-cyan/60" />
+              )}
+            </div>
+            <div className="space-y-2">
+              <h1 className="font-display text-2xl font-bold text-brand-blue">
+                Tu carrito está vacío
+              </h1>
+              <p className="text-sm text-slate-500 max-w-sm mx-auto leading-relaxed">
+                Parece que aún no agregaste productos. Explorá nuestro catálogo y encontrá lo que
+                necesitás.
+              </p>
+            </div>
             <Link
               href="/catalogo"
-              className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#0f172a] hover:bg-[#1e293b] text-white text-sm font-semibold transition-colors"
+              className="inline-flex items-center justify-center px-7 py-3 rounded-full bg-brand-cyan hover:bg-brand-cyan-dark text-white text-sm font-bold transition-colors shadow-xs"
             >
-              Ver catálogo
+              Ir al catálogo
             </Link>
           </div>
         ) : (
