@@ -1,0 +1,16 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    # Runs every 3 days at 12:00 UTC so Supabase free tier never pauses for inactivity.
+    - cron: "0 12 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping production health endpoint
+        run: |
+          curl -fsS --max-time 20 "https://higiene-uruguay.vercel.app/api/health"

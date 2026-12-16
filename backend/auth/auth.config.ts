@@ -1,4 +1,6 @@
 import type { NextAuthConfig } from "next-auth";
+import { NextResponse } from "next/server";
+import { evaluateRouteAccess } from "@/backend/auth/siteAccess";
 
 export const authConfig = {
   providers: [],
@@ -10,20 +12,35 @@ export const authConfig = {
       const isLoggedIn = Boolean(auth?.user);
       const role = (auth?.user as { role?: string } | undefined)?.role;
       const pathname = nextUrl.pathname;
+      const isPrivateMode = process.env.SITE_PRIVATE_MODE === "true";
 
-      if (pathname.startsWith("/admin")) {
-        if (!isLoggedIn) return false;
-        if (role !== "ADMIN") {
-          return Response.redirect(new URL("/", nextUrl));
-        }
+      const decision = evaluateRouteAccess({
+        pathname,
+        isLoggedIn,
+        role,
+        isPrivateMode,
+      });
+
+      if (decision.action === "allow") {
         return true;
       }
 
-      if (pathname.startsWith("/cuenta")) {
-        return isLoggedIn;
+      if (decision.action === "deny_api") {
+        return NextResponse.json({ error: decision.message }, { status: decision.status });
       }
 
-      return true;
+      if (decision.action === "redirect_home") {
+        return Response.redirect(new URL("/", nextUrl));
+      }
+
+      // redirect_login
+      const loginUrl = new URL("/login", nextUrl);
+      if (isPrivateMode && isLoggedIn) {
+        loginUrl.searchParams.set("error", "AccessDenied");
+      } else if (pathname !== "/" && pathname !== "/login") {
+        loginUrl.searchParams.set("callbackUrl", pathname + nextUrl.search);
+      }
+      return Response.redirect(loginUrl);
     },
     jwt({ token, user, trigger, session }) {
       if (user) {

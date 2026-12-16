@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { verifyAdminAccess } from "../backend/auth/requireAdmin";
+import { verifyAdminAccess, verifySuperAdminAccess } from "../backend/auth/requireAdmin";
+import { evaluateRouteAccess } from "../backend/auth/siteAccess";
 import { isPasswordBreached, validatePasswordStrength } from "../backend/auth/passwordPolicy";
 import {
   issueOtpCode,
@@ -84,17 +85,49 @@ test("verifyAdminAccess rejects forged or revoked ADMIN role against DB with 403
   }
 });
 
-test("verifyAdminAccess allows user confirmed as ADMIN in DB", async () => {
-  const result = await verifyAdminAccess({ id: "admin_1", role: "ADMIN" }, async () => ({
+test("verifyAdminAccess allows user confirmed as ADMIN or SUPER_ADMIN in DB", async () => {
+  const adminResult = await verifyAdminAccess({ id: "admin_1", role: "ADMIN" }, async () => ({
     id: "admin_1",
     email: "admin@test.com",
     name: "Admin",
     role: "ADMIN",
   }));
-  assert.equal(result.ok, true);
-  if (result.ok) {
-    assert.equal(result.user.role, "ADMIN");
+  assert.equal(adminResult.ok, true);
+
+  const superResult = await verifyAdminAccess({ id: "super_1", role: "SUPER_ADMIN" }, async () => ({
+    id: "super_1",
+    email: "super@test.com",
+    name: "Super Admin",
+    role: "SUPER_ADMIN",
+  }));
+  assert.equal(superResult.ok, true);
+});
+
+test("verifySuperAdminAccess rejects ADMIN managers with 403 and allows only SUPER_ADMIN", async () => {
+  const managerResult = await verifySuperAdminAccess(
+    { id: "admin_1", role: "ADMIN" },
+    async () => ({
+      id: "admin_1",
+      email: "manager@test.com",
+      name: "Manager",
+      role: "ADMIN",
+    }),
+  );
+  assert.equal(managerResult.ok, false);
+  if (!managerResult.ok) {
+    assert.equal(managerResult.status, 403);
   }
+
+  const superResult = await verifySuperAdminAccess(
+    { id: "super_1", role: "SUPER_ADMIN" },
+    async () => ({
+      id: "super_1",
+      email: "super@test.com",
+      name: "Super Admin",
+      role: "SUPER_ADMIN",
+    }),
+  );
+  assert.equal(superResult.ok, true);
 });
 
 test("validatePasswordStrength enforces minimum 8 characters and rejects common passwords", () => {
@@ -216,4 +249,61 @@ test("checkRateLimit blocks requests over limit and resets after window", async 
     new Date(t0.getTime() + 61_000),
   );
   assert.equal(afterWindow.allowed, true);
+});
+
+test("evaluateRouteAccess blocks public store and APIs in private mode except login, sync, health, and admins", () => {
+  assert.deepEqual(evaluateRouteAccess({ pathname: "/", isLoggedIn: false, isPrivateMode: true }), {
+    action: "redirect_login",
+  });
+  assert.deepEqual(
+    evaluateRouteAccess({ pathname: "/registro", isLoggedIn: false, isPrivateMode: true }),
+    { action: "redirect_login" },
+  );
+  assert.deepEqual(
+    evaluateRouteAccess({
+      pathname: "/catalogo",
+      isLoggedIn: true,
+      role: "CUSTOMER",
+      isPrivateMode: true,
+    }),
+    { action: "redirect_login" },
+  );
+  assert.deepEqual(
+    evaluateRouteAccess({ pathname: "/api/catalog", isLoggedIn: false, isPrivateMode: true }),
+    {
+      action: "deny_api",
+      status: 401,
+      message: "Tienda en preparación. Iniciá sesión como administrador.",
+    },
+  );
+  assert.deepEqual(
+    evaluateRouteAccess({ pathname: "/api/sync/products", isLoggedIn: false, isPrivateMode: true }),
+    { action: "allow" },
+  );
+  assert.deepEqual(
+    evaluateRouteAccess({ pathname: "/api/health", isLoggedIn: false, isPrivateMode: true }),
+    { action: "allow" },
+  );
+  assert.deepEqual(
+    evaluateRouteAccess({ pathname: "/login", isLoggedIn: false, isPrivateMode: true }),
+    { action: "allow" },
+  );
+  assert.deepEqual(
+    evaluateRouteAccess({
+      pathname: "/",
+      isLoggedIn: true,
+      role: "SUPER_ADMIN",
+      isPrivateMode: true,
+    }),
+    { action: "allow" },
+  );
+  assert.deepEqual(
+    evaluateRouteAccess({
+      pathname: "/admin/productos",
+      isLoggedIn: true,
+      role: "ADMIN",
+      isPrivateMode: true,
+    }),
+    { action: "allow" },
+  );
 });

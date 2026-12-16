@@ -45,6 +45,32 @@ async function generateNextOrderNumber(): Promise<string> {
   return String(candidate);
 }
 
+export async function GET() {
+  try {
+    const session = await auth();
+    const user = session?.user as { id?: string; email?: string | null } | undefined;
+
+    if (!user?.id && !user?.email) {
+      return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+    }
+
+    const filters: Array<{ userId?: string; customerEmail?: string }> = [];
+    if (user.id) filters.push({ userId: user.id });
+    if (user.email) filters.push({ customerEmail: user.email.toLowerCase().trim() });
+
+    const orders = await prisma.order.findMany({
+      where: { OR: filters },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+
+    return NextResponse.json({ orders });
+  } catch (error) {
+    console.error("Error fetching authenticated user orders:", error);
+    return NextResponse.json({ error: "Error al obtener tus pedidos" }, { status: 500 });
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const rawBody = await request.json().catch(() => null);

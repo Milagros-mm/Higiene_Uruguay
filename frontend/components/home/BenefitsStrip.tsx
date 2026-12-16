@@ -1,13 +1,14 @@
 "use client";
 
 import React from "react";
-import { Truck, Tags, CreditCard, MessageCircle } from "lucide-react";
+import { Truck, Tags, CreditCard } from "lucide-react";
+import { WhatsAppIcon } from "@/frontend/components/ui/WhatsAppIcon";
 
 const BENEFIT_ITEMS = [
-  { icon: Truck, label: "Retiro o envío" },
+  { icon: Truck, label: "Retiro en local · Envíos a coordinar" },
   { icon: Tags, label: "Mayorista y minorista" },
-  { icon: CreditCard, label: "Medios de pago" },
-  { icon: MessageCircle, label: "Atención por WhatsApp" },
+  { icon: CreditCard, label: "Pago coordinado por WhatsApp" },
+  { icon: WhatsAppIcon, label: "Atención por WhatsApp" },
 ];
 
 export function BenefitsStrip() {

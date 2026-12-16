@@ -6,8 +6,11 @@ import { allProducts } from "@/frontend/mock/mock-data";
 import {
   STORE,
   ProductViewEvent,
+  StorePromotionConfig,
+  DEFAULT_PROMOTION_CONFIG,
   getStoredProductViews,
   saveStoredProductViews,
+  saveStoredPromotionConfig,
   countProductViewsInPeriod,
 } from "@/frontend/utils/store";
 import { DATA_SOURCE } from "@/frontend/services/storeData";
@@ -16,7 +19,9 @@ import {
   createStoreOrderApi,
   deactivateAdminProduct,
   fetchAdminCatalogSnapshot,
+  fetchAdminCustomersApi,
   fetchPublicCatalogSnapshot,
+  fetchPublicStoreConfigApi,
   fetchSyncLogsSnapshot,
   patchAdminBrandStatus,
   patchAdminCategoryStatus,
@@ -32,6 +37,7 @@ import {
   removeAdminCategory,
   removeAdminDiscount,
   removeAdminSubCategory,
+  saveAdminStoreConfigApi,
 } from "@/frontend/services/adminApi";
 
 // ============================================================================
@@ -357,7 +363,7 @@ interface AdminCatalogContextType {
   runSyncNow: () => Promise<void>;
 
   // Configuración
-  saveStoreConfig: (config: AdminStoreConfig) => Promise<void>;
+  saveStoreConfig: (config: AdminStoreConfig, promoConfig?: StorePromotionConfig) => Promise<void>;
 
   // Notificaciones
   showToast: (title: string, type?: "success" | "info" | "warning", onUndo?: () => void) => void;
@@ -1028,44 +1034,22 @@ const INITIAL_STORE_CONFIG: AdminStoreConfig = {
   facebook: "https://facebook.com/higieneuruguay",
   envioDomicilioHabilitado: true,
   retiroLocalHabilitado: true,
-  costoEnvioBase: 1500,
-  envioGratisDesde: 25000,
-  aclaracionEnvio: "Envíos sin cargo en Concepción del Uruguay superando los $ 25.000.",
+  costoEnvioBase: 0,
+  envioGratisDesde: 0,
+  aclaracionEnvio:
+    "Retiro sin cargo en el local. Los envíos son a cargo del cliente y se coordinan directamente por WhatsApp.",
   pagoTransferenciaHabilitado: true,
   pagoEfectivoHabilitado: true,
-  descuentoTransferenciaPorcentaje: 10,
+  descuentoTransferenciaPorcentaje: 0,
   mediosPago: [
-    { id: "efectivo", nombre: "Efectivo", habilitado: true },
-    { id: "transferencia", nombre: "Transferencia bancaria", habilitado: true },
+    { id: "efectivo", nombre: "Efectivo (a coordinar)", habilitado: true },
+    { id: "transferencia", nombre: "Transferencia bancaria (a coordinar)", habilitado: true },
     { id: "debito", nombre: "Tarjeta de débito (en local)", habilitado: false },
   ],
-  aclaracionPago: "El pago se coordina directamente por WhatsApp una vez confirmado el pedido.",
-  cuentasBancarias: [
-    {
-      id: "bank-01",
-      banco: "Banco Entre Ríos",
-      titular: "Higiene Uruguay",
-      alias: "HIGIENE.URUGUAY.ER",
-      cbu: "3860001001000012345678",
-      activa: true,
-    },
-  ],
-  usuariosPanel: [
-    {
-      id: "usr-01",
-      nombre: "Administración Higiene Uruguay",
-      email: "admin@higieneuruguay.com.ar",
-      rol: "Administrador",
-      activo: true,
-    },
-    {
-      id: "usr-02",
-      nombre: "Atención al Público y Pedidos",
-      email: "ventas@higieneuruguay.com.ar",
-      rol: "Operador",
-      activo: true,
-    },
-  ],
+  aclaracionPago:
+    "Los pagos (efectivo o transferencia) y retiros/envíos se coordinan directamente con la tienda por WhatsApp.",
+  cuentasBancarias: [],
+  usuariosPanel: [],
   home: INITIAL_HOME_CONFIG,
 };
 
@@ -1223,15 +1207,29 @@ function buildInitialProductViews(): ProductViewEvent[] {
 }
 
 export function AdminCatalogProvider({ children }: { children: React.ReactNode }) {
-  const [rubros, setRubros] = useState<AdminRubro[]>(INITIAL_RUBROS);
-  const [subrubros, setSubrubros] = useState<AdminSubrubro[]>(INITIAL_SUBRUBROS);
-  const [marcas, setMarcas] = useState<AdminMarca[]>(INITIAL_MARCAS);
-  const [productos, setProductos] = useState<AdminProduct[]>(INITIAL_PRODUCTOS);
-  const [descuentos, setDescuentos] = useState<AdminDiscount[]>(INITIAL_DESCUENTOS);
-  const [pedidos, setPedidos] = useState<AdminOrder[]>(INITIAL_PEDIDOS);
-  const [clientes, setClientes] = useState<AdminCustomer[]>(INITIAL_CLIENTES);
-  const [consultas, setConsultas] = useState<AdminInquiry[]>(INITIAL_CONSULTAS);
-  const [syncLogs, setSyncLogs] = useState<AdminSyncLog[]>(INITIAL_SYNC_LOGS);
+  const [rubros, setRubros] = useState<AdminRubro[]>(DATA_SOURCE === "api" ? [] : INITIAL_RUBROS);
+  const [subrubros, setSubrubros] = useState<AdminSubrubro[]>(
+    DATA_SOURCE === "api" ? [] : INITIAL_SUBRUBROS,
+  );
+  const [marcas, setMarcas] = useState<AdminMarca[]>(DATA_SOURCE === "api" ? [] : INITIAL_MARCAS);
+  const [productos, setProductos] = useState<AdminProduct[]>(
+    DATA_SOURCE === "api" ? [] : INITIAL_PRODUCTOS,
+  );
+  const [descuentos, setDescuentos] = useState<AdminDiscount[]>(
+    DATA_SOURCE === "api" ? [] : INITIAL_DESCUENTOS,
+  );
+  const [pedidos, setPedidos] = useState<AdminOrder[]>(
+    DATA_SOURCE === "api" ? [] : INITIAL_PEDIDOS,
+  );
+  const [clientes, setClientes] = useState<AdminCustomer[]>(
+    DATA_SOURCE === "api" ? [] : INITIAL_CLIENTES,
+  );
+  const [consultas, setConsultas] = useState<AdminInquiry[]>(
+    DATA_SOURCE === "api" ? [] : INITIAL_CONSULTAS,
+  );
+  const [syncLogs, setSyncLogs] = useState<AdminSyncLog[]>(
+    DATA_SOURCE === "api" ? [] : INITIAL_SYNC_LOGS,
+  );
   const [storeConfig, setStoreConfig] = useState<AdminStoreConfig>(INITIAL_STORE_CONFIG);
   const [productViews, setProductViews] = useState<ProductViewEvent[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
@@ -1243,20 +1241,22 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     let cancelled = false;
 
     const hydrate = async () => {
-      const loaded = loadInitialState();
-      setDescuentos(loaded.descuentos);
-      setPedidos(loaded.pedidos);
-      setClientes(loaded.clientes);
-      setConsultas(loaded.consultas);
-      setStoreConfig(loaded.storeConfig);
-
       if (DATA_SOURCE === "api") {
         const isAdminRoute =
           typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
 
         try {
+          const configPromise = fetchPublicStoreConfigApi().catch(() => ({
+            storeConfig: null,
+            promoConfig: null,
+          }));
+
           if (isAdminRoute) {
-            const snapshot = await fetchAdminCatalogSnapshot();
+            const [snapshot, customers, remoteConfig] = await Promise.all([
+              fetchAdminCatalogSnapshot(),
+              fetchAdminCustomersApi().catch(() => []),
+              configPromise,
+            ]);
             if (cancelled) return;
             setRubros(snapshot.rubros);
             setSubrubros(snapshot.subrubros);
@@ -1265,15 +1265,48 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
             setDescuentos(snapshot.descuentos);
             setPedidos(snapshot.pedidos);
             setSyncLogs(snapshot.syncLogs);
+            setClientes(customers);
+            if (remoteConfig.storeConfig) {
+              setStoreConfig((prev) => ({
+                ...prev,
+                ...remoteConfig.storeConfig,
+                home: { ...prev.home, ...(remoteConfig.storeConfig?.home || {}) },
+              }));
+            }
+            if (remoteConfig.promoConfig) {
+              saveStoredPromotionConfig({
+                ...DEFAULT_PROMOTION_CONFIG,
+                ...remoteConfig.promoConfig,
+              });
+            }
           } else {
-            const publicSnapshot = await fetchPublicCatalogSnapshot();
+            const [publicSnapshot, remoteConfig] = await Promise.all([
+              fetchPublicCatalogSnapshot(),
+              configPromise,
+            ]);
             if (cancelled) return;
             setRubros(publicSnapshot.rubros);
             setSubrubros(publicSnapshot.subrubros);
             setMarcas(publicSnapshot.marcas);
             setProductos(publicSnapshot.productos);
             setDescuentos(publicSnapshot.descuentos);
+            setPedidos([]);
+            setClientes([]);
+            setConsultas([]);
             setSyncLogs([]);
+            if (remoteConfig.storeConfig) {
+              setStoreConfig((prev) => ({
+                ...prev,
+                ...remoteConfig.storeConfig,
+                home: { ...prev.home, ...(remoteConfig.storeConfig?.home || {}) },
+              }));
+            }
+            if (remoteConfig.promoConfig) {
+              saveStoredPromotionConfig({
+                ...DEFAULT_PROMOTION_CONFIG,
+                ...remoteConfig.promoConfig,
+              });
+            }
           }
         } catch (error) {
           console.error("No se pudo cargar el catálogo desde la API:", error);
@@ -1282,14 +1315,23 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
           setSubrubros([]);
           setMarcas([]);
           setProductos([]);
+          setDescuentos([]);
+          setPedidos([]);
+          setClientes([]);
           setSyncLogs([]);
         }
       } else {
+        const loaded = loadInitialState();
         setRubros(loaded.rubros);
         setSubrubros(loaded.subrubros);
         setMarcas(loaded.marcas);
         setProductos(loaded.productos);
+        setDescuentos(loaded.descuentos);
+        setPedidos(loaded.pedidos);
+        setClientes(loaded.clientes);
+        setConsultas(loaded.consultas);
         setSyncLogs(loaded.syncLogs);
+        setStoreConfig(loaded.storeConfig);
       }
 
       const storedViews = getStoredProductViews();
@@ -1945,9 +1987,31 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   };
 
   // --- Configuración ---
-  const saveStoreConfig = async (config: AdminStoreConfig) => {
+  const saveStoreConfig = async (config: AdminStoreConfig, promoConfig?: StorePromotionConfig) => {
+    if (DATA_SOURCE === "api") {
+      try {
+        await saveAdminStoreConfigApi(config, promoConfig);
+        setStoreConfig(config);
+        if (promoConfig) {
+          saveStoredPromotionConfig(promoConfig);
+        }
+        showToast("Configuración guardada y sincronizada en el servidor");
+      } catch (error) {
+        console.error("Error saving store config:", error);
+        showToast(
+          error instanceof Error ? error.message : "No se pudo guardar la configuración",
+          "warning",
+        );
+        throw error;
+      }
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 350));
     setStoreConfig(config);
+    if (promoConfig) {
+      saveStoredPromotionConfig(promoConfig);
+    }
     showToast("Cambios guardados");
   };
 

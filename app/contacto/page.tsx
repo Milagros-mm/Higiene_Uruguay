@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { MapPin, Clock, Phone, Mail, MessageCircle, ExternalLink } from "lucide-react";
+import { MapPin, Clock, Phone, Mail, ExternalLink } from "lucide-react";
+import { WhatsAppIcon } from "@/frontend/components/ui/WhatsAppIcon";
 import { Header } from "@/frontend/components/layout/Header";
 import { Footer } from "@/frontend/components/layout/Footer";
 import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
@@ -36,7 +37,7 @@ export default function ContactoPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
             <div className="flex items-center gap-2 text-sm font-semibold text-[#0f172a]">
-              <MessageCircle className="w-4 h-4 text-[#25D366]" />
+              <WhatsAppIcon className="w-4 h-4 text-[#25D366]" />
               <span>WhatsApp</span>
             </div>
             <p className="text-sm text-slate-600">

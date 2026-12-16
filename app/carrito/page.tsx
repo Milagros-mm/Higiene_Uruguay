@@ -9,7 +9,6 @@ import {
   Plus,
   Minus,
   CheckCircle2,
-  MessageCircle,
   Copy,
   Check,
   RefreshCw,
@@ -18,6 +17,7 @@ import {
   AlertCircle,
   ArrowLeft,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/frontend/components/ui/WhatsAppIcon";
 import { Header } from "@/frontend/components/layout/Header";
 import { Footer } from "@/frontend/components/layout/Footer";
 import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
@@ -742,12 +742,18 @@ export default function CarritoCheckoutPage() {
                       >
                         <div className="flex items-center gap-2 text-sm font-semibold text-[#0f172a]">
                           <Truck className="w-4 h-4 text-[#0891b2]" />
-                          <span>Envío a domicilio</span>
+                          <span>Envío a cargo del cliente</span>
                         </div>
                         <p className="text-xs text-slate-500 mt-1">
-                          {qualifiesFreeShipping
-                            ? "Gratis en este pedido"
-                            : `${money(storeConfig.costoEnvioBase || 0)} · Gratis desde ${money(storeConfig.envioGratisDesde)}`}
+                          {storeConfig.costoEnvioBase > 0
+                            ? qualifiesFreeShipping
+                              ? "Gratis en este pedido"
+                              : `${money(storeConfig.costoEnvioBase)}${
+                                  storeConfig.envioGratisDesde > 0
+                                    ? ` · Gratis desde ${money(storeConfig.envioGratisDesde)}`
+                                    : ""
+                                }`
+                            : "A coordinar por WhatsApp (el cliente elige quién y cuándo retira)"}
                         </p>
                       </button>
                     )}
@@ -927,9 +933,11 @@ export default function CarritoCheckoutPage() {
                     <span>
                       {deliveryType === "PICKUP"
                         ? "Retiro gratis"
-                        : shippingCost === 0
-                          ? "Gratis"
-                          : money(shippingCost)}
+                        : shippingCost > 0
+                          ? money(shippingCost)
+                          : storeConfig.costoEnvioBase > 0
+                            ? "Gratis"
+                            : "A coordinar por WhatsApp"}
                     </span>
                   </div>
 
@@ -952,7 +960,7 @@ export default function CarritoCheckoutPage() {
                   disabled={isSubmitting}
                   className="w-full py-3 px-4 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
                 >
-                  <MessageCircle className="w-4 h-4" />
+                  <WhatsAppIcon className="w-4 h-4" />
                   <span>
                     {isSubmitting ? "Enviando pedido..." : "Confirmar y enviar por WhatsApp"}
                   </span>
