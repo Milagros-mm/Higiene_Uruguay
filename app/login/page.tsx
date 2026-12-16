@@ -110,12 +110,9 @@ function LoginFormContent() {
       {/* Tarjeta de inicio de sesión */}
       <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs">
         {/* Título de la sección */}
-        <h1 className="text-2xl sm:text-3xl font-bold text-center text-brand-blue tracking-tight mb-2">
+        <h1 className="text-2xl sm:text-3xl font-bold text-center text-brand-blue tracking-tight mb-6">
           Iniciá sesión
         </h1>
-        <p className="text-sm text-slate-500 text-center mb-6">
-          Ingresá tus credenciales para acceder a tu cuenta
-        </p>
 
         {/* Formulario */}
         <form onSubmit={handleSubmit} className="space-y-5">
