@@ -111,7 +111,7 @@ function LoginFormContent() {
       <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs">
         {/* Título de la sección */}
         <h1 className="text-2xl sm:text-3xl font-bold text-center text-brand-blue tracking-tight mb-6">
-          Iniciá sesión
+          Iniciar sesión
         </h1>
 
         {/* Formulario */}

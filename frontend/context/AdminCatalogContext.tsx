@@ -244,6 +244,7 @@ export interface AdminStoreConfig {
   nombre: string;
   logoUrl: string;
   telefono: string;
+  mostrarTelefonoPublico: boolean;
   whatsapp: string;
   email: string;
   direccion: string;
@@ -1025,6 +1026,7 @@ const INITIAL_STORE_CONFIG: AdminStoreConfig = {
   nombre: STORE.name,
   logoUrl: "/logotipo.png",
   telefono: STORE.phoneDisplay,
+  mostrarTelefonoPublico: false,
   whatsapp: STORE.whatsapp,
   email: "contacto@higieneuruguay.com.ar",
   direccion: STORE.address,

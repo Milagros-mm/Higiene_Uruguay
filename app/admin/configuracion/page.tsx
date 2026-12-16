@@ -404,6 +404,15 @@ export default function TiendaConfigPage() {
                     />
                   </div>
 
+                  <div className="sm:col-span-2 rounded-md border border-slate-200 bg-slate-50/70 p-3.5">
+                    <AdminToggle
+                      checked={Boolean(formData.mostrarTelefonoPublico)}
+                      onChange={(val) => setFormData({ ...formData, mostrarTelefonoPublico: val })}
+                      label="Mostrar teléfono público para permitir llamadas"
+                      description="Si está desactivado, el número de teléfono para llamadas directas queda oculto en la tienda, menú móvil y contacto (se mantiene únicamente WhatsApp)."
+                    />
+                  </div>
+
                   <div className="sm:col-span-2">
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">
                       Horarios de atención
