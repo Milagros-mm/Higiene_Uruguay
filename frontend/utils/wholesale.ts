@@ -11,15 +11,35 @@ export interface WholesalePriceLineItem {
   quantity: number;
 }
 
+export interface WholesaleWhatsAppLineItem {
+  name: string;
+  presentation?: string;
+  quantity: number;
+  isBulk: boolean;
+  hasImmediateStock?: boolean;
+}
+
 /**
- * Bulk products (esSuelto) can always be requested via wholesale inquiry.
- * Standard products require positive stock with valid ERP stock data.
+ * Returns true when a wholesale item has immediate shelf stock (or is a bulk item handled via inquiry).
  */
-export function isWholesaleProductAvailable(product: WholesaleStockCheckItem): boolean {
+export function hasWholesaleImmediateStock(product: WholesaleStockCheckItem): boolean {
   if (product.esSuelto) {
     return true;
   }
   return product.stock > 0 && !product.stockSinDato;
+}
+
+/**
+ * Formats a wholesale inquiry item for the WhatsApp message.
+ */
+export function formatWholesaleWhatsAppLine(item: WholesaleWhatsAppLineItem): string {
+  const pres = item.presentation ? ` (${item.presentation})` : "";
+  const statusTag = item.isBulk
+    ? " [Suelto: confirmar disponibilidad]"
+    : item.hasImmediateStock === false
+      ? " [Sin stock inmediato: consultar disponibilidad]"
+      : "";
+  return `• *${item.quantity}x* ${item.name}${pres}${statusTag}`;
 }
 
 /**

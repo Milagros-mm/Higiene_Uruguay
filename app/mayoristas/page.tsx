@@ -19,7 +19,8 @@ import {
 } from "@/frontend/utils/store";
 import {
   computeWholesaleRetailReferenceTotal,
-  isWholesaleProductAvailable,
+  formatWholesaleWhatsAppLine,
+  hasWholesaleImmediateStock,
   MAX_WHOLESALE_QUANTITY,
   normalizeWholesaleQuantity,
 } from "@/frontend/utils/wholesale";
@@ -30,6 +31,7 @@ interface WholesaleListItem {
   presentation: string;
   image: string;
   isBulk: boolean;
+  hasImmediateStock?: boolean;
   retailUnitPrice?: number;
   quantity: number;
 }
@@ -134,24 +136,36 @@ export default function MayoristasPage() {
   const effectiveName = contactName || sessionUser?.name || "";
   const effectivePhone = phone || sessionUser?.phone || "";
 
-  // Productos consultables: incluye sueltos aunque no tengan stock; no sueltos sin stock quedan visibles pero bloqueados
+  // Productos consultables: todos los activos (los no sueltos sin stock muestran aviso informativo)
   const searchableProducts = useMemo(() => productos.filter((p) => p.activo), [productos]);
 
-  const productPriceMap = useMemo(() => {
-    const map = new Map<string, number>();
+  const productMetaMap = useMemo(() => {
+    const map = new Map<
+      string,
+      { retailUnitPrice: number; hasImmediateStock: boolean; isBulk: boolean }
+    >();
     for (const p of productos) {
-      map.set(p.id, p.precioSistema);
+      map.set(p.id, {
+        retailUnitPrice: p.precioSistema,
+        hasImmediateStock: hasWholesaleImmediateStock(p),
+        isBulk: Boolean(p.esSuelto),
+      });
     }
     return map;
   }, [productos]);
 
   const enrichedListItems = useMemo(
     () =>
-      listItems.map((item) => ({
-        ...item,
-        retailUnitPrice: productPriceMap.get(item.productId) ?? item.retailUnitPrice ?? 0,
-      })),
-    [listItems, productPriceMap],
+      listItems.map((item) => {
+        const meta = productMetaMap.get(item.productId);
+        return {
+          ...item,
+          isBulk: meta?.isBulk ?? item.isBulk,
+          hasImmediateStock: meta?.hasImmediateStock ?? item.hasImmediateStock ?? true,
+          retailUnitPrice: meta?.retailUnitPrice ?? item.retailUnitPrice ?? 0,
+        };
+      }),
+    [listItems, productMetaMap],
   );
 
   const retailReferenceTotal = useMemo(
@@ -173,8 +187,7 @@ export default function MayoristasPage() {
   }, [searchableProducts, searchQuery]);
 
   const handleAddProduct = (prod: (typeof searchableProducts)[number]) => {
-    if (!isWholesaleProductAvailable(prod)) return;
-
+    const hasImmediateStock = hasWholesaleImmediateStock(prod);
     const img = sanitizeImageUrl(prod.imagenes?.[0]) || DEFAULT_PRODUCT_PLACEHOLDER;
     setListItems((prev) => {
       const exists = prev.find((i) => i.productId === prod.id);
@@ -183,6 +196,8 @@ export default function MayoristasPage() {
           i.productId === prod.id
             ? {
                 ...i,
+                isBulk: Boolean(prod.esSuelto),
+                hasImmediateStock,
                 retailUnitPrice: prod.precioSistema,
                 quantity: normalizeWholesaleQuantity(i.quantity + 1),
               }
@@ -197,6 +212,7 @@ export default function MayoristasPage() {
           presentation: prod.presentacion || "",
           image: img,
           isBulk: Boolean(prod.esSuelto),
+          hasImmediateStock,
           retailUnitPrice: prod.precioSistema,
           quantity: 1,
         },
@@ -314,10 +330,8 @@ export default function MayoristasPage() {
     lines.push(`----------------------------------------`);
     lines.push(`📦 *LISTA DE PRODUCTOS:*`);
 
-    listItems.forEach((item) => {
-      const pres = item.presentation ? ` (${item.presentation})` : "";
-      const bulkTag = item.isBulk ? " [Suelto: confirmar disponibilidad]" : "";
-      lines.push(`• *${item.quantity}x* ${item.name}${pres}${bulkTag}`);
+    enrichedListItems.forEach((item) => {
+      lines.push(formatWholesaleWhatsAppLine(item));
     });
 
     if (notes.trim()) {
@@ -396,23 +410,16 @@ export default function MayoristasPage() {
                 {showSuggestions && suggestions.length > 0 && (
                   <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-lg max-h-72 overflow-y-auto no-scrollbar divide-y divide-slate-100">
                     {suggestions.map((prod) => {
-                      const available = isWholesaleProductAvailable(prod);
+                      const hasStock = hasWholesaleImmediateStock(prod);
                       return (
                         <button
                           key={prod.id}
                           type="button"
-                          disabled={!available}
                           onMouseDown={(e) => {
                             e.preventDefault();
-                            if (available) {
-                              handleAddProduct(prod);
-                            }
+                            handleAddProduct(prod);
                           }}
-                          className={`w-full px-3.5 py-2.5 text-left flex items-center gap-3 transition-colors ${
-                            available
-                              ? "hover:bg-slate-50 cursor-pointer"
-                              : "bg-slate-50/70 opacity-70 cursor-not-allowed"
-                          }`}
+                          className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center gap-3 transition-colors cursor-pointer"
                         >
                           <div className="w-10 h-10 rounded bg-slate-50 border border-slate-200 p-1 shrink-0 flex items-center justify-center">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -430,9 +437,9 @@ export default function MayoristasPage() {
                               <span className="text-sm font-medium text-[#0f172a] truncate">
                                 {prod.nombre}
                               </span>
-                              {!available && (
-                                <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-200 text-slate-700 shrink-0">
-                                  Sin stock
+                              {!hasStock && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                                  Sin stock inmediato
                                 </span>
                               )}
                             </div>
@@ -448,15 +455,9 @@ export default function MayoristasPage() {
                               )}
                             </div>
                           </div>
-                          {available ? (
-                            <span className="text-xs font-semibold text-[#0891b2] shrink-0">
-                              + Agregar
-                            </span>
-                          ) : (
-                            <span className="text-xs font-medium text-slate-500 shrink-0">
-                              No disponible
-                            </span>
-                          )}
+                          <span className="text-xs font-semibold text-[#0891b2] shrink-0">
+                            + Agregar
+                          </span>
                         </button>
                       );
                     })}
@@ -515,6 +516,11 @@ export default function MayoristasPage() {
                               {item.isBulk && (
                                 <div className="text-[11px] font-medium text-amber-800 mt-0.5">
                                   Suelto · confirmar disponibilidad
+                                </div>
+                              )}
+                              {!item.isBulk && !item.hasImmediateStock && (
+                                <div className="text-[11px] font-medium text-amber-800 mt-0.5">
+                                  Sin stock inmediato · consultar disponibilidad
                                 </div>
                               )}
                             </div>

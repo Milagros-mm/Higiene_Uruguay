@@ -2,35 +2,64 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   computeWholesaleRetailReferenceTotal,
-  isWholesaleProductAvailable,
+  formatWholesaleWhatsAppLine,
+  hasWholesaleImmediateStock,
   MAX_WHOLESALE_QUANTITY,
   normalizeWholesaleQuantity,
 } from "../frontend/utils/wholesale";
 
-test("isWholesaleProductAvailable blocks non-bulk products with zero, negative, or missing stock", () => {
+test("hasWholesaleImmediateStock detects non-bulk products with zero, negative, or missing stock", () => {
   assert.equal(
-    isWholesaleProductAvailable({ esSuelto: false, stock: 0, stockSinDato: false }),
+    hasWholesaleImmediateStock({ esSuelto: false, stock: 0, stockSinDato: false }),
     false,
   );
   assert.equal(
-    isWholesaleProductAvailable({ esSuelto: false, stock: -3, stockSinDato: true }),
+    hasWholesaleImmediateStock({ esSuelto: false, stock: -3, stockSinDato: true }),
     false,
   );
   assert.equal(
-    isWholesaleProductAvailable({ esSuelto: false, stock: 5, stockSinDato: true }),
+    hasWholesaleImmediateStock({ esSuelto: false, stock: 5, stockSinDato: true }),
     false,
   );
   assert.equal(
-    isWholesaleProductAvailable({ esSuelto: false, stock: 1, stockSinDato: false }),
+    hasWholesaleImmediateStock({ esSuelto: false, stock: 1, stockSinDato: false }),
     true,
   );
 });
 
-test("isWholesaleProductAvailable always allows bulk products regardless of stock", () => {
-  assert.equal(isWholesaleProductAvailable({ esSuelto: true, stock: 0, stockSinDato: true }), true);
+test("hasWholesaleImmediateStock treats bulk products as handled by bulk availability", () => {
+  assert.equal(hasWholesaleImmediateStock({ esSuelto: true, stock: 0, stockSinDato: true }), true);
+  assert.equal(hasWholesaleImmediateStock({ esSuelto: true, stock: -1, stockSinDato: true }), true);
+});
+
+test("formatWholesaleWhatsAppLine marks bulk and out-of-stock items appropriately", () => {
   assert.equal(
-    isWholesaleProductAvailable({ esSuelto: true, stock: -1, stockSinDato: true }),
-    true,
+    formatWholesaleWhatsAppLine({
+      name: "Palo de escoba",
+      presentation: "1.20 m",
+      quantity: 30,
+      isBulk: false,
+      hasImmediateStock: false,
+    }),
+    "• *30x* Palo de escoba (1.20 m) [Sin stock inmediato: consultar disponibilidad]",
+  );
+  assert.equal(
+    formatWholesaleWhatsAppLine({
+      name: "Lavandina",
+      quantity: 10,
+      isBulk: true,
+      hasImmediateStock: false,
+    }),
+    "• *10x* Lavandina [Suelto: confirmar disponibilidad]",
+  );
+  assert.equal(
+    formatWholesaleWhatsAppLine({
+      name: "Detergente",
+      quantity: 5,
+      isBulk: false,
+      hasImmediateStock: true,
+    }),
+    "• *5x* Detergente",
   );
 });
 
