@@ -113,7 +113,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
     const message =
       typeof (data as { error?: unknown }).error === "string"
         ? (data as { error: string }).error
-        : `Error HTTP ${response.status}`;
+        : "No se pudo completar la operación. Intentá nuevamente.";
     throw new Error(message);
   }
   return data as T;
@@ -777,7 +777,7 @@ export async function uploadImageDirectlyToCloudinary(
   });
 
   if (!uploadResponse.ok) {
-    throw new Error("No se pudo subir la imagen a Cloudinary");
+    throw new Error("No se pudo subir la imagen");
   }
 
   const uploaded = (await uploadResponse.json()) as {
@@ -786,7 +786,7 @@ export async function uploadImageDirectlyToCloudinary(
   };
 
   if (!uploaded.secure_url || !uploaded.public_id) {
-    throw new Error("Respuesta inválida de Cloudinary");
+    throw new Error("No se pudo procesar la imagen subida");
   }
 
   return {

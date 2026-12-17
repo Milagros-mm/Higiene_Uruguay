@@ -137,16 +137,13 @@ export default function SyncPage() {
             </summary>
             <div className="mt-2.5 space-y-1.5 leading-relaxed">
               <p>
-                1. El agente local lee <code>stock_articulo</code> de Apolo cada 10–15 minutos y
-                envía solo los productos nuevos, modificados o dados de baja.
+                1. El agente local consulta Apolo cada 10–15 minutos y envía solo los productos
+                nuevos, modificados o dados de baja.
               </p>
+              <p>2. Actualiza precio, stock físico y disponibilidad de venta del sistema.</p>
               <p>
-                2. Actualiza precio, stock físico y disponibilidad del sistema (<code>ADESACT</code>{" "}
-                / <code>ANOVENTA</code>).
-              </p>
-              <p>
-                3. Conserva intactos nombres editados en el panel, fotos en Cloudinary,
-                descripciones, rubros, subrubros, marcas, productos sueltos y baja lógica web.
+                3. Conserva intactos nombres editados en el panel, fotos cargadas, descripciones,
+                rubros, subrubros, marcas, productos sueltos y la visibilidad en la tienda.
               </p>
             </div>
           </details>

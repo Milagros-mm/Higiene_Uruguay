@@ -115,9 +115,7 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
         setImagePublicIds((prev) => ({ ...prev, [uploaded.url]: uploaded.publicId }));
         markDirty();
       } catch (error) {
-        setUploadError(
-          error instanceof Error ? error.message : "No se pudo subir la imagen a Cloudinary",
-        );
+        setUploadError(error instanceof Error ? error.message : "No se pudo subir la imagen");
       } finally {
         setIsUploadingImage(false);
       }

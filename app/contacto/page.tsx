@@ -14,15 +14,19 @@ import { toSafeHttpUrl, toSafeMailtoHref, toSafeTelHref } from "@/frontend/utils
 export default function ContactoPage() {
   const { storeConfig } = useAdminCatalog();
 
-  const address = storeConfig.direccion || STORE.address;
-  const hours = storeConfig.horarios || `${STORE.hours.weekdays} | ${STORE.hours.saturday}`;
+  const address = storeConfig.direccion?.trim() || "";
+  const hoursRaw = storeConfig.horarios?.trim() || "";
+  const hoursLines = hoursRaw ? formatHoursLines(hoursRaw) : [];
   const showPublicPhone =
     Boolean(storeConfig.mostrarTelefonoPublico) && Boolean(storeConfig.telefono?.trim());
   const phoneDisplay = showPublicPhone ? storeConfig.telefono.trim() : "";
   const phoneHref = phoneDisplay ? toSafeTelHref(phoneDisplay) : "";
+  const emailDisplay = storeConfig.email?.trim() || "";
+  const emailHref = emailDisplay ? toSafeMailtoHref(emailDisplay) : "";
   const whatsappDigits = (storeConfig.whatsapp || STORE.whatsapp).replace(/\D/g, "");
-  const mapsUrl = toSafeHttpUrl(storeConfig.mapsUrl || STORE.mapsUrl);
+  const mapsUrl = toSafeHttpUrl(storeConfig.mapsUrl);
   const instagramUrl = toSafeHttpUrl(storeConfig.instagram);
+  const facebookUrl = toSafeHttpUrl(storeConfig.facebook);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
@@ -59,38 +63,42 @@ export default function ContactoPage() {
             </a>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#0f172a]">
-              <MapPin className="w-4 h-4 text-[#0891b2]" />
-              <span>Dirección</span>
+          {(address || mapsUrl) && (
+            <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#0f172a]">
+                <MapPin className="w-4 h-4 text-[#0891b2]" />
+                <span>Dirección</span>
+              </div>
+              {address && <p className="text-sm text-slate-600">{address}</p>}
+              {mapsUrl && (
+                <a
+                  href={mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0891b2] hover:underline pt-1"
+                >
+                  <span>Cómo llegar en Google Maps</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
             </div>
-            <p className="text-sm text-slate-600">{address}</p>
-            {mapsUrl && (
-              <a
-                href={mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0891b2] hover:underline pt-1"
-              >
-                <span>Cómo llegar en Google Maps</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-          </div>
+          )}
 
-          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#0f172a]">
-              <Clock className="w-4 h-4 text-[#0891b2]" />
-              <span>Horarios de atención</span>
+          {hoursLines.length > 0 && (
+            <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#0f172a]">
+                <Clock className="w-4 h-4 text-[#0891b2]" />
+                <span>Horarios de atención</span>
+              </div>
+              <div className="text-sm text-slate-600 space-y-0.5">
+                {hoursLines.map((line, i) => (
+                  <p key={i}>{line}</p>
+                ))}
+              </div>
             </div>
-            <div className="text-sm text-slate-600 space-y-0.5">
-              {formatHoursLines(hours).map((line, i) => (
-                <p key={i}>{line}</p>
-              ))}
-            </div>
-          </div>
+          )}
 
-          {(showPublicPhone || storeConfig.email || instagramUrl) && (
+          {(Boolean(showPublicPhone && phoneHref) || emailHref || instagramUrl || facebookUrl) && (
             <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2.5">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#0f172a]">
                 <Phone className="w-4 h-4 text-[#0891b2]" />
@@ -105,14 +113,11 @@ export default function ContactoPage() {
                     </a>
                   </div>
                 )}
-                {storeConfig.email && (
+                {emailHref && (
                   <div className="flex items-center gap-1.5">
                     <Mail className="w-3.5 h-3.5 text-slate-400" />
-                    <a
-                      href={toSafeMailtoHref(storeConfig.email)}
-                      className="font-medium text-[#0f172a] hover:underline"
-                    >
-                      {storeConfig.email}
+                    <a href={emailHref} className="font-medium text-[#0f172a] hover:underline">
+                      {emailDisplay}
                     </a>
                   </div>
                 )}
@@ -126,6 +131,19 @@ export default function ContactoPage() {
                       className="font-medium text-[#0891b2] hover:underline"
                     >
                       Instagram
+                    </a>
+                  </div>
+                )}
+                {facebookUrl && (
+                  <div className="flex items-center gap-1.5">
+                    <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+                    <a
+                      href={facebookUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-[#0891b2] hover:underline"
+                    >
+                      Facebook
                     </a>
                   </div>
                 )}

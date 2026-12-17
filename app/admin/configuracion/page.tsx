@@ -210,8 +210,13 @@ export default function TiendaConfigPage() {
       setUserError("Ingresá una contraseña inicial de al menos 8 caracteres.");
       return;
     }
-    if (editingUser && isChangingUserPassword && nextPassword.length < 8) {
-      setUserError("Ingresá una nueva contraseña de al menos 8 caracteres o cancelá el cambio.");
+    if (
+      editingUser &&
+      isChangingUserPassword &&
+      nextPassword.length > 0 &&
+      nextPassword.length < 8
+    ) {
+      setUserError("Ingresá una nueva contraseña de al menos 8 caracteres.");
       return;
     }
 
@@ -717,8 +722,8 @@ export default function TiendaConfigPage() {
                   <AdminToggle
                     checked={formData.envioDomicilioHabilitado}
                     onChange={(val) => setFormData({ ...formData, envioDomicilioHabilitado: val })}
-                    label="Envío a domicilio"
-                    description="Habilita el campo de dirección durante el pedido."
+                    label="Envío / cadete a coordinar por WhatsApp"
+                    description="Habilita la entrega a coordinar por WhatsApp con el cliente (sin pedir dirección obligatoria)."
                   />
                 </div>
 
@@ -1146,31 +1151,16 @@ export default function TiendaConfigPage() {
                 </div>
               ) : (
                 <div className="rounded-md border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="block text-xs font-semibold text-slate-800">
-                      Nueva contraseña *
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsChangingUserPassword(false);
-                        setUserPassword("");
-                        setShowUserPassword(false);
-                        setUserError("");
-                      }}
-                      className="text-xs text-slate-500 hover:text-slate-800 underline cursor-pointer"
-                    >
-                      Cancelar cambio
-                    </button>
-                  </div>
+                  <label className="block text-xs font-semibold text-slate-800">
+                    Nueva contraseña (opcional)
+                  </label>
                   <div className="relative">
                     <input
                       type={showUserPassword ? "text" : "password"}
-                      required
                       minLength={8}
                       value={userPassword}
                       onChange={(e) => setUserPassword(e.target.value)}
-                      placeholder="Mínimo 8 caracteres"
+                      placeholder="Dejá vacío para mantener la actual (mín. 8 caracteres)"
                       className="w-full pl-3.5 pr-10 py-2 rounded-md border border-slate-300 bg-white text-sm text-slate-900"
                     />
                     <button
