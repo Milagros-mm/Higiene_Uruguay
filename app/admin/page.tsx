@@ -10,6 +10,7 @@ import {
 } from "@/frontend/context/AdminCatalogContext";
 import { money } from "@/frontend/utils/store";
 import { toSafeIdSegment } from "@/frontend/utils/safeUrl";
+import { tracksProductStock } from "@/frontend/utils/wholesale";
 
 export default function AdminDashboardPage() {
   const { productos, pedidos, syncLogs, isSyncing, runSyncNow, getProductViewsCount } =
@@ -23,23 +24,26 @@ export default function AdminDashboardPage() {
   const ventasPeriodo = pedidosPeriodo.reduce((acc, p) => acc + p.total, 0);
 
   const productosActivos = productos.filter((p) => p.activo).length;
-  // C.6: Los productos sueltos no cuentan en "Productos sin stock"
-  const productosSinStock = productos.filter((p) => p.activo && !p.esSuelto && p.stock <= 0);
+  // C.6: Los productos sueltos sin control de stock no cuentan en "Productos sin stock"
+  const productosSinStock = productos.filter(
+    (p) => p.activo && tracksProductStock(p) && p.stock <= 0,
+  );
 
-  // C.1 y C.6: Agrupar avisos por producto (sin stock / stock bajo solo en no-sueltos)
+  // C.1 y C.6: Agrupar avisos por producto
   const avisosPorProducto = productos
     .map((prod) => {
       const problemas: string[] = [];
       let critica = false;
+      const hasStockControl = tracksProductStock(prod);
 
       if (!prod.precioSistema || prod.precioSistema <= 0) {
         problemas.push("sin precio");
         critica = true;
       }
-      if (!prod.esSuelto && prod.stock <= 0) {
+      if (hasStockControl && prod.stock <= 0) {
         problemas.push("sin stock");
         critica = true;
-      } else if (!prod.esSuelto && prod.stock > 0 && prod.stock <= 5) {
+      } else if (hasStockControl && prod.stock > 0 && prod.stock <= 5) {
         problemas.push(`stock bajo (${prod.stock})`);
       }
       if (!prod.imagenes || prod.imagenes.length === 0) {

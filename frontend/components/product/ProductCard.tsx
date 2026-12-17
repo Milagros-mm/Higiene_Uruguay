@@ -35,7 +35,9 @@ export function ProductCard({ product }: ProductCardProps) {
   const brandName = product.brand?.trim() || "";
   const presentation = product.presentation || product.content || product.bulkPresentation || "";
   const isBulk = Boolean(product.isBulk);
-  const canBuy = isBulk ? true : product.inStock !== false;
+  const trackStock = Boolean(product.trackStock);
+  const canBuy = isBulk && !trackStock ? true : product.inStock !== false;
+  const requiresStockInquiry = isBulk && !trackStock;
   const fallbackImage = getCategoryPlaceholderImage(categoryName, product.name);
   const imageSrc =
     product.images && product.images.length > 0 && product.images[0]
@@ -79,7 +81,7 @@ export function ProductCard({ product }: ProductCardProps) {
       brand: brandName || undefined,
       isBulk,
       bulkPresentation: presentation || undefined,
-      requiresStockInquiry: isBulk,
+      requiresStockInquiry,
     });
 
     setIsAdded(true);
@@ -141,10 +143,15 @@ export function ProductCard({ product }: ProductCardProps) {
             </div>
           )}
 
-          {/* Producto suelto */}
-          {isBulk && (
+          {/* Producto suelto sin stock controlado */}
+          {requiresStockInquiry && (
             <div className="text-[11px] font-medium text-amber-900 bg-amber-50 border border-amber-200 rounded-md px-2 py-0.5 w-fit mt-1">
               Sujeto a disponibilidad
+            </div>
+          )}
+          {isBulk && trackStock && (
+            <div className="text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded-md px-2 py-0.5 w-fit mt-1">
+              Suelto
             </div>
           )}
         </div>
