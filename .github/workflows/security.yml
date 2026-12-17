@@ -46,16 +46,19 @@ jobs:
     name: Semgrep SAST
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    container:
-      image: semgrep/semgrep:latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Install Semgrep
+        run: |
+          python3 -m venv /tmp/semgrep-venv
+          /tmp/semgrep-venv/bin/pip install --no-cache-dir semgrep
+
       - name: Run Semgrep security scan
         run: >
-          semgrep scan
+          /tmp/semgrep-venv/bin/semgrep scan
           --config p/typescript
           --config p/react
           --config p/nextjs
