@@ -2,6 +2,7 @@ export const MAX_WHOLESALE_QUANTITY = 10000;
 
 export interface WholesaleStockCheckItem {
   esSuelto: boolean;
+  controlarStock?: boolean;
   stock: number;
   stockSinDato?: boolean;
 }
@@ -20,10 +21,21 @@ export interface WholesaleWhatsAppLineItem {
 }
 
 /**
- * Returns true when a wholesale item has immediate shelf stock (or is a bulk item handled via inquiry).
+ * Returns true when a product tracks physical inventory (standard products, or bulk products
+ * explicitly configured to use shelf stock from Apolo).
+ */
+export function tracksProductStock(product: {
+  esSuelto: boolean;
+  controlarStock?: boolean;
+}): boolean {
+  return !product.esSuelto || Boolean(product.controlarStock);
+}
+
+/**
+ * Returns true when a wholesale item has immediate shelf stock (or is an untracked bulk item).
  */
 export function hasWholesaleImmediateStock(product: WholesaleStockCheckItem): boolean {
-  if (product.esSuelto) {
+  if (!tracksProductStock(product)) {
     return true;
   }
   return product.stock > 0 && !product.stockSinDato;
