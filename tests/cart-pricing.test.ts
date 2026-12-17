@@ -5,7 +5,8 @@ import {
   computeCartTotals,
   reconcileCartItems,
 } from "../frontend/utils/cartTotals";
-import type { CartItem } from "../frontend/types";
+import { buildWhatsAppOrderMessage } from "../frontend/utils/store";
+import type { CartItem, CheckoutFormData } from "../frontend/types";
 
 test("calculateDiscountPercentage returns consistent rounded percentage", () => {
   assert.equal(calculateDiscountPercentage(4200, 3500), 17);
@@ -126,4 +127,40 @@ test("reconcileCartItems refreshes stale 1/10 localStorage prices, presentations
   assert.equal(reconciled[0].product.originalPrice, 4200);
   assert.equal(reconciled[0].selectedUnit, "Bidón 10 Litros");
   assert.equal(reconciled[0].product.images[0], "/images/products/bidon.svg");
+});
+
+test("buildWhatsAppOrderMessage coordinates delivery via WhatsApp without requiring an address", () => {
+  const checkoutData: CheckoutFormData = {
+    orderNumber: "1050",
+    customerName: "María Gómez",
+    phone: "344215123456",
+    deliveryType: "DELIVERY",
+    paymentMethod: "EFECTIVO",
+    finalTotal: 4000,
+    shippingCost: 0,
+  };
+  const items: CartItem[] = [
+    {
+      quantity: 2,
+      selectedUnit: "Bidón 5L",
+      price: 2000,
+      totalPrice: 4000,
+      product: {
+        id: "p1",
+        slug: "lavandina-5l",
+        name: "Lavandina 5L",
+        description: "",
+        price: 2000,
+        categoryId: "1",
+        images: [],
+        inStock: true,
+        badges: [],
+      },
+    },
+  ];
+
+  const message = buildWhatsAppOrderMessage(checkoutData, items, 4000, false);
+  assert.ok(message.includes("Envío / cadete a coordinar por WhatsApp"));
+  assert.ok(message.includes("A coordinar por WhatsApp"));
+  assert.equal(message.includes("Dirección:"), false);
 });

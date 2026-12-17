@@ -58,9 +58,8 @@ export default function TerminosPage() {
           <section className="space-y-2 text-sm text-slate-700 leading-relaxed">
             <h2 className="text-base font-semibold text-[#0f172a]">4. Entregas y retiros</h2>
             <p>
-              Los horarios de retiro en el local y las condiciones de envío a domicilio en
-              Concepción del Uruguay se coordinan directamente por WhatsApp tras confirmar el
-              pedido.
+              Los horarios de retiro en el local y las entregas por cadete o envío se coordinan
+              directamente por WhatsApp tras confirmar el pedido.
             </p>
           </section>
         </article>

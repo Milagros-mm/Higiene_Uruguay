@@ -83,12 +83,6 @@ export async function POST(request: NextRequest) {
     }
 
     const input = parsed.data;
-    if (input.deliveryMode === "Envío a domicilio" && !input.deliveryAddress?.trim()) {
-      return NextResponse.json(
-        { error: "Ingresá una dirección para envío a domicilio" },
-        { status: 400 },
-      );
-    }
 
     const productIds = Array.from(new Set(input.items.map((i) => i.productId)));
     const [session, dbProducts, activeDiscounts, reservedMap] = await Promise.all([

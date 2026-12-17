@@ -40,8 +40,6 @@ interface SavedGuestData {
   customerName: string;
   phone: string;
   email: string;
-  address: string;
-  cornerStreet: string;
 }
 
 function readSavedGuestData(): Partial<SavedGuestData> {
@@ -93,8 +91,6 @@ export default function CarritoCheckoutPage() {
   const [phone, setPhone] = useState<string>(savedGuest.phone || "");
   const [email, setEmail] = useState<string>(savedGuest.email || "");
   const [deliveryType, setDeliveryType] = useState<"PICKUP" | "DELIVERY">(defaultDelivery);
-  const [address, setAddress] = useState<string>(savedGuest.address || "");
-  const [cornerStreet, setCornerStreet] = useState<string>(savedGuest.cornerStreet || "");
   const [paymentMethodId, setPaymentMethodId] = useState<string>(
     enabledPaymentMethods[0]?.id || "transferencia",
   );
@@ -107,7 +103,6 @@ export default function CarritoCheckoutPage() {
   const [errors, setErrors] = useState<{
     customerName?: string;
     phone?: string;
-    address?: string;
     submit?: string;
   }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -198,16 +193,12 @@ export default function CarritoCheckoutPage() {
     e.preventDefault();
     if (isSubmitting || confirmedOrder || items.length === 0) return;
 
-    const nextErrors: { customerName?: string; phone?: string; address?: string; submit?: string } =
-      {};
+    const nextErrors: { customerName?: string; phone?: string; submit?: string } = {};
     if (!effectiveName.trim()) {
       nextErrors.customerName = "Ingresá tu nombre y apellido.";
     }
     if (!effectivePhone.trim() || effectivePhone.replace(/\D/g, "").length < 7) {
       nextErrors.phone = "Ingresá un teléfono o WhatsApp válido.";
-    }
-    if (deliveryType === "DELIVERY" && !address.trim()) {
-      nextErrors.address = "Ingresá la dirección de entrega.";
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -228,8 +219,6 @@ export default function CarritoCheckoutPage() {
               customerName: effectiveName.trim(),
               phone: effectivePhone.trim(),
               email: effectiveEmail.trim(),
-              address: address.trim(),
-              cornerStreet: cornerStreet.trim(),
             }),
           );
         } catch {
@@ -244,10 +233,7 @@ export default function CarritoCheckoutPage() {
         clienteEmail: effectiveEmail.trim() || undefined,
         tieneCuenta: Boolean(sessionUser),
         modalidadEntrega: deliveryType === "PICKUP" ? "Retiro en local" : "Envío a domicilio",
-        direccionEntrega:
-          deliveryType === "DELIVERY"
-            ? `${address.trim()}${cornerStreet.trim() ? ` (${cornerStreet.trim()})` : ""}`
-            : undefined,
+        direccionEntrega: undefined,
         metodoPago: selectedPaymentObj?.nombre || "Efectivo",
         notas: notes.trim() || undefined,
         preferenciaSuelto: hasInquiryItems ? bulkPreference : undefined,
@@ -276,8 +262,6 @@ export default function CarritoCheckoutPage() {
         phone: effectivePhone.trim(),
         email: effectiveEmail.trim() || undefined,
         deliveryType,
-        address: deliveryType === "DELIVERY" ? address.trim() : undefined,
-        cornerStreet: deliveryType === "DELIVERY" ? cornerStreet.trim() : undefined,
         notes: notes.trim() || undefined,
         bulkPreference: hasInquiryItems ? bulkPreference : undefined,
         paymentMethod: isTransferSelected ? "TRANSFERENCIA" : "EFECTIVO",
@@ -777,37 +761,17 @@ export default function CarritoCheckoutPage() {
                   </div>
 
                   {deliveryType === "DELIVERY" && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
-                          Dirección de entrega *
-                        </label>
-                        <input
-                          type="text"
-                          value={address}
-                          onChange={(e) => {
-                            setAddress(e.target.value);
-                            setErrors((prev) => ({ ...prev, address: undefined }));
-                          }}
-                          placeholder="Calle y altura"
-                          className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#06b6d4] outline-none"
-                        />
-                        {errors.address && (
-                          <p className="text-xs text-red-600 mt-1">{errors.address}</p>
-                        )}
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
-                          Entre calles / piso / depto (opcional)
-                        </label>
-                        <input
-                          type="text"
-                          value={cornerStreet}
-                          onChange={(e) => setCornerStreet(e.target.value)}
-                          placeholder="Ej: Entre 9 de Julio y Galarza"
-                          className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#06b6d4] outline-none"
-                        />
-                      </div>
+                    <div className="rounded-lg border border-cyan-200 bg-cyan-50/60 p-3.5 text-xs text-slate-700 leading-relaxed space-y-1">
+                      <p className="font-medium text-[#0f172a]">
+                        Coordinación directa por WhatsApp
+                      </p>
+                      <p>
+                        No hace falta cargar una dirección aquí: al enviar el pedido coordinás por
+                        WhatsApp con el local el retiro por cadete o el envío.
+                      </p>
+                      {storeConfig.aclaracionEnvio?.trim() && (
+                        <p className="text-slate-600">{storeConfig.aclaracionEnvio}</p>
+                      )}
                     </div>
                   )}
                 </section>
