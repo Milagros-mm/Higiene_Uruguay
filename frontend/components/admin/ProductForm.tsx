@@ -63,11 +63,12 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
     initialProduct && initialProduct.precioSistema > 0 ? String(initialProduct.precioSistema) : "",
   );
   const [stockInput] = useState<string>(
-    initialProduct && !initialProduct.esSuelto && !initialProduct.stockSinDato
-      ? String(initialProduct.stock)
-      : "",
+    initialProduct && !initialProduct.stockSinDato ? String(initialProduct.stock) : "",
   );
   const [esSuelto, setEsSuelto] = useState<boolean>(initialProduct?.esSuelto ?? false);
+  const [controlarStock, setControlarStock] = useState<boolean>(
+    initialProduct?.controlarStock ?? false,
+  );
 
   // 4. Rubro y marca
   const [rubroId, setRubroId] = useState(initialProduct?.rubroId || "");
@@ -184,9 +185,10 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
         superficiesAptas: "",
         presentacion: presentacion.trim(),
         precioSistema: parsedPrice,
-        stock: esSuelto ? 0 : Math.max(0, Number(stockInput) || 0),
-        stockSinDato: false,
+        stock: !esSuelto || controlarStock ? Math.max(0, Number(stockInput) || 0) : 0,
+        stockSinDato: initialProduct?.stockSinDato ?? false,
         esSuelto,
+        controlarStock,
         rubroId,
         subrubroId: subrubroId || undefined,
         marcaId: marcaId || undefined,
@@ -508,7 +510,7 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
               )}
             </div>
 
-            {!esSuelto && (
+            {(sincronizado || !esSuelto || controlarStock) && (
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
                   Stock físico
@@ -553,8 +555,8 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
             </div>
           )}
 
-          {/* D.3: Único toggle para producto suelto */}
-          <div className="pt-3 border-t border-slate-100">
+          {/* D.3: Producto suelto y control de stock en góndola */}
+          <div className="pt-3 border-t border-slate-100 space-y-4">
             <AdminToggle
               checked={esSuelto}
               onChange={(val) => {
@@ -562,7 +564,17 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
                 markDirty();
               }}
               label="Es producto suelto"
-              description="Se prepara según disponibilidad en el local; no se controla stock en la tienda online."
+              description="Identifica productos fraccionados o a granel en la tienda."
+            />
+
+            <AdminToggle
+              checked={controlarStock}
+              onChange={(val) => {
+                setControlarStock(val);
+                markDirty();
+              }}
+              label="Controlar stock en la tienda"
+              description="Activalo si este producto (aunque sea suelto) ya tiene stock envasado en góndola cargado desde Apolo y querés frenar la venta si llega a 0."
             />
           </div>
         </section>

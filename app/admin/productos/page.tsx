@@ -1,10 +1,16 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { useMemo, useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Plus, Upload, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, Plus, Upload, X, ChevronLeft, ChevronRight, Tags } from "lucide-react";
 import { toSafeIdSegment, toSafeImageSrc } from "@/frontend/utils/safeUrl";
+import {
+  AdminProductQuickFilter,
+  AdminProductSortOption,
+  filterAndSortAdminProducts,
+} from "@/frontend/utils/adminProducts";
+import { tracksProductStock } from "@/frontend/utils/wholesale";
 import {
   useAdminCatalog,
   AdminPageHeader,
@@ -30,9 +36,9 @@ import {
 } from "@/frontend/utils/store";
 
 type ProductTabId = "productos" | "rubros" | "marcas" | "descuentos";
-type QuickProductFilter = "TODOS" | "DESTACADOS" | "SIN_STOCK" | "SIN_FOTO" | "OCULTOS" | "SUELTOS";
 
 const ITEMS_PER_PAGE = 10;
+const BULK_CLEAR_SENTINEL = "__CLEAR__";
 
 function DiscountStatusBadge({ discount }: { discount: AdminDiscount }) {
   const status = getDiscountStatus(discount);
@@ -83,6 +89,7 @@ function ProductosCatalogContent() {
     deleteMarca,
     saveDescuento,
     deleteDescuento,
+    bulkAssignProducts,
     showToast,
   } = useAdminCatalog();
 
@@ -91,8 +98,16 @@ function ProductosCatalogContent() {
   // --- Pestaña 1: Productos ---
   const [productQuery, setProductQuery] = useState("");
   const [productRubroFilter, setProductRubroFilter] = useState("TODOS");
-  const [quickFilter, setQuickFilter] = useState<QuickProductFilter>("TODOS");
+  const [productMarcaFilter, setProductMarcaFilter] = useState("TODAS");
+  const [quickFilter, setQuickFilter] = useState<AdminProductQuickFilter>("TODOS");
+  const [sortBy, setSortBy] = useState<AdminProductSortOption>("RECIENTES");
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [bulkRubroValue, setBulkRubroValue] = useState("");
+  const [bulkSubrubroValue, setBulkSubrubroValue] = useState("");
+  const [bulkMarcaValue, setBulkMarcaValue] = useState("");
+  const [isBulkSaving, setIsBulkSaving] = useState(false);
+  const [bulkError, setBulkError] = useState("");
 
   // --- Pestaña 2: Rubros y Subrubros ---
   const [rubroDrawerOpen, setRubroDrawerOpen] = useState(false);
@@ -313,23 +328,19 @@ function ProductosCatalogContent() {
   };
 
   // ==========================================================================
-  // Filtrado, Paginación y Conteos de Seguridad
+  // Filtrado, Ordenamiento, Selección Masiva y Paginación
   // ==========================================================================
-  const filteredProducts = productos.filter((p) => {
-    const q = productQuery.toLowerCase().trim();
-    const matchesSearch =
-      !q || p.nombre.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q);
-    const matchesRubro = productRubroFilter === "TODOS" || p.rubroId === productRubroFilter;
-
-    let matchesQuick = true;
-    if (quickFilter === "DESTACADOS") matchesQuick = Boolean(p.destacado);
-    else if (quickFilter === "SIN_STOCK") matchesQuick = !p.esSuelto && p.stock <= 0;
-    else if (quickFilter === "SIN_FOTO") matchesQuick = !p.imagenes || p.imagenes.length === 0;
-    else if (quickFilter === "OCULTOS") matchesQuick = !p.activo;
-    else if (quickFilter === "SUELTOS") matchesQuick = p.esSuelto;
-
-    return matchesSearch && matchesRubro && matchesQuick;
-  });
+  const filteredProducts = useMemo(
+    () =>
+      filterAndSortAdminProducts(productos, {
+        query: productQuery,
+        rubroFilter: productRubroFilter,
+        marcaFilter: productMarcaFilter,
+        quickFilter,
+        sortBy,
+      }),
+    [productos, productQuery, productRubroFilter, productMarcaFilter, quickFilter, sortBy],
+  );
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / ITEMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
@@ -338,7 +349,76 @@ function ProductosCatalogContent() {
     safePage * ITEMS_PER_PAGE,
   );
 
+  const selectedIdSet = useMemo(() => new Set(selectedProductIds), [selectedProductIds]);
+  const allPageSelected =
+    paginatedProducts.length > 0 && paginatedProducts.every((p) => selectedIdSet.has(p.id));
+  const allFilteredSelected =
+    filteredProducts.length > 0 && filteredProducts.every((p) => selectedIdSet.has(p.id));
+
+  const bulkSubrubrosDisponibles = useMemo(() => {
+    if (!bulkRubroValue || bulkRubroValue === BULK_CLEAR_SENTINEL) return [];
+    return subrubros.filter((s) => s.rubroId === bulkRubroValue);
+  }, [subrubros, bulkRubroValue]);
+
+  const toggleSelectProduct = (productId: string) => {
+    setSelectedProductIds((prev) =>
+      prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId],
+    );
+  };
+
+  const toggleSelectCurrentPage = () => {
+    const pageIds = paginatedProducts.map((p) => p.id);
+    if (allPageSelected) {
+      const pageIdSet = new Set(pageIds);
+      setSelectedProductIds((prev) => prev.filter((id) => !pageIdSet.has(id)));
+    } else {
+      setSelectedProductIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const selectAllFiltered = () => {
+    setSelectedProductIds(filteredProducts.map((p) => p.id));
+  };
+
+  const clearSelection = () => {
+    setSelectedProductIds([]);
+    setBulkRubroValue("");
+    setBulkSubrubroValue("");
+    setBulkMarcaValue("");
+    setBulkError("");
+  };
+
+  const handleBulkApply = async () => {
+    if (selectedProductIds.length === 0) return;
+    if (!bulkRubroValue && !bulkSubrubroValue && !bulkMarcaValue) return;
+
+    setBulkError("");
+    setIsBulkSaving(true);
+    try {
+      await bulkAssignProducts({
+        productIds: selectedProductIds,
+        ...(bulkRubroValue
+          ? { categoryId: bulkRubroValue === BULK_CLEAR_SENTINEL ? null : bulkRubroValue }
+          : {}),
+        ...(bulkSubrubroValue
+          ? { subCategoryId: bulkSubrubroValue === BULK_CLEAR_SENTINEL ? null : bulkSubrubroValue }
+          : {}),
+        ...(bulkMarcaValue
+          ? { brandId: bulkMarcaValue === BULK_CLEAR_SENTINEL ? null : bulkMarcaValue }
+          : {}),
+      });
+      clearSelection();
+    } catch (error) {
+      setBulkError(
+        error instanceof Error ? error.message : "No se pudieron actualizar los productos.",
+      );
+    } finally {
+      setIsBulkSaving(false);
+    }
+  };
+
   const getRubroName = (id: string) => rubros.find((r) => r.id === id)?.nombre || "Sin rubro";
+  const getMarcaName = (id?: string) => (id ? marcas.find((m) => m.id === id)?.nombre : undefined);
   const countProductsByRubro = (rubroId: string) =>
     productos.filter((p) => p.rubroId === rubroId).length;
   const countProductsBySubrubro = (subId: string) =>
@@ -421,10 +501,10 @@ function ProductosCatalogContent() {
         {/* ================================================================ */}
         {activeTab === "productos" && (
           <div className="space-y-4">
-            {/* Buscador, filtro de rubro y filtros rápidos */}
+            {/* Buscador, filtros y ordenamiento */}
             <div className="bg-white p-4 rounded-lg border border-slate-200 space-y-3">
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                <div className="relative flex-1 max-w-md">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+                <div className="relative lg:col-span-5">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
@@ -445,47 +525,195 @@ function ProductosCatalogContent() {
                     setCurrentPage(1);
                   }}
                   aria-label="Filtrar por rubro"
-                  className="px-3.5 py-2 bg-white border border-slate-300 rounded-md text-sm text-slate-700 focus:border-[#0f172a] outline-none"
+                  className="lg:col-span-3 px-3 py-2 bg-white border border-slate-300 rounded-md text-sm text-slate-700 focus:border-[#0f172a] outline-none"
                 >
                   <option value="TODOS">Todos los rubros</option>
+                  <option value="SIN_RUBRO">Sin rubro</option>
                   {rubros.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.nombre}
                     </option>
                   ))}
                 </select>
+
+                <select
+                  value={productMarcaFilter}
+                  onChange={(e) => {
+                    setProductMarcaFilter(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  aria-label="Filtrar por marca"
+                  className="lg:col-span-2 px-3 py-2 bg-white border border-slate-300 rounded-md text-sm text-slate-700 focus:border-[#0f172a] outline-none"
+                >
+                  <option value="TODAS">Todas las marcas</option>
+                  <option value="SIN_MARCA">Sin marca</option>
+                  {marcas.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.nombre}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={sortBy}
+                  onChange={(e) => {
+                    setSortBy(e.target.value as AdminProductSortOption);
+                    setCurrentPage(1);
+                  }}
+                  aria-label="Ordenar productos"
+                  className="lg:col-span-2 px-3 py-2 bg-white border border-slate-300 rounded-md text-sm text-slate-700 focus:border-[#0f172a] outline-none"
+                >
+                  <option value="RECIENTES">Más recientes</option>
+                  <option value="NOMBRE_ASC">Nombre: A - Z</option>
+                  <option value="NOMBRE_DESC">Nombre: Z - A</option>
+                  <option value="PRECIO_ASC">Precio: menor a mayor</option>
+                  <option value="PRECIO_DESC">Precio: mayor a menor</option>
+                </select>
               </div>
 
               {/* Filtros rápidos */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                {(
-                  [
-                    { id: "TODOS", label: "Todos" },
-                    { id: "DESTACADOS", label: "Destacados" },
-                    { id: "SIN_STOCK", label: "Sin stock" },
-                    { id: "SIN_FOTO", label: "Sin foto" },
-                    { id: "OCULTOS", label: "Ocultos" },
-                    { id: "SUELTOS", label: "Sueltos" },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setQuickFilter(item.id);
-                      setCurrentPage(1);
-                    }}
-                    className={`px-3 py-1 rounded-md text-xs font-medium border transition-colors ${
-                      quickFilter === item.id
-                        ? "bg-[#0f172a] text-white border-[#0f172a]"
-                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      { id: "TODOS", label: "Todos" },
+                      { id: "DESTACADOS", label: "Destacados" },
+                      { id: "SIN_STOCK", label: "Sin stock" },
+                      { id: "SIN_FOTO", label: "Sin foto" },
+                      { id: "OCULTOS", label: "Ocultos" },
+                      { id: "SUELTOS", label: "Sueltos" },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setQuickFilter(item.id);
+                        setCurrentPage(1);
+                      }}
+                      className={`px-3 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
+                        quickFilter === item.id
+                          ? "bg-[#0f172a] text-white border-[#0f172a]"
+                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                <span className="text-xs text-slate-500">
+                  {filteredProducts.length} de {productos.length} productos
+                </span>
               </div>
             </div>
+
+            {/* Barra de asignación masiva */}
+            {selectedProductIds.length > 0 && (
+              <div className="bg-slate-900 text-white rounded-lg p-4 space-y-3 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <Tags className="w-4 h-4 text-[#22d3ee]" />
+                    <span>
+                      {selectedProductIds.length}{" "}
+                      {selectedProductIds.length === 1
+                        ? "producto seleccionado"
+                        : "productos seleccionados"}
+                    </span>
+                    {!allFilteredSelected && filteredProducts.length > paginatedProducts.length && (
+                      <button
+                        type="button"
+                        onClick={selectAllFiltered}
+                        className="ml-2 text-xs font-medium text-[#22d3ee] hover:underline cursor-pointer"
+                      >
+                        Seleccionar los {filteredProducts.length} del filtro
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearSelection}
+                    className="text-xs text-slate-300 hover:text-white underline cursor-pointer"
+                  >
+                    Limpiar selección
+                  </button>
+                </div>
+
+                {bulkError && (
+                  <div className="px-3 py-2 rounded bg-red-500/20 border border-red-400/40 text-xs text-red-100">
+                    {bulkError}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-center">
+                  <select
+                    value={bulkRubroValue}
+                    onChange={(e) => {
+                      setBulkRubroValue(e.target.value);
+                      setBulkSubrubroValue("");
+                    }}
+                    aria-label="Asignar rubro masivo"
+                    className="px-3 py-2 rounded-md bg-white text-slate-900 text-xs font-medium border border-slate-300 outline-none"
+                  >
+                    <option value="">Rubro: Sin cambios</option>
+                    <option value={BULK_CLEAR_SENTINEL}>Quitar rubro</option>
+                    {rubros.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.nombre}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={bulkSubrubroValue}
+                    disabled={!bulkRubroValue || bulkRubroValue === BULK_CLEAR_SENTINEL}
+                    onChange={(e) => setBulkSubrubroValue(e.target.value)}
+                    aria-label="Asignar subrubro masivo"
+                    className="px-3 py-2 rounded-md bg-white text-slate-900 text-xs font-medium border border-slate-300 outline-none disabled:bg-slate-200 disabled:text-slate-500"
+                  >
+                    <option value="">
+                      {!bulkRubroValue || bulkRubroValue === BULK_CLEAR_SENTINEL
+                        ? "Subrubro (elegí un rubro)"
+                        : "Subrubro: Sin cambios"}
+                    </option>
+                    {bulkRubroValue && bulkRubroValue !== BULK_CLEAR_SENTINEL && (
+                      <option value={BULK_CLEAR_SENTINEL}>Sin subrubro</option>
+                    )}
+                    {bulkSubrubrosDisponibles.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.nombre}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={bulkMarcaValue}
+                    onChange={(e) => setBulkMarcaValue(e.target.value)}
+                    aria-label="Asignar marca masiva"
+                    className="px-3 py-2 rounded-md bg-white text-slate-900 text-xs font-medium border border-slate-300 outline-none"
+                  >
+                    <option value="">Marca: Sin cambios</option>
+                    <option value={BULK_CLEAR_SENTINEL}>Quitar marca</option>
+                    {marcas.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.nombre}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    disabled={
+                      isBulkSaving || (!bulkRubroValue && !bulkSubrubroValue && !bulkMarcaValue)
+                    }
+                    onClick={handleBulkApply}
+                    className="px-4 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    {isBulkSaving ? "Aplicando..." : "Aplicar a seleccionados"}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Tabla de productos */}
             <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
@@ -495,6 +723,15 @@ function ProductosCatalogContent() {
                     <table className="w-full text-left text-sm border-collapse">
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                          <th className="py-3 pl-4 pr-2 w-10">
+                            <input
+                              type="checkbox"
+                              checked={allPageSelected}
+                              onChange={toggleSelectCurrentPage}
+                              aria-label="Seleccionar todos los productos de esta página"
+                              className="rounded border-slate-300 text-[#06b6d4] focus:ring-[#06b6d4] cursor-pointer"
+                            />
+                          </th>
                           <th className="py-3 px-4 w-16">Foto</th>
                           <th className="py-3 px-4">Producto</th>
                           <th className="py-3 px-4">Rubro</th>
@@ -505,16 +742,30 @@ function ProductosCatalogContent() {
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {paginatedProducts.map((prod) => {
-                          const sinStock = !prod.esSuelto && prod.stock <= 0;
-                          const stockBajo = !prod.esSuelto && prod.stock > 0 && prod.stock <= 5;
+                          const hasStockControl = tracksProductStock(prod);
+                          const sinStock = hasStockControl && prod.stock <= 0;
+                          const stockBajo = hasStockControl && prod.stock > 0 && prod.stock <= 5;
                           const activeDisc = getProductActiveDiscount(prod, descuentos);
+                          const marcaNombre = getMarcaName(prod.marcaId);
+                          const isSelected = selectedIdSet.has(prod.id);
 
                           return (
                             <tr
                               key={prod.id}
                               onClick={() => router.push(`/admin/productos/${prod.id}`)}
-                              className="hover:bg-slate-50 cursor-pointer transition-colors"
+                              className={`hover:bg-slate-50 cursor-pointer transition-colors ${
+                                isSelected ? "bg-cyan-50/40" : ""
+                              }`}
                             >
+                              <td className="py-3 pl-4 pr-2" onClick={(e) => e.stopPropagation()}>
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => toggleSelectProduct(prod.id)}
+                                  aria-label={`Seleccionar ${prod.nombre}`}
+                                  className="rounded border-slate-300 text-[#06b6d4] focus:ring-[#06b6d4] cursor-pointer"
+                                />
+                              </td>
                               <td className="py-3 px-4">
                                 <ProductThumbnail src={prod.imagenes[0]} alt={prod.nombre} />
                               </td>
@@ -522,6 +773,11 @@ function ProductosCatalogContent() {
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="font-medium text-slate-900">{prod.nombre}</span>
                                   <StatusBadge active={prod.activo} />
+                                  {prod.esSuelto && prod.controlarStock && (
+                                    <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                                      Suelto
+                                    </span>
+                                  )}
                                   {prod.destacado && (
                                     <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-cyan-50 text-cyan-800 border border-cyan-200">
                                       Destacado
@@ -537,6 +793,7 @@ function ProductosCatalogContent() {
                                   {prod.sincronizado
                                     ? `Código: ${prod.sku}`
                                     : prod.presentacion || "Creado en tienda"}
+                                  {marcaNombre ? ` · ${marcaNombre}` : ""}
                                 </div>
                               </td>
                               <td className="py-3 px-4">
@@ -571,7 +828,7 @@ function ProductosCatalogContent() {
                                 )}
                               </td>
                               <td className="py-3 px-4">
-                                {prod.esSuelto ? (
+                                {!hasStockControl ? (
                                   <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
                                     Suelto
                                   </span>

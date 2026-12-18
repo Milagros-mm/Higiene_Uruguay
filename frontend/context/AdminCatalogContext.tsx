@@ -16,6 +16,7 @@ import {
 import { DATA_SOURCE } from "@/frontend/services/storeData";
 import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 import {
+  bulkUpdateAdminProductsApi,
   createStoreOrderApi,
   deactivateAdminProduct,
   fetchAdminCatalogSnapshot,
@@ -89,6 +90,7 @@ export interface AdminProduct {
   stock: number;
   stockSinDato?: boolean;
   esSuelto: boolean;
+  controlarStock?: boolean;
   rubroId: string;
   subrubroId?: string;
   marcaId?: string;
@@ -316,6 +318,12 @@ interface AdminCatalogContextType {
     data: Omit<AdminProduct, "id" | "ventas30d" | "consultas30d"> & { id?: string },
   ) => Promise<void>;
   deleteProducto: (id: string) => Promise<void>;
+  bulkAssignProducts: (payload: {
+    productIds: string[];
+    categoryId?: string | null;
+    subCategoryId?: string | null;
+    brandId?: string | null;
+  }) => Promise<void>;
   markProductsAsSuelto: (productIds: string[]) => void;
   resolveDuplicateSync: (productId: string, action: "vincular" | "separar") => void;
 
@@ -1802,6 +1810,58 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     );
   };
 
+  const bulkAssignProducts = async (payload: {
+    productIds: string[];
+    categoryId?: string | null;
+    subCategoryId?: string | null;
+    brandId?: string | null;
+  }) => {
+    const uniqueIds = Array.from(new Set(payload.productIds));
+    if (uniqueIds.length === 0) return;
+
+    let applied: {
+      categoryId?: string | null;
+      subCategoryId?: string | null;
+      brandId?: string | null;
+    } = {
+      categoryId: payload.categoryId,
+      subCategoryId:
+        payload.categoryId !== undefined && payload.subCategoryId === undefined
+          ? null
+          : payload.subCategoryId,
+      brandId: payload.brandId,
+    };
+
+    if (DATA_SOURCE === "api") {
+      const result = await bulkUpdateAdminProductsApi({
+        ...payload,
+        productIds: uniqueIds,
+      });
+      applied = result.applied;
+    }
+
+    const idSet = new Set(uniqueIds);
+    setProductos((prev) =>
+      prev.map((prod) => {
+        if (!idSet.has(prod.id)) return prod;
+        return {
+          ...prod,
+          ...(applied.categoryId !== undefined ? { rubroId: applied.categoryId || "" } : {}),
+          ...(applied.subCategoryId !== undefined
+            ? { subrubroId: applied.subCategoryId || undefined }
+            : {}),
+          ...(applied.brandId !== undefined ? { marcaId: applied.brandId || undefined } : {}),
+        };
+      }),
+    );
+
+    showToast(
+      uniqueIds.length === 1
+        ? "Producto actualizado correctamente"
+        : `${uniqueIds.length} productos actualizados correctamente`,
+    );
+  };
+
   const resolveDuplicateSync = (productId: string, action: "vincular" | "separar") => {
     setProductos((prev) =>
       prev.map((p) => {
@@ -2172,6 +2232,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         deleteMarca,
         saveProducto,
         deleteProducto,
+        bulkAssignProducts,
         markProductsAsSuelto,
         resolveDuplicateSync,
         saveDescuento,

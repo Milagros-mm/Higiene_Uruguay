@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { RefreshCw, CheckCircle2, AlertTriangle } from "lucide-react";
 import { useAdminCatalog, AdminPageHeader } from "@/frontend/context/AdminCatalogContext";
+import { tracksProductStock } from "@/frontend/utils/wholesale";
 
 export default function SyncPage() {
   const { productos, syncLogs, isSyncing, runSyncNow, markProductsAsSuelto, resolveDuplicateSync } =
@@ -11,7 +12,7 @@ export default function SyncPage() {
 
   const ultimaSync = syncLogs[0];
   const recentLogs = syncLogs.slice(0, 20);
-  const sinStockValido = productos.filter((p) => !p.esSuelto && p.stockSinDato);
+  const sinStockValido = productos.filter((p) => tracksProductStock(p) && p.stockSinDato);
   const posiblesDuplicados = productos.filter((p) => Boolean(p.posibleDuplicadoSku));
 
   return (

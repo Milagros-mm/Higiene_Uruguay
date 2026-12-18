@@ -190,6 +190,7 @@ export interface StoreProduct {
   inStock: boolean;
   stock: number;
   isBulk: boolean;
+  trackStock?: boolean;
   isFeatured: boolean;
   images: string[];
 }
@@ -351,9 +352,10 @@ export function mapAdminProductToStoreProduct(
     discountPercentage,
     transferPrice,
     transferDiscountPercent: appliedPercent,
-    inStock: prod.esSuelto ? true : prod.stock > 0,
+    inStock: prod.esSuelto && !prod.controlarStock ? true : prod.stock > 0,
     stock: prod.stock,
     isBulk: Boolean(prod.esSuelto),
+    trackStock: Boolean(prod.controlarStock),
     isFeatured: Boolean(prod.destacado),
     images: sanitizedImages,
   };
@@ -376,8 +378,9 @@ export function mapStoreProductToCartProduct(product: StoreProduct): Product {
     sku: product.sku,
     brand: product.brand,
     isBulk: product.isBulk,
+    trackStock: Boolean(product.trackStock),
     bulkPresentation: product.presentation,
-    requiresStockInquiry: product.isBulk,
+    requiresStockInquiry: Boolean(product.isBulk && !product.trackStock),
     stock: product.stock,
   };
 }
