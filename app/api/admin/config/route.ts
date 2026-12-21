@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/backend/db/prisma";
 import { requireAdmin } from "@/backend/auth/requireAdmin";
-import { PROMO_CONFIG_KEY, STORE_CONFIG_KEY } from "@/app/api/store-config/route";
+import { PROMO_CONFIG_KEY, STORE_CONFIG_KEY } from "@/backend/services/storeConfigConstants";
 
 export const dynamic = "force-dynamic";
 

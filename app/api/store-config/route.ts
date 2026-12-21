@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/backend/db/prisma";
+import { PROMO_CONFIG_KEY, STORE_CONFIG_KEY } from "@/backend/services/storeConfigConstants";
 
 export const dynamic = "force-dynamic";
-
-export const STORE_CONFIG_KEY = "STORE_CONFIG";
-export const PROMO_CONFIG_KEY = "PROMO_CONFIG";
 
 function safeParseJson<T>(raw: string | null | undefined): T | null {
   if (!raw) return null;
