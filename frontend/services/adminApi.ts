@@ -64,6 +64,7 @@ interface ApiProductItem {
   stock: number;
   stockWithoutValidData?: boolean;
   isBulk: boolean;
+  trackStock?: boolean;
   categoryId?: string | null;
   subCategoryId?: string | null;
   brandId?: string | null;
@@ -152,6 +153,7 @@ export function mapApiProductToAdmin(item: ApiProductItem): AdminProduct {
     stock: item.stock,
     stockSinDato: Boolean(item.stockWithoutValidData),
     esSuelto: item.isBulk,
+    controlarStock: Boolean(item.trackStock),
     rubroId: item.categoryId || "",
     subrubroId: item.subCategoryId || undefined,
     marcaId: item.brandId || undefined,
@@ -187,6 +189,39 @@ export function mapApiSyncLogToAdmin(log: ApiSyncLogItem): AdminSyncLog {
   };
 }
 
+interface ApiAdminProductsPage {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  products: ApiProductItem[];
+}
+
+const ADMIN_PRODUCTS_PAGE_SIZE = 500;
+
+async function fetchAllAdminProducts(): Promise<ApiProductItem[]> {
+  const firstPage = await fetchJson<ApiAdminProductsPage>(
+    `/api/admin/products?page=1&limit=${ADMIN_PRODUCTS_PAGE_SIZE}`,
+  );
+  const allProducts = [...firstPage.products];
+  const totalPages = Math.max(1, firstPage.totalPages || 1);
+
+  if (totalPages > 1) {
+    const remainingPages = await Promise.all(
+      Array.from({ length: totalPages - 1 }, (_, index) =>
+        fetchJson<ApiAdminProductsPage>(
+          `/api/admin/products?page=${index + 2}&limit=${ADMIN_PRODUCTS_PAGE_SIZE}`,
+        ),
+      ),
+    );
+    for (const pageResult of remainingPages) {
+      allProducts.push(...pageResult.products);
+    }
+  }
+
+  return allProducts;
+}
+
 export async function fetchAdminCatalogSnapshot(): Promise<{
   rubros: AdminRubro[];
   subrubros: AdminSubrubro[];
@@ -196,11 +231,11 @@ export async function fetchAdminCatalogSnapshot(): Promise<{
   pedidos: AdminOrder[];
   syncLogs: AdminSyncLog[];
 }> {
-  const [catRes, subRes, brandRes, prodRes, discountRes, orderRes, logRes] = await Promise.all([
+  const [catRes, subRes, brandRes, rawProducts, discountRes, orderRes, logRes] = await Promise.all([
     fetchJson<{ categories: ApiCategoryItem[] }>("/api/admin/categories"),
     fetchJson<{ subCategories: ApiSubCategoryItem[] }>("/api/admin/subcategories"),
     fetchJson<{ brands: ApiBrandItem[] }>("/api/admin/brands"),
-    fetchJson<{ products: ApiProductItem[] }>("/api/admin/products?limit=500"),
+    fetchAllAdminProducts(),
     fetchJson<{ discounts: ApiPublicDiscountItem[] }>("/api/admin/discounts").catch(() => ({
       discounts: [],
     })),
@@ -236,7 +271,7 @@ export async function fetchAdminCatalogSnapshot(): Promise<{
       activo: b.isActive,
       cantidadProductos: b.productCount ?? 0,
     })),
-    productos: prodRes.products.map(mapApiProductToAdmin),
+    productos: rawProducts.map(mapApiProductToAdmin),
     descuentos: discountRes.discounts.map(mapApiDiscountToAdmin),
     pedidos: orderRes.orders.map(mapApiOrderToAdmin),
     syncLogs: logRes.logs.map(mapApiSyncLogToAdmin),
@@ -579,6 +614,7 @@ export async function persistAdminProduct(
         subCategoryId: data.subrubroId || null,
         brandId: data.marcaId || null,
         isBulk: data.esSuelto,
+        trackStock: Boolean(data.controlarStock),
         isActive: data.activo,
         isFeatured: data.destacado,
         images,
@@ -603,6 +639,7 @@ export async function persistAdminProduct(
       subCategoryId: data.subrubroId || null,
       brandId: data.marcaId || null,
       isBulk: data.esSuelto,
+      trackStock: Boolean(data.controlarStock),
       isActive: data.activo,
       isFeatured: data.destacado,
       images,
@@ -613,6 +650,25 @@ export async function persistAdminProduct(
 
 export async function deactivateAdminProduct(id: string): Promise<void> {
   await fetchJson(`/api/admin/products/${id}`, { method: "DELETE" });
+}
+
+export async function bulkUpdateAdminProductsApi(payload: {
+  productIds: string[];
+  categoryId?: string | null;
+  subCategoryId?: string | null;
+  brandId?: string | null;
+}): Promise<{
+  updatedCount: number;
+  applied: {
+    categoryId?: string | null;
+    subCategoryId?: string | null;
+    brandId?: string | null;
+  };
+}> {
+  return fetchJson("/api/admin/products/bulk", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function persistAdminDiscount(

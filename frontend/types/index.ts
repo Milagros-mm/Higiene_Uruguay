@@ -25,6 +25,7 @@ export type Product = {
   barcode?: string;
   brand?: string;
   isBulk?: boolean;
+  trackStock?: boolean;
   bulkUnit?: string;
   bulkPresentation?: string;
   includesContainer?: boolean;

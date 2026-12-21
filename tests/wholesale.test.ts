@@ -6,6 +6,7 @@ import {
   hasWholesaleImmediateStock,
   MAX_WHOLESALE_QUANTITY,
   normalizeWholesaleQuantity,
+  tracksProductStock,
 } from "../frontend/utils/wholesale";
 
 test("hasWholesaleImmediateStock detects non-bulk products with zero, negative, or missing stock", () => {
@@ -27,9 +28,29 @@ test("hasWholesaleImmediateStock detects non-bulk products with zero, negative, 
   );
 });
 
-test("hasWholesaleImmediateStock treats bulk products as handled by bulk availability", () => {
+test("hasWholesaleImmediateStock treats bulk products as handled by bulk availability unless tracking stock", () => {
+  assert.equal(tracksProductStock({ esSuelto: true, controlarStock: false }), false);
+  assert.equal(tracksProductStock({ esSuelto: true, controlarStock: true }), true);
   assert.equal(hasWholesaleImmediateStock({ esSuelto: true, stock: 0, stockSinDato: true }), true);
   assert.equal(hasWholesaleImmediateStock({ esSuelto: true, stock: -1, stockSinDato: true }), true);
+  assert.equal(
+    hasWholesaleImmediateStock({
+      esSuelto: true,
+      controlarStock: true,
+      stock: 0,
+      stockSinDato: false,
+    }),
+    false,
+  );
+  assert.equal(
+    hasWholesaleImmediateStock({
+      esSuelto: true,
+      controlarStock: true,
+      stock: 100,
+      stockSinDato: false,
+    }),
+    true,
+  );
 });
 
 test("formatWholesaleWhatsAppLine marks bulk and out-of-stock items appropriately", () => {
