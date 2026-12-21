@@ -26,7 +26,7 @@ const STEPS = [
     icon: ClipboardList,
     title: "Completá tus datos y entrega",
     description:
-      "Ingresá tu nombre y teléfono (podés comprar sin cuenta), elegí retiro en el local o envío a domicilio y tu medio de pago preferido.",
+      "Ingresá tu nombre y teléfono (podés comprar sin cuenta), elegí retiro en el local o entrega a coordinar por WhatsApp y tu medio de pago preferido.",
   },
   {
     number: "3",

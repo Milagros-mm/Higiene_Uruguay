@@ -11,13 +11,14 @@ export function StoreInfoSection() {
   const { storeConfig } = useAdminCatalog();
 
   const storeName = storeConfig.nombre || STORE.name;
-  const address = storeConfig.direccion || STORE.address;
-  const hoursLines = formatHoursLines(storeConfig.horarios);
+  const address = storeConfig.direccion?.trim() || "";
+  const hoursRaw = storeConfig.horarios?.trim() || "";
+  const hoursLines = hoursRaw ? formatHoursLines(hoursRaw) : [];
   const showPublicPhone =
     Boolean(storeConfig.mostrarTelefonoPublico) && Boolean(storeConfig.telefono?.trim());
   const phoneDisplay = showPublicPhone ? storeConfig.telefono.trim() : "";
   const phoneHref = phoneDisplay ? toSafeTelHref(phoneDisplay) : "";
-  const mapsUrl = toSafeHttpUrl(storeConfig.mapsUrl || STORE.mapsUrl);
+  const mapsUrl = toSafeHttpUrl(storeConfig.mapsUrl);
   const photoUrl = toSafeImageSrc(storeConfig.home?.nuestraTiendaFotoUrl, "/showroom/local.jpg");
   const description =
     storeConfig.home?.nuestraTiendaTexto ||
@@ -50,31 +51,37 @@ export function StoreInfoSection() {
               {description}
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-              <div className="bg-white p-4 rounded-xl border border-slate-200 flex items-start gap-3">
-                <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-brand-cyan shrink-0">
-                  <MapPin className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-sm text-[#0f172a]">Ubicación</h3>
-                  <p className="text-xs text-slate-600 mt-0.5">{address}</p>
-                </div>
-              </div>
-
-              <div className="bg-white p-4 rounded-xl border border-slate-200 flex items-start gap-3">
-                <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-brand-cyan shrink-0">
-                  <Clock className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-sm text-[#0f172a]">Horarios</h3>
-                  <div className="text-xs text-slate-600 mt-0.5 space-y-0.5">
-                    {hoursLines.map((line, i) => (
-                      <p key={i}>{line}</p>
-                    ))}
+            {(address || hoursLines.length > 0) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                {address && (
+                  <div className="bg-white p-4 rounded-xl border border-slate-200 flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-brand-cyan shrink-0">
+                      <MapPin className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-sm text-[#0f172a]">Ubicación</h3>
+                      <p className="text-xs text-slate-600 mt-0.5">{address}</p>
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {hoursLines.length > 0 && (
+                  <div className="bg-white p-4 rounded-xl border border-slate-200 flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-brand-cyan shrink-0">
+                      <Clock className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-sm text-[#0f172a]">Horarios</h3>
+                      <div className="text-xs text-slate-600 mt-0.5 space-y-0.5">
+                        {hoursLines.map((line, i) => (
+                          <p key={i}>{line}</p>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
+            )}
 
             <div className="pt-2 flex flex-wrap gap-3">
               {mapsUrl && (

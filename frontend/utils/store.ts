@@ -193,10 +193,12 @@ export function buildWhatsAppOrderMessage(
       lines.push(`⏰ *Franja estimada:* ${data.pickupTimeSlot}`);
     }
   } else {
-    lines.push(`🚚 *Entrega:* Envío a domicilio`);
-    lines.push(
-      `📍 *Dirección:* ${data.address?.trim() || "A coordinar"}${data.cornerStreet ? ` (${data.cornerStreet.trim()})` : ""}`,
-    );
+    lines.push(`🚚 *Entrega:* Envío / cadete a coordinar por WhatsApp`);
+    if (data.address?.trim()) {
+      lines.push(
+        `📍 *Dirección:* ${data.address.trim()}${data.cornerStreet ? ` (${data.cornerStreet.trim()})` : ""}`,
+      );
+    }
   }
 
   const paymentLabel =
@@ -247,7 +249,9 @@ export function buildWhatsAppOrderMessage(
 
   if (data.deliveryType !== "PICKUP") {
     const shippingText =
-      data.shippingCost && data.shippingCost > 0 ? money(data.shippingCost) : "Gratis";
+      data.shippingCost && data.shippingCost > 0
+        ? money(data.shippingCost)
+        : "A coordinar por WhatsApp";
     lines.push(`🚚 *Envío:* ${shippingText}`);
   }
 

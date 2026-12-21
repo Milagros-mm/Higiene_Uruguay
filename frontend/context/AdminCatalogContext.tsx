@@ -1033,15 +1033,15 @@ const INITIAL_HOME_CONFIG: AdminHomeConfig = {
 const INITIAL_STORE_CONFIG: AdminStoreConfig = {
   nombre: STORE.name,
   logoUrl: "/logotipo.png",
-  telefono: STORE.phoneDisplay,
+  telefono: "",
   mostrarTelefonoPublico: false,
   whatsapp: STORE.whatsapp,
-  email: "contacto@higieneuruguay.com.ar",
+  email: "",
   direccion: STORE.address,
   mapsUrl: STORE.mapsUrl,
   horarios: `${STORE.hours.weekdays} | ${STORE.hours.saturday}`,
-  instagram: "https://instagram.com/higieneuruguay",
-  facebook: "https://facebook.com/higieneuruguay",
+  instagram: "",
+  facebook: "",
   envioDomicilioHabilitado: true,
   retiroLocalHabilitado: true,
   costoEnvioBase: 0,
@@ -1116,7 +1116,7 @@ function loadInitialState() {
         ? {
             ...defaults.storeConfig,
             ...parsed.storeConfig,
-            mapsUrl: parsed.storeConfig.mapsUrl || defaults.storeConfig.mapsUrl,
+            mapsUrl: parsed.storeConfig.mapsUrl ?? defaults.storeConfig.mapsUrl,
             descuentoTransferenciaPorcentaje:
               parsed.storeConfig.descuentoTransferenciaPorcentaje !== undefined
                 ? parsed.storeConfig.descuentoTransferenciaPorcentaje
@@ -2057,7 +2057,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         if (promoConfig) {
           saveStoredPromotionConfig(promoConfig);
         }
-        showToast("Configuración guardada y sincronizada en el servidor");
+        showToast("Configuración guardada correctamente");
       } catch (error) {
         console.error("Error saving store config:", error);
         showToast(
