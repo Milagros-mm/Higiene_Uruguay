@@ -1,0 +1,2 @@
+export const STORE_CONFIG_KEY = "STORE_CONFIG";
+export const PROMO_CONFIG_KEY = "PROMO_CONFIG";
