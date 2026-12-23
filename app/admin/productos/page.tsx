@@ -603,7 +603,7 @@ function ProductosCatalogContent() {
                       { id: "VISIBLES_WEB", label: "Visibles en web" },
                       { id: "NO_VISIBLES", label: "No visibles" },
                       { id: "SIN_PRECIO", label: "Sin precio" },
-                      { id: "BAJA_APOLO", label: "Baja en Apolo" },
+                      { id: "BAJA_APOLO", label: "Baja en Apollo" },
                       { id: "OCULTOS", label: "Ocultos" },
                       { id: "SIN_STOCK", label: "Sin stock" },
                       { id: "SIN_FOTO", label: "Sin foto" },
@@ -801,15 +801,10 @@ function ProductosCatalogContent() {
                                   <span className="font-medium text-slate-900">{prod.nombre}</span>
                                   {prod.erpActive === false ? (
                                     <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
-                                      Baja en Apolo
+                                      Baja en Apollo
                                     </span>
                                   ) : (
                                     <StatusBadge active={prod.activo} />
-                                  )}
-                                  {prod.precioSistema <= 0 && (
-                                    <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-red-50 text-red-700 border border-red-200">
-                                      Precio $0
-                                    </span>
                                   )}
                                   {prod.esSuelto && prod.controlarStock && (
                                     <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">

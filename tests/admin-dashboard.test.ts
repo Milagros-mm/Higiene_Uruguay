@@ -84,7 +84,7 @@ test("buildCatalogAlertSummary groups active and hidden catalog alerts with filt
     {
       id: "BAJA_APOLO",
       count: 1,
-      label: "1 producto desactivados en Apolo (no visibles en la web)",
+      label: "1 producto desactivados en Apollo (no visibles en la web)",
       href: "/admin/productos?filtro=BAJA_APOLO",
       critical: true,
     },

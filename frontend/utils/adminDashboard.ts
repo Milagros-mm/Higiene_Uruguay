@@ -135,7 +135,7 @@ export function buildCatalogAlertSummary(products: DashboardProductInput[]): Cat
     groups.push({
       id: "BAJA_APOLO",
       count: bajaApolo,
-      label: pluralizeProduct(bajaApolo, "desactivados en Apolo (no visibles en la web)"),
+      label: pluralizeProduct(bajaApolo, "desactivados en Apollo (no visibles en la web)"),
       href: "/admin/productos?filtro=BAJA_APOLO",
       critical: true,
     });
