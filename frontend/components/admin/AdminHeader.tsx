@@ -2,8 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Plus, ShieldCheck } from "lucide-react";
-import { Button } from "@/frontend/components/ui/Button";
+import { ShieldCheck } from "lucide-react";
 
 interface AdminHeaderProps {
   title: string;
@@ -38,20 +37,10 @@ export function AdminHeader({ title, subtitle, breadcrumbs }: AdminHeaderProps) 
         {subtitle && <p className="text-xs text-muted-foreground hidden sm:block">{subtitle}</p>}
       </div>
 
-      {/* Right Side: Quick Action & Profile */}
+      {/* Right Side: Profile */}
       <div className="flex items-center gap-3">
-        <Link href="/admin/productos/nuevo">
-          <Button
-            size="sm"
-            className="gap-1.5 bg-brand-cyan hover:bg-brand-cyan-dark text-white font-semibold shadow-sm rounded-xl h-9"
-          >
-            <Plus className="w-4 h-4" />
-            <span className="hidden sm:inline">Nuevo Producto</span>
-          </Button>
-        </Link>
-
         {/* Admin User Chip */}
-        <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
+        <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-brand-blue font-bold text-xs shadow-2xs">
             HU
           </div>

@@ -181,8 +181,16 @@ export default function AdminClientesPage() {
           ) : (
             <div className="p-12 text-center">
               <p className="text-sm font-medium text-slate-900">
-                No se encontraron clientes con ese criterio
+                {searchQuery.trim()
+                  ? "No se encontraron clientes con ese criterio"
+                  : "Todavía no hay clientes registrados"}
               </p>
+              {!searchQuery.trim() && (
+                <p className="text-xs text-slate-500 mt-1">
+                  Los clientes aparecerán aquí automáticamente cuando realicen un pedido o creen su
+                  cuenta.
+                </p>
+              )}
             </div>
           )}
         </div>

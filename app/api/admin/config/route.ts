@@ -52,9 +52,10 @@ const storeConfigSchema = z.object({
   home: z
     .object({
       heroFotoUrl: z.string().trim().max(2000).optional().default(""),
+      heroFotos: z.array(z.string().trim().max(2000)).max(8).optional().default([]),
       heroTitulo: z.string().trim().max(200).optional().default(""),
       heroTexto: z.string().trim().max(400).optional().default(""),
-      tarjetas: z.array(homeCardSchema).max(6).default([]),
+      tarjetas: z.array(homeCardSchema).max(6).optional().default([]),
       mayoristaTitulo: z.string().trim().max(200).optional().default(""),
       mayoristaTexto: z.string().trim().max(500).optional().default(""),
       nuestraTiendaTexto: z.string().trim().max(1500).optional().default(""),

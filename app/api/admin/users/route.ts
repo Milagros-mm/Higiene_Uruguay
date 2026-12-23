@@ -4,7 +4,6 @@ import { z } from "zod";
 import { prisma } from "@/backend/db/prisma";
 import {
   isSuperAdminRole,
-  requireAdmin,
   requireSuperAdmin,
   ROLE_ADMIN,
   ROLE_SUPER_ADMIN,
@@ -29,7 +28,7 @@ const createPanelUserSchema = z.object({
 });
 
 export async function GET() {
-  const { user, errorResponse } = await requireAdmin();
+  const { user, errorResponse } = await requireSuperAdmin();
   if (errorResponse) return errorResponse;
 
   try {

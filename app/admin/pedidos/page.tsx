@@ -200,10 +200,14 @@ function PedidosContent() {
           ) : (
             <div className="p-12 text-center">
               <p className="text-sm font-medium text-slate-900">
-                No hay pedidos que coincidan con la búsqueda
+                {searchQuery.trim() || statusFilter !== "TODOS"
+                  ? "No hay pedidos que coincidan con la búsqueda"
+                  : "Todavía no hay pedidos registrados"}
               </p>
               <p className="text-xs text-slate-500 mt-1">
-                Probá cambiando el filtro de estado o el nombre del cliente.
+                {searchQuery.trim() || statusFilter !== "TODOS"
+                  ? "Probá cambiando el filtro de estado o el nombre del cliente."
+                  : "Cuando un cliente confirme una compra desde la tienda, aparecerá aquí."}
               </p>
             </div>
           )}

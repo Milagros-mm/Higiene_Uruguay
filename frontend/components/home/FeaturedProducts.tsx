@@ -1,75 +1,18 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { ProductCard } from "@/components/product/ProductCard";
-import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
-import { useCart } from "@/frontend/context/CartContext";
-import {
-  DATA_SOURCE,
-  isProductVisibleInStore,
-  mapAdminProductToStoreProduct,
-} from "@/frontend/services/storeData";
-import { adaptBackendProduct, FrontendProduct } from "@/frontend/adapters/productAdapter";
-import type { BackendCatalogResponse } from "@/backend/types/catalog";
+import { FrontendProduct } from "@/frontend/adapters/productAdapter";
 
-const MAX_FEATURED_ON_HOME = 8;
-const FEATURED_FETCH_TIMEOUT_MS = 5000;
+interface FeaturedProductsProps {
+  products: FrontendProduct[];
+}
 
-export function FeaturedProducts() {
-  const { productos, rubros, subrubros, marcas, descuentos, storeConfig } = useAdminCatalog();
-  const { promoConfig } = useCart();
-  const [apiFeatured, setApiFeatured] = useState<FrontendProduct[] | null>(null);
-
-  // In production ("api") mode, load featured products directly from PostgreSQL catalog
-  // so Home, Catalog, Product Detail, and Cart share the exact same prices and discounts.
-  useEffect(() => {
-    if (DATA_SOURCE !== "api") return;
-    let cancelled = false;
-
-    const loadApiFeatured = async () => {
-      try {
-        const res = await fetch(`/api/catalog?limit=${MAX_FEATURED_ON_HOME}`, {
-          signal: AbortSignal.timeout(FEATURED_FETCH_TIMEOUT_MS),
-        });
-        if (!res.ok || cancelled) return;
-        const data = (await res.json()) as BackendCatalogResponse;
-        if (!cancelled && Array.isArray(data.productos)) {
-          setApiFeatured(data.productos.slice(0, MAX_FEATURED_ON_HOME).map(adaptBackendProduct));
-        }
-      } catch (error) {
-        console.warn("No se pudieron cargar productos destacados desde la API:", error);
-      }
-    };
-
-    void loadApiFeatured();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const mockFeaturedProducts = useMemo(() => {
-    return productos
-      .filter(isProductVisibleInStore)
-      .map((p) =>
-        mapAdminProductToStoreProduct(
-          p,
-          rubros,
-          subrubros,
-          marcas,
-          descuentos,
-          storeConfig,
-          promoConfig,
-        ),
-      )
-      .filter((p) => p.isFeatured)
-      .slice(0, MAX_FEATURED_ON_HOME);
-  }, [productos, rubros, subrubros, marcas, descuentos, storeConfig, promoConfig]);
-
-  const featuredProducts =
-    DATA_SOURCE === "api" && apiFeatured !== null ? apiFeatured : mockFeaturedProducts;
+export function FeaturedProducts({ products }: FeaturedProductsProps) {
+  const featuredProducts = products;
 
   return (
     <section

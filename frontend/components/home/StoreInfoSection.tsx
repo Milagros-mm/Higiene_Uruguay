@@ -1,27 +1,47 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import { ArrowRight, MapPin, Clock, Phone } from "lucide-react";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { formatHoursLines, STORE } from "@/frontend/utils/store";
 import { toSafeHttpUrl, toSafeImageSrc, toSafeTelHref } from "@/frontend/utils/safeUrl";
 
-export function StoreInfoSection() {
-  const { storeConfig } = useAdminCatalog();
+interface StoreInfoSectionProps {
+  initialConfig?: {
+    nombre?: string;
+    direccion?: string;
+    horarios?: string;
+    mostrarTelefonoPublico?: boolean;
+    telefono?: string;
+    mapsUrl?: string;
+    nuestraTiendaFotoUrl?: string;
+    nuestraTiendaTexto?: string;
+  };
+}
 
-  const storeName = storeConfig.nombre || STORE.name;
-  const address = storeConfig.direccion?.trim() || "";
-  const hoursRaw = storeConfig.horarios?.trim() || "";
+export function StoreInfoSection({ initialConfig }: StoreInfoSectionProps) {
+  const { storeConfig, isHydrated } = useAdminCatalog();
+  const useInitial = !isHydrated && Boolean(initialConfig);
+
+  const storeName = (useInitial ? initialConfig?.nombre : storeConfig.nombre) || STORE.name;
+  const address = (useInitial ? initialConfig?.direccion : storeConfig.direccion)?.trim() || "";
+  const hoursRaw = (useInitial ? initialConfig?.horarios : storeConfig.horarios)?.trim() || "";
   const hoursLines = hoursRaw ? formatHoursLines(hoursRaw) : [];
-  const showPublicPhone =
-    Boolean(storeConfig.mostrarTelefonoPublico) && Boolean(storeConfig.telefono?.trim());
-  const phoneDisplay = showPublicPhone ? storeConfig.telefono.trim() : "";
+  const showPublicPhone = Boolean(
+    useInitial ? initialConfig?.mostrarTelefonoPublico : storeConfig.mostrarTelefonoPublico,
+  );
+  const rawPhone = (useInitial ? initialConfig?.telefono : storeConfig.telefono)?.trim() || "";
+  const phoneDisplay = showPublicPhone ? rawPhone : "";
   const phoneHref = phoneDisplay ? toSafeTelHref(phoneDisplay) : "";
-  const mapsUrl = toSafeHttpUrl(storeConfig.mapsUrl);
-  const photoUrl = toSafeImageSrc(storeConfig.home?.nuestraTiendaFotoUrl, "/showroom/local.jpg");
+  const mapsUrl = toSafeHttpUrl(useInitial ? initialConfig?.mapsUrl : storeConfig.mapsUrl);
+  const photoUrl = toSafeImageSrc(
+    useInitial ? initialConfig?.nuestraTiendaFotoUrl : storeConfig.home?.nuestraTiendaFotoUrl,
+    "/showroom/local.jpg",
+  );
   const description =
-    storeConfig.home?.nuestraTiendaTexto ||
+    (useInitial ? initialConfig?.nuestraTiendaTexto : storeConfig.home?.nuestraTiendaTexto) ||
     "Somos tus aliados en limpieza, higiene y desinfección, orientados a comercios, industrias, instituciones y hogares particulares. Visitanos y recibí asesoramiento personalizado.";
 
   return (
@@ -34,12 +54,22 @@ export function StoreInfoSection() {
           {/* Izquierda: Foto del local */}
           <div className="lg:w-1/2 w-full">
             <div className="relative rounded-2xl overflow-hidden shadow-md aspect-[4/3] border border-slate-200 bg-white">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photoUrl}
-                alt={`Sucursal ${storeName}`}
-                className="object-cover w-full h-full"
-              />
+              {photoUrl.startsWith("data:") ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={photoUrl}
+                  alt={`Sucursal ${storeName}`}
+                  className="object-cover w-full h-full"
+                />
+              ) : (
+                <Image
+                  src={photoUrl}
+                  alt={`Sucursal ${storeName}`}
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  className="object-cover"
+                />
+              )}
             </div>
           </div>
 
