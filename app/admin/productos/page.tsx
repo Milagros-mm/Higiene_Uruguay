@@ -39,6 +39,25 @@ type ProductTabId = "productos" | "rubros" | "marcas" | "descuentos";
 
 const ITEMS_PER_PAGE = 10;
 const BULK_CLEAR_SENTINEL = "__CLEAR__";
+const VALID_QUICK_FILTERS: readonly AdminProductQuickFilter[] = [
+  "TODOS",
+  "VISIBLES_WEB",
+  "NO_VISIBLES",
+  "DESTACADOS",
+  "SIN_STOCK",
+  "SIN_PRECIO",
+  "BAJA_APOLO",
+  "SIN_FOTO",
+  "OCULTOS",
+  "SUELTOS",
+];
+
+function parseInitialQuickFilter(raw: string | null): AdminProductQuickFilter {
+  if (raw && (VALID_QUICK_FILTERS as readonly string[]).includes(raw)) {
+    return raw as AdminProductQuickFilter;
+  }
+  return "TODOS";
+}
 
 function DiscountStatusBadge({ discount }: { discount: AdminDiscount }) {
   const status = getDiscountStatus(discount);
@@ -97,9 +116,13 @@ function ProductosCatalogContent() {
 
   // --- Pestaña 1: Productos ---
   const [productQuery, setProductQuery] = useState("");
-  const [productRubroFilter, setProductRubroFilter] = useState("TODOS");
+  const [productRubroFilter, setProductRubroFilter] = useState(
+    () => searchParams.get("rubro") || "TODOS",
+  );
   const [productMarcaFilter, setProductMarcaFilter] = useState("TODAS");
-  const [quickFilter, setQuickFilter] = useState<AdminProductQuickFilter>("TODOS");
+  const [quickFilter, setQuickFilter] = useState<AdminProductQuickFilter>(() =>
+    parseInitialQuickFilter(searchParams.get("filtro")),
+  );
   const [sortBy, setSortBy] = useState<AdminProductSortOption>("RECIENTES");
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
@@ -577,10 +600,14 @@ function ProductosCatalogContent() {
                   {(
                     [
                       { id: "TODOS", label: "Todos" },
-                      { id: "DESTACADOS", label: "Destacados" },
+                      { id: "VISIBLES_WEB", label: "Visibles en web" },
+                      { id: "NO_VISIBLES", label: "No visibles" },
+                      { id: "SIN_PRECIO", label: "Sin precio" },
+                      { id: "BAJA_APOLO", label: "Baja en Apollo" },
+                      { id: "OCULTOS", label: "Ocultos" },
                       { id: "SIN_STOCK", label: "Sin stock" },
                       { id: "SIN_FOTO", label: "Sin foto" },
-                      { id: "OCULTOS", label: "Ocultos" },
+                      { id: "DESTACADOS", label: "Destacados" },
                       { id: "SUELTOS", label: "Sueltos" },
                     ] as const
                   ).map((item) => (
@@ -772,7 +799,13 @@ function ProductosCatalogContent() {
                               <td className="py-3 px-4">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="font-medium text-slate-900">{prod.nombre}</span>
-                                  <StatusBadge active={prod.activo} />
+                                  {prod.erpActive === false ? (
+                                    <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                                      Baja en Apollo
+                                    </span>
+                                  ) : (
+                                    <StatusBadge active={prod.activo} />
+                                  )}
                                   {prod.esSuelto && prod.controlarStock && (
                                     <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
                                       Suelto
