@@ -508,32 +508,30 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
               )}
             </div>
 
-            {(sincronizado || !esSuelto || controlarStock) && (
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Stock físico
-                </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    min={0}
-                    value={stockInput}
-                    readOnly
-                    placeholder="Gestionado desde Apollo"
-                    className="w-full px-3.5 pr-9 py-2 rounded-md border text-sm bg-slate-100 border-slate-200 text-slate-700 cursor-not-allowed"
-                  />
-                  <Lock className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
-                </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  El stock neto se sincroniza solo desde Apollo (no se edita manualmente en la web).
-                </p>
-                {initialProduct?.stockSinDato && (
-                  <p className="text-xs text-amber-700 mt-1">
-                    Llegó sin dato válido de stock desde el local (se trata como Sin stock).
-                  </p>
-                )}
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                Stock físico
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  min={0}
+                  value={stockInput}
+                  readOnly
+                  placeholder="Gestionado desde Apollo"
+                  className="w-full px-3.5 pr-9 py-2 rounded-md border text-sm bg-slate-100 border-slate-200 text-slate-700 cursor-not-allowed"
+                />
+                <Lock className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
               </div>
-            )}
+              <p className="text-xs text-slate-500 mt-1">
+                El stock neto se sincroniza solo desde Apollo (no se edita manualmente en la web).
+              </p>
+              {initialProduct?.stockSinDato && (
+                <p className="text-xs text-amber-700 mt-1">
+                  Llegó sin dato válido de stock desde el local (se trata como Sin stock).
+                </p>
+              )}
+            </div>
           </div>
 
           {/* D.5: Descuento vigente informativo (sin campo de oferta individual) */}
@@ -562,7 +560,7 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
                 markDirty();
               }}
               label="Es producto suelto"
-              description="Identifica productos fraccionados o a granel en la tienda."
+              description="Solo informativo: muestra la etiqueta «Suelto» al cliente. Maneja stock igual que los demás productos."
             />
 
             <AdminToggle

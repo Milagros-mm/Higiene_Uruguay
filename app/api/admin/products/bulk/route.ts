@@ -17,14 +17,16 @@ const bulkProductAssignmentSchema = z
     categoryId: z.string().trim().min(1).nullable().optional(),
     subCategoryId: z.string().trim().min(1).nullable().optional(),
     brandId: z.string().trim().min(1).nullable().optional(),
+    isBulk: z.boolean().optional(),
   })
   .refine(
     (data) =>
       data.categoryId !== undefined ||
       data.subCategoryId !== undefined ||
-      data.brandId !== undefined,
+      data.brandId !== undefined ||
+      data.isBulk !== undefined,
     {
-      message: "Elegí al menos un rubro, subrubro o marca para aplicar",
+      message: "Elegí al menos un rubro, subrubro, marca o suelto para aplicar",
     },
   );
 
@@ -42,7 +44,7 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const { productIds, categoryId, subCategoryId, brandId } = parsed.data;
+    const { productIds, categoryId, subCategoryId, brandId, isBulk } = parsed.data;
     const uniqueProductIds = Array.from(new Set(productIds));
 
     if (typeof categoryId === "string") {
@@ -95,6 +97,7 @@ export async function PATCH(request: NextRequest) {
       categoryId: resolvedCategoryId,
       subCategoryId,
       brandId,
+      isBulk,
     });
 
     const result = await prisma.product.updateMany({

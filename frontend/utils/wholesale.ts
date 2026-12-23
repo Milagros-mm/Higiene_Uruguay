@@ -21,23 +21,21 @@ export interface WholesaleWhatsAppLineItem {
 }
 
 /**
- * Returns true when a product tracks physical inventory (standard products, or bulk products
- * explicitly configured to use shelf stock from Apolo).
+ * All products (including bulk/loose items) track stock uniformly.
+ * `isBulk` is kept solely as an informative label for customers.
  */
 export function tracksProductStock(product: {
   esSuelto: boolean;
   controlarStock?: boolean;
 }): boolean {
-  return !product.esSuelto || Boolean(product.controlarStock);
+  void product;
+  return true;
 }
 
 /**
- * Returns true when a wholesale item has immediate shelf stock (or is an untracked bulk item).
+ * Returns true when a wholesale item has immediate shelf stock.
  */
 export function hasWholesaleImmediateStock(product: WholesaleStockCheckItem): boolean {
-  if (!tracksProductStock(product)) {
-    return true;
-  }
   return product.stock > 0 && !product.stockSinDato;
 }
 
@@ -46,12 +44,10 @@ export function hasWholesaleImmediateStock(product: WholesaleStockCheckItem): bo
  */
 export function formatWholesaleWhatsAppLine(item: WholesaleWhatsAppLineItem): string {
   const pres = item.presentation ? ` (${item.presentation})` : "";
-  const statusTag = item.isBulk
-    ? " [Suelto: confirmar disponibilidad]"
-    : item.hasImmediateStock === false
-      ? " [Sin stock inmediato: consultar disponibilidad]"
-      : "";
-  return `• *${item.quantity}x* ${item.name}${pres}${statusTag}`;
+  const bulkTag = item.isBulk ? " [Suelto]" : "";
+  const statusTag =
+    item.hasImmediateStock === false ? " [Sin stock inmediato: consultar disponibilidad]" : "";
+  return `• *${item.quantity}x* ${item.name}${pres}${bulkTag}${statusTag}`;
 }
 
 /**

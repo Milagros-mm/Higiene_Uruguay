@@ -657,12 +657,14 @@ export async function bulkUpdateAdminProductsApi(payload: {
   categoryId?: string | null;
   subCategoryId?: string | null;
   brandId?: string | null;
+  isBulk?: boolean;
 }): Promise<{
   updatedCount: number;
   applied: {
     categoryId?: string | null;
     subCategoryId?: string | null;
     brandId?: string | null;
+    isBulk?: boolean;
   };
 }> {
   return fetchJson("/api/admin/products/bulk", {

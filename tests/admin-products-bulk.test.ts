@@ -71,9 +71,18 @@ test("buildBulkProductUpdatePayload clears subCategoryId when categoryId changes
     subCategoryId: null,
     brandId: null,
   });
+
+  assert.deepEqual(buildBulkProductUpdatePayload({ isBulk: true }), {
+    isBulk: true,
+  });
+
+  assert.deepEqual(buildBulkProductUpdatePayload({ isBulk: false, brandId: "brand-1" }), {
+    isBulk: false,
+    brandId: "brand-1",
+  });
 });
 
-test("filterAndSortAdminProducts filters SIN_RUBRO, SIN_MARCA, and SIN_STOCK respecting controlarStock", () => {
+test("filterAndSortAdminProducts filters SIN_RUBRO, SIN_MARCA, and SIN_STOCK treating bulk items uniformly", () => {
   const sinRubro = filterAndSortAdminProducts(SAMPLE_PRODUCTS, {
     query: "",
     rubroFilter: "SIN_RUBRO",
@@ -107,7 +116,7 @@ test("filterAndSortAdminProducts filters SIN_RUBRO, SIN_MARCA, and SIN_STOCK res
   });
   assert.deepEqual(
     sinStock.map((p) => p.id),
-    ["p1"],
+    ["p1", "p3"],
   );
 });
 

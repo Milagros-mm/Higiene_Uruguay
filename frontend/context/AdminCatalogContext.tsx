@@ -325,6 +325,7 @@ interface AdminCatalogContextType {
     categoryId?: string | null;
     subCategoryId?: string | null;
     brandId?: string | null;
+    isBulk?: boolean;
   }) => Promise<void>;
   markProductsAsSuelto: (productIds: string[]) => void;
   resolveDuplicateSync: (productId: string, action: "vincular" | "separar") => void;
@@ -1842,6 +1843,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     categoryId?: string | null;
     subCategoryId?: string | null;
     brandId?: string | null;
+    isBulk?: boolean;
   }) => {
     const uniqueIds = Array.from(new Set(payload.productIds));
     if (uniqueIds.length === 0) return;
@@ -1850,6 +1852,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
       categoryId?: string | null;
       subCategoryId?: string | null;
       brandId?: string | null;
+      isBulk?: boolean;
     } = {
       categoryId: payload.categoryId,
       subCategoryId:
@@ -1857,6 +1860,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
           ? null
           : payload.subCategoryId,
       brandId: payload.brandId,
+      isBulk: payload.isBulk,
     };
 
     if (DATA_SOURCE === "api") {
@@ -1878,6 +1882,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
             ? { subrubroId: applied.subCategoryId || undefined }
             : {}),
           ...(applied.brandId !== undefined ? { marcaId: applied.brandId || undefined } : {}),
+          ...(applied.isBulk !== undefined ? { esSuelto: applied.isBulk } : {}),
         };
       }),
     );

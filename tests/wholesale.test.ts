@@ -28,15 +28,18 @@ test("hasWholesaleImmediateStock detects non-bulk products with zero, negative, 
   );
 });
 
-test("hasWholesaleImmediateStock treats bulk products as handled by bulk availability unless tracking stock", () => {
-  assert.equal(tracksProductStock({ esSuelto: true, controlarStock: false }), false);
+test("hasWholesaleImmediateStock treats bulk products the same as regular products", () => {
+  assert.equal(tracksProductStock({ esSuelto: true, controlarStock: false }), true);
   assert.equal(tracksProductStock({ esSuelto: true, controlarStock: true }), true);
-  assert.equal(hasWholesaleImmediateStock({ esSuelto: true, stock: 0, stockSinDato: true }), true);
-  assert.equal(hasWholesaleImmediateStock({ esSuelto: true, stock: -1, stockSinDato: true }), true);
+  assert.equal(hasWholesaleImmediateStock({ esSuelto: true, stock: 0, stockSinDato: true }), false);
+  assert.equal(
+    hasWholesaleImmediateStock({ esSuelto: true, stock: -1, stockSinDato: true }),
+    false,
+  );
   assert.equal(
     hasWholesaleImmediateStock({
       esSuelto: true,
-      controlarStock: true,
+      controlarStock: false,
       stock: 0,
       stockSinDato: false,
     }),
@@ -45,7 +48,7 @@ test("hasWholesaleImmediateStock treats bulk products as handled by bulk availab
   assert.equal(
     hasWholesaleImmediateStock({
       esSuelto: true,
-      controlarStock: true,
+      controlarStock: false,
       stock: 100,
       stockSinDato: false,
     }),
@@ -53,7 +56,7 @@ test("hasWholesaleImmediateStock treats bulk products as handled by bulk availab
   );
 });
 
-test("formatWholesaleWhatsAppLine marks bulk and out-of-stock items appropriately", () => {
+test("formatWholesaleWhatsAppLine marks bulk as informative without hiding stock status", () => {
   assert.equal(
     formatWholesaleWhatsAppLine({
       name: "Palo de escoba",
@@ -71,7 +74,16 @@ test("formatWholesaleWhatsAppLine marks bulk and out-of-stock items appropriatel
       isBulk: true,
       hasImmediateStock: false,
     }),
-    "• *10x* Lavandina [Suelto: confirmar disponibilidad]",
+    "• *10x* Lavandina [Suelto] [Sin stock inmediato: consultar disponibilidad]",
+  );
+  assert.equal(
+    formatWholesaleWhatsAppLine({
+      name: "Lavandina",
+      quantity: 10,
+      isBulk: true,
+      hasImmediateStock: true,
+    }),
+    "• *10x* Lavandina [Suelto]",
   );
   assert.equal(
     formatWholesaleWhatsAppLine({

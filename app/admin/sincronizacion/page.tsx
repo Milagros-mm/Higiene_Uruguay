@@ -4,15 +4,12 @@ import React from "react";
 import Link from "next/link";
 import { RefreshCw, CheckCircle2, AlertTriangle } from "lucide-react";
 import { useAdminCatalog, AdminPageHeader } from "@/frontend/context/AdminCatalogContext";
-import { tracksProductStock } from "@/frontend/utils/wholesale";
 
 export default function SyncPage() {
-  const { productos, syncLogs, isSyncing, runSyncNow, markProductsAsSuelto, resolveDuplicateSync } =
-    useAdminCatalog();
+  const { productos, syncLogs, isSyncing, runSyncNow, resolveDuplicateSync } = useAdminCatalog();
 
   const ultimaSync = syncLogs[0];
   const recentLogs = syncLogs.slice(0, 20);
-  const sinStockValido = productos.filter((p) => tracksProductStock(p) && p.stockSinDato);
   const posiblesDuplicados = productos.filter((p) => Boolean(p.posibleDuplicadoSku));
 
   return (
@@ -33,34 +30,6 @@ export default function SyncPage() {
       />
 
       <div className="px-6 sm:px-8 max-w-6xl mx-auto space-y-6">
-        {/* Aviso de productos con stock nulo o negativo (D.4) */}
-        {sinStockValido.length > 0 && (
-          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-              <div className="text-sm text-amber-950">
-                <span className="font-semibold">
-                  {sinStockValido.length === 1
-                    ? `${sinStockValido[0].nombre} llegó sin stock válido: ¿es suelto?`
-                    : `${sinStockValido.length} productos llegaron sin stock válido: ¿son sueltos?`}
-                </span>
-                <p className="text-xs text-amber-800 mt-0.5">
-                  Podés marcarlos como sueltos ahora o revisarlos de a uno; esta marca no se pierde
-                  en próximas sincronizaciones.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => markProductsAsSuelto(sinStockValido.map((p) => p.id))}
-              className="px-3.5 py-2 rounded-md bg-[#0f172a] hover:bg-[#1e293b] text-white text-xs font-medium shrink-0"
-            >
-              Marcar como sueltos
-            </button>
-          </div>
-        )}
-
         {/* Aviso de posibles productos duplicados (D.6) */}
         {posiblesDuplicados.map((prod) => (
           <div
