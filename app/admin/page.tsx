@@ -69,8 +69,8 @@ export default function AdminDashboardPage() {
       />
 
       <div className="px-6 sm:px-8 max-w-6xl mx-auto space-y-6">
-        {/* 4 Tarjetas de Resumen */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* 5 Tarjetas de Resumen */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <Link
             href="/admin/pedidos"
             className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
@@ -108,8 +108,24 @@ export default function AdminDashboardPage() {
               <span className="text-3xl font-semibold text-[#0f172a]">{productosVisibles}</span>
               <span className="text-xs text-slate-500 text-right">
                 de {productos.length} sincronizados
-                {productosNoVisibles > 0 ? ` · ${productosNoVisibles} ocultos` : ""}
               </span>
+            </div>
+          </Link>
+
+          <Link
+            href="/admin/productos?filtro=NO_VISIBLES"
+            className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
+          >
+            <div className="text-sm text-slate-600">Ocultos en la web</div>
+            <div className="mt-2 flex items-baseline justify-between gap-2">
+              <span className="text-3xl font-semibold text-[#0f172a]">{productosNoVisibles}</span>
+              {productosNoVisibles > 0 ? (
+                <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                  Revisar
+                </span>
+              ) : (
+                <span className="text-xs text-slate-500">Ninguno</span>
+              )}
             </div>
           </Link>
 
@@ -135,17 +151,7 @@ export default function AdminDashboardPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           {/* Resumen agrupado de avisos */}
           <div className="lg:col-span-2 bg-white rounded-lg border border-slate-200 p-5">
-            <div className="flex items-center justify-between gap-3 mb-3">
-              <h2 className="text-base font-semibold text-slate-900">Avisos del catálogo</h2>
-              {productosNoVisibles > 0 && (
-                <Link
-                  href="/admin/productos?filtro=NO_VISIBLES"
-                  className="text-xs font-medium text-[#0891b2] hover:underline shrink-0"
-                >
-                  Ver los {productosNoVisibles} no visibles →
-                </Link>
-              )}
-            </div>
+            <h2 className="text-base font-semibold text-slate-900 mb-3">Avisos del catálogo</h2>
 
             {avisosAgrupados.length > 0 ? (
               <div className="divide-y divide-slate-100">
