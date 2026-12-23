@@ -1347,10 +1347,13 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
       const storedViews = getStoredProductViews();
       if (storedViews.length > 0) {
         setProductViews(storedViews);
-      } else {
+      } else if (DATA_SOURCE !== "api") {
+        // Seed demo views only in mock mode so real admin dashboards never show fabricated counts.
         const seeded = buildInitialProductViews();
         saveStoredProductViews(seeded);
         setProductViews(seeded);
+      } else {
+        setProductViews([]);
       }
       if (!cancelled) setIsHydrated(true);
     };
@@ -2033,10 +2036,10 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         setRubros(snapshot.rubros);
         setSubrubros(snapshot.subrubros);
         setMarcas(snapshot.marcas);
-        showToast("Logs de sincronización actualizados", "info");
+        showToast("Historial de sincronización actualizado", "info");
       } catch (error) {
         console.error("Error refreshing sync logs:", error);
-        showToast("No se pudieron actualizar los logs", "warning");
+        showToast("No se pudo actualizar el historial", "warning");
       } finally {
         setIsSyncing(false);
       }
@@ -2045,7 +2048,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
 
     await new Promise((resolve) => setTimeout(resolve, 400));
     setIsSyncing(false);
-    showToast("Logs actualizados", "info");
+    showToast("Historial actualizado", "info");
   };
 
   // --- Configuración ---

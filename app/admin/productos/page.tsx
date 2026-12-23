@@ -39,6 +39,22 @@ type ProductTabId = "productos" | "rubros" | "marcas" | "descuentos";
 
 const ITEMS_PER_PAGE = 10;
 const BULK_CLEAR_SENTINEL = "__CLEAR__";
+const VALID_QUICK_FILTERS: readonly AdminProductQuickFilter[] = [
+  "TODOS",
+  "DESTACADOS",
+  "SIN_STOCK",
+  "SIN_PRECIO",
+  "SIN_FOTO",
+  "OCULTOS",
+  "SUELTOS",
+];
+
+function parseInitialQuickFilter(raw: string | null): AdminProductQuickFilter {
+  if (raw && (VALID_QUICK_FILTERS as readonly string[]).includes(raw)) {
+    return raw as AdminProductQuickFilter;
+  }
+  return "TODOS";
+}
 
 function DiscountStatusBadge({ discount }: { discount: AdminDiscount }) {
   const status = getDiscountStatus(discount);
@@ -97,9 +113,13 @@ function ProductosCatalogContent() {
 
   // --- Pestaña 1: Productos ---
   const [productQuery, setProductQuery] = useState("");
-  const [productRubroFilter, setProductRubroFilter] = useState("TODOS");
+  const [productRubroFilter, setProductRubroFilter] = useState(
+    () => searchParams.get("rubro") || "TODOS",
+  );
   const [productMarcaFilter, setProductMarcaFilter] = useState("TODAS");
-  const [quickFilter, setQuickFilter] = useState<AdminProductQuickFilter>("TODOS");
+  const [quickFilter, setQuickFilter] = useState<AdminProductQuickFilter>(() =>
+    parseInitialQuickFilter(searchParams.get("filtro")),
+  );
   const [sortBy, setSortBy] = useState<AdminProductSortOption>("RECIENTES");
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
@@ -579,6 +599,7 @@ function ProductosCatalogContent() {
                       { id: "TODOS", label: "Todos" },
                       { id: "DESTACADOS", label: "Destacados" },
                       { id: "SIN_STOCK", label: "Sin stock" },
+                      { id: "SIN_PRECIO", label: "Sin precio" },
                       { id: "SIN_FOTO", label: "Sin foto" },
                       { id: "OCULTOS", label: "Ocultos" },
                       { id: "SUELTOS", label: "Sueltos" },

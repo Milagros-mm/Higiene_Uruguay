@@ -70,7 +70,8 @@ export function PriceRangeFilter({
 
       {isOpen && (
         <form onSubmit={handleApply} className="mt-3 space-y-2.5">
-          <div className="grid grid-cols-2 gap-2">
+          {/* Stack vertically so 6-7 digit ARS amounts never clip inside narrow desktop sidebars. */}
+          <div className="space-y-2">
             <div>
               <label
                 htmlFor="price-from"
@@ -92,7 +93,7 @@ export function PriceRangeFilter({
                     setDesde(formatThousands(e.target.value));
                     setValidationError(null);
                   }}
-                  className="w-full pl-6 pr-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:border-[#06b6d4] transition-colors"
+                  className="w-full pl-6 pr-2.5 py-1.5 text-xs tabular-nums bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:border-[#06b6d4] transition-colors"
                 />
               </div>
             </div>
@@ -118,7 +119,7 @@ export function PriceRangeFilter({
                     setHasta(formatThousands(e.target.value));
                     setValidationError(null);
                   }}
-                  className="w-full pl-6 pr-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:border-[#06b6d4] transition-colors"
+                  className="w-full pl-6 pr-2.5 py-1.5 text-xs tabular-nums bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:border-[#06b6d4] transition-colors"
                 />
               </div>
             </div>

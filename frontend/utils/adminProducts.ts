@@ -1,7 +1,7 @@
 import { tracksProductStock } from "./wholesale";
 
 export type AdminProductQuickFilter =
-  "TODOS" | "DESTACADOS" | "SIN_STOCK" | "SIN_FOTO" | "OCULTOS" | "SUELTOS";
+  "TODOS" | "DESTACADOS" | "SIN_STOCK" | "SIN_PRECIO" | "SIN_FOTO" | "OCULTOS" | "SUELTOS";
 
 export type AdminProductSortOption =
   "RECIENTES" | "NOMBRE_ASC" | "NOMBRE_DESC" | "PRECIO_ASC" | "PRECIO_DESC";
@@ -65,6 +65,8 @@ export function filterAndSortAdminProducts<T extends AdminFilterableProduct>(
     if (options.quickFilter === "DESTACADOS") matchesQuick = Boolean(p.destacado);
     else if (options.quickFilter === "SIN_STOCK")
       matchesQuick = tracksProductStock(p) && p.stock <= 0;
+    else if (options.quickFilter === "SIN_PRECIO")
+      matchesQuick = !p.precioSistema || p.precioSistema <= 0;
     else if (options.quickFilter === "SIN_FOTO")
       matchesQuick = !p.imagenes || p.imagenes.length === 0;
     else if (options.quickFilter === "OCULTOS") matchesQuick = !p.activo;

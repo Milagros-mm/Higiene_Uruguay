@@ -160,3 +160,34 @@ test("filterAndSortAdminProducts sorts by name and price cleanly", () => {
     ["p1", "p3", "p2"],
   );
 });
+
+test("filterAndSortAdminProducts filters SIN_PRECIO for zero-price products", () => {
+  const withZeroPrice: AdminFilterableProduct[] = [
+    ...SAMPLE_PRODUCTS,
+    {
+      id: "p4",
+      nombre: "Sin precio",
+      sku: "01004",
+      rubroId: "",
+      precioSistema: 0,
+      stock: 0,
+      esSuelto: false,
+      imagenes: [],
+      activo: true,
+      destacado: false,
+    },
+  ];
+
+  const sinPrecio = filterAndSortAdminProducts(withZeroPrice, {
+    query: "",
+    rubroFilter: "TODOS",
+    marcaFilter: "TODAS",
+    quickFilter: "SIN_PRECIO",
+    sortBy: "RECIENTES",
+  });
+
+  assert.deepEqual(
+    sinPrecio.map((p) => p.id),
+    ["p4"],
+  );
+});

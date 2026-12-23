@@ -10,7 +10,14 @@ import {
 } from "@/frontend/context/AdminCatalogContext";
 import { money } from "@/frontend/utils/store";
 import { toSafeIdSegment } from "@/frontend/utils/safeUrl";
-import { tracksProductStock } from "@/frontend/utils/wholesale";
+import { DATA_SOURCE } from "@/frontend/services/storeData";
+import {
+  buildCatalogAlertSummary,
+  computeTopSellingProducts,
+  computeTopViewedProducts,
+  countOutOfStockActiveProducts,
+  countVisibleStoreProducts,
+} from "@/frontend/utils/adminDashboard";
 
 export default function AdminDashboardPage() {
   const { productos, pedidos, syncLogs, isSyncing, runSyncNow, getProductViewsCount } =
@@ -23,63 +30,15 @@ export default function AdminDashboardPage() {
   const pedidosPendientes = pedidos.filter((p) => p.estado === "Pendiente").length;
   const ventasPeriodo = pedidosPeriodo.reduce((acc, p) => acc + p.total, 0);
 
-  const productosActivos = productos.filter((p) => p.activo).length;
-  // C.6: Los productos sueltos sin control de stock no cuentan en "Productos sin stock"
-  const productosSinStock = productos.filter(
-    (p) => p.activo && tracksProductStock(p) && p.stock <= 0,
-  );
-
-  // C.1 y C.6: Agrupar avisos por producto
-  const avisosPorProducto = productos
-    .map((prod) => {
-      const problemas: string[] = [];
-      let critica = false;
-      const hasStockControl = tracksProductStock(prod);
-
-      if (!prod.precioSistema || prod.precioSistema <= 0) {
-        problemas.push("sin precio");
-        critica = true;
-      }
-      if (hasStockControl && prod.stock <= 0) {
-        problemas.push("sin stock");
-        critica = true;
-      } else if (hasStockControl && prod.stock > 0 && prod.stock <= 5) {
-        problemas.push(`stock bajo (${prod.stock})`);
-      }
-      if (!prod.imagenes || prod.imagenes.length === 0) {
-        problemas.push("sin foto");
-      }
-      if (!prod.rubroId) {
-        problemas.push("sin rubro");
-      }
-
-      if (problemas.length === 0) return null;
-
-      return {
-        productId: prod.id,
-        productName: prod.nombre,
-        descripcion: problemas.join(" y "),
-        critica,
-      };
-    })
-    .filter(Boolean) as {
-    productId: string;
-    productName: string;
-    descripcion: string;
-    critica: boolean;
-  }[];
-
-  const factorPeriodo = periodoDias === 7 ? 0.3 : periodoDias === 30 ? 1 : 2.6;
-
-  const masVendidos = [...productos].sort((a, b) => b.ventas30d - a.ventas30d).slice(0, 6);
-
-  const masVistos = [...productos]
-    .map((prod) => ({
-      prod,
-      vistas: getProductViewsCount(prod.id, periodoDias),
-    }))
-    .sort((a, b) => b.vistas - a.vistas)
-    .slice(0, 6);
+  const productosVisibles = countVisibleStoreProducts(productos);
+  const productosSinStockCount = countOutOfStockActiveProducts(productos);
+  const avisosAgrupados = buildCatalogAlertSummary(productos);
+  const masVendidos = computeTopSellingProducts(productos, pedidos, periodoDias);
+  // Storefront product views are not persisted server-side yet; avoid showing browser-local counts in API mode.
+  const masVistos =
+    DATA_SOURCE === "api"
+      ? []
+      : computeTopViewedProducts(productos, getProductViewsCount, periodoDias);
 
   const ultimaSync = syncLogs[0];
 
@@ -143,22 +102,22 @@ export default function AdminDashboardPage() {
             className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
           >
             <div className="text-sm text-slate-600">Productos activos</div>
-            <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-3xl font-semibold text-[#0f172a]">{productosActivos}</span>
-              <span className="text-xs text-slate-500">de {productos.length} en catálogo</span>
+            <div className="mt-2 flex items-baseline justify-between gap-2">
+              <span className="text-3xl font-semibold text-[#0f172a]">{productosVisibles}</span>
+              <span className="text-xs text-slate-500">visibles de {productos.length}</span>
             </div>
           </Link>
 
           <Link
-            href="/admin/productos"
+            href="/admin/productos?filtro=SIN_STOCK"
             className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
           >
             <div className="text-sm text-slate-600">Productos sin stock</div>
             <div className="mt-2 flex items-baseline justify-between">
               <span className="text-3xl font-semibold text-[#0f172a]">
-                {productosSinStock.length}
+                {productosSinStockCount}
               </span>
-              {productosSinStock.length > 0 && (
+              {productosSinStockCount > 0 && (
                 <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200">
                   Revisar
                 </span>
@@ -169,30 +128,29 @@ export default function AdminDashboardPage() {
 
         {/* Avisos del catálogo + Tarjeta compacta de última sincronización */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          {/* Avisos agrupados por producto */}
+          {/* Resumen agrupado de avisos */}
           <div className="lg:col-span-2 bg-white rounded-lg border border-slate-200 p-5">
             <h2 className="text-base font-semibold text-slate-900 mb-3">Avisos del catálogo</h2>
 
-            {avisosPorProducto.length > 0 ? (
+            {avisosAgrupados.length > 0 ? (
               <div className="divide-y divide-slate-100">
-                {avisosPorProducto.slice(0, 6).map((aviso) => (
+                {avisosAgrupados.map((aviso) => (
                   <div
-                    key={aviso.productId}
+                    key={aviso.id}
                     className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-4"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <AlertCircle
                         className={`w-4 h-4 shrink-0 ${
-                          aviso.critica ? "text-red-600" : "text-amber-600"
+                          aviso.critical ? "text-red-600" : "text-amber-600"
                         }`}
                       />
-                      <div className="text-sm text-slate-800 truncate">
-                        <span className="font-medium text-slate-900">{aviso.productName}:</span>{" "}
-                        <span className="text-slate-600">{aviso.descripcion}</span>
-                      </div>
+                      <span className="text-sm font-medium text-slate-900 truncate">
+                        {aviso.label}
+                      </span>
                     </div>
                     <Link
-                      href={`/admin/productos/${toSafeIdSegment(aviso.productId)}`}
+                      href={aviso.href}
                       className="text-xs font-medium text-[#0f172a] hover:underline shrink-0"
                     >
                       Revisar
@@ -246,7 +204,7 @@ export default function AdminDashboardPage() {
               className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-xs font-medium transition-colors disabled:opacity-60"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
-              <span>{isSyncing ? "Actualizando..." : "Actualizar logs"}</span>
+              <span>{isSyncing ? "Actualizando..." : "Actualizar historial"}</span>
             </button>
           </div>
         </div>
@@ -260,72 +218,96 @@ export default function AdminDashboardPage() {
               <span className="text-xs text-slate-500">Últimos {periodoDias} días</span>
             </div>
 
-            <div className="divide-y divide-slate-100">
-              {masVendidos.map((prod) => {
-                const cantidad = Math.max(1, Math.round(prod.ventas30d * factorPeriodo));
-                return (
-                  <Link
-                    key={toSafeIdSegment(prod.id)}
-                    href={`/admin/productos/${toSafeIdSegment(prod.id)}`}
-                    className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <ProductThumbnail src={prod.imagenes[0]} alt={prod.nombre} size="sm" />
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-slate-900 truncate">
-                          {prod.nombre}
+            {masVendidos.length > 0 ? (
+              <div className="divide-y divide-slate-100">
+                {masVendidos.map((item) => {
+                  const rowContent = (
+                    <>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <ProductThumbnail src={item.imagen} alt={item.nombre} size="sm" />
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium text-slate-900 truncate">
+                            {item.nombre}
+                          </div>
+                          <div className="text-xs text-slate-500">{money(item.precio)}</div>
                         </div>
-                        <div className="text-xs text-slate-500">{money(prod.precioSistema)}</div>
                       </div>
+                      <div className="text-sm font-semibold text-slate-800 shrink-0">
+                        {item.cantidad} {item.cantidad === 1 ? "unidad" : "unidades"}
+                      </div>
+                    </>
+                  );
+
+                  return item.hasProductLink ? (
+                    <Link
+                      key={toSafeIdSegment(item.productId)}
+                      href={`/admin/productos/${toSafeIdSegment(item.productId)}`}
+                      className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
+                    >
+                      {rowContent}
+                    </Link>
+                  ) : (
+                    <div
+                      key={toSafeIdSegment(item.productId)}
+                      className="px-5 py-3 flex items-center justify-between gap-4"
+                    >
+                      {rowContent}
                     </div>
-                    <div className="text-sm font-semibold text-slate-800 shrink-0">
-                      {cantidad} {cantidad === 1 ? "unidad" : "unidades"}
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="px-5 py-8 text-center text-sm text-slate-500">
+                Todavía no hay ventas registradas en este período.
+              </div>
+            )}
           </div>
 
-          {/* Productos más vistos (vistas reales de la tienda) */}
+          {/* Productos más vistos */}
           <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900">Productos más vistos</h2>
               <span className="text-xs text-slate-500">Últimos {periodoDias} días</span>
             </div>
 
-            <div className="divide-y divide-slate-100">
-              {masVistos.map(({ prod, vistas }) => {
-                const maxVistas = Math.max(1, masVistos[0]?.vistas || 1);
-                const porcentaje = Math.round((vistas / maxVistas) * 100);
+            {masVistos.length > 0 ? (
+              <div className="divide-y divide-slate-100">
+                {masVistos.map(({ prod, vistas }) => {
+                  const maxVistas = Math.max(1, masVistos[0]?.vistas || 1);
+                  const porcentaje = Math.round((vistas / maxVistas) * 100);
 
-                return (
-                  <Link
-                    key={toSafeIdSegment(prod.id)}
-                    href={`/admin/productos/${toSafeIdSegment(prod.id)}`}
-                    className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <ProductThumbnail src={prod.imagenes[0]} alt={prod.nombre} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium text-slate-900 truncate">
-                          {prod.nombre}
-                        </div>
-                        <div className="mt-1.5 w-full max-w-44 bg-slate-100 h-1.5 rounded-full overflow-hidden">
-                          <div
-                            className="bg-[#06b6d4] h-full rounded-full"
-                            style={{ width: `${porcentaje}%` }}
-                          />
+                  return (
+                    <Link
+                      key={toSafeIdSegment(prod.id)}
+                      href={`/admin/productos/${toSafeIdSegment(prod.id)}`}
+                      className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <ProductThumbnail src={prod.imagenes[0]} alt={prod.nombre} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-medium text-slate-900 truncate">
+                            {prod.nombre}
+                          </div>
+                          <div className="mt-1.5 w-full max-w-44 bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                            <div
+                              className="bg-[#06b6d4] h-full rounded-full"
+                              style={{ width: `${porcentaje}%` }}
+                            />
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <div className="text-sm font-semibold text-slate-800 shrink-0">
-                      {vistas} {vistas === 1 ? "vista" : "vistas"}
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
+                      <div className="text-sm font-semibold text-slate-800 shrink-0">
+                        {vistas} {vistas === 1 ? "vista" : "vistas"}
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="px-5 py-8 text-center text-sm text-slate-500">
+                Todavía no hay datos de visitas disponibles.
+              </div>
+            )}
           </div>
         </div>
       </div>

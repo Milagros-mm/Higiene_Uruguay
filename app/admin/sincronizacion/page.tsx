@@ -27,7 +27,7 @@ export default function SyncPage() {
             className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-sm font-medium transition-colors disabled:opacity-60"
           >
             <RefreshCw className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`} />
-            <span>{isSyncing ? "Actualizando..." : "Actualizar logs"}</span>
+            <span>{isSyncing ? "Actualizando..." : "Actualizar historial"}</span>
           </button>
         }
       />
