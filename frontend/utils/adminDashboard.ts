@@ -27,7 +27,7 @@ export interface DashboardOrderInput {
 }
 
 export interface CatalogAlertGroup {
-  id: "SIN_PRECIO" | "SIN_STOCK" | "SIN_RUBRO" | "SIN_FOTO";
+  id: "SIN_PRECIO" | "BAJA_APOLO" | "OCULTOS" | "SIN_STOCK" | "SIN_RUBRO" | "SIN_FOTO";
   count: number;
   label: string;
   href: string;
@@ -64,6 +64,14 @@ export function countVisibleStoreProducts(products: DashboardProductInput[]): nu
 }
 
 /**
+ * Counts products that are currently hidden from the public storefront for any reason
+ * (inactive in Apolo, manually hidden in web admin, or price <= 0).
+ */
+export function countHiddenStoreProducts(products: DashboardProductInput[]): number {
+  return Math.max(0, products.length - countVisibleStoreProducts(products));
+}
+
+/**
  * Counts active products with zero stock under the current tracking rules.
  */
 export function countOutOfStockActiveProducts(products: DashboardProductInput[]): number {
@@ -81,14 +89,22 @@ function pluralizeProduct(count: number, suffix: string): string {
  * linking each group directly to the filtered Products table.
  */
 export function buildCatalogAlertSummary(products: DashboardProductInput[]): CatalogAlertGroup[] {
-  const activeProducts = products.filter(isActiveInCatalog);
-
+  let bajaApolo = 0;
+  let ocultos = 0;
   let sinPrecio = 0;
   let sinStock = 0;
   let sinRubro = 0;
   let sinFoto = 0;
 
-  for (const product of activeProducts) {
+  for (const product of products) {
+    if (product.erpActive === false) {
+      bajaApolo += 1;
+      continue;
+    }
+    if (!product.activo) {
+      ocultos += 1;
+      continue;
+    }
     if (!product.precioSistema || product.precioSistema <= 0) {
       sinPrecio += 1;
     }
@@ -109,9 +125,29 @@ export function buildCatalogAlertSummary(products: DashboardProductInput[]): Cat
     groups.push({
       id: "SIN_PRECIO",
       count: sinPrecio,
-      label: pluralizeProduct(sinPrecio, "sin precio"),
+      label: pluralizeProduct(sinPrecio, "sin precio (no visibles en la web)"),
       href: "/admin/productos?filtro=SIN_PRECIO",
       critical: true,
+    });
+  }
+
+  if (bajaApolo > 0) {
+    groups.push({
+      id: "BAJA_APOLO",
+      count: bajaApolo,
+      label: pluralizeProduct(bajaApolo, "desactivados en Apolo (no visibles en la web)"),
+      href: "/admin/productos?filtro=BAJA_APOLO",
+      critical: true,
+    });
+  }
+
+  if (ocultos > 0) {
+    groups.push({
+      id: "OCULTOS",
+      count: ocultos,
+      label: pluralizeProduct(ocultos, "ocultos manualmente (no visibles en la web)"),
+      href: "/admin/productos?filtro=OCULTOS",
+      critical: false,
     });
   }
 

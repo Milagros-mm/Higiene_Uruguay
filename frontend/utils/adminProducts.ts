@@ -1,7 +1,16 @@
 import { tracksProductStock } from "./wholesale";
 
 export type AdminProductQuickFilter =
-  "TODOS" | "DESTACADOS" | "SIN_STOCK" | "SIN_PRECIO" | "SIN_FOTO" | "OCULTOS" | "SUELTOS";
+  | "TODOS"
+  | "VISIBLES_WEB"
+  | "NO_VISIBLES"
+  | "DESTACADOS"
+  | "SIN_STOCK"
+  | "SIN_PRECIO"
+  | "BAJA_APOLO"
+  | "SIN_FOTO"
+  | "OCULTOS"
+  | "SUELTOS";
 
 export type AdminProductSortOption =
   "RECIENTES" | "NOMBRE_ASC" | "NOMBRE_DESC" | "PRECIO_ASC" | "PRECIO_DESC";
@@ -19,6 +28,7 @@ export interface AdminFilterableProduct {
   controlarStock?: boolean;
   imagenes: string[];
   activo: boolean;
+  erpActive?: boolean;
   destacado: boolean;
 }
 
@@ -62,11 +72,15 @@ export function filterAndSortAdminProducts<T extends AdminFilterableProduct>(
           : p.marcaId === options.marcaFilter;
 
     let matchesQuick = true;
-    if (options.quickFilter === "DESTACADOS") matchesQuick = Boolean(p.destacado);
+    const isVisibleInWeb = Boolean(p.activo && p.erpActive !== false && p.precioSistema > 0);
+    if (options.quickFilter === "VISIBLES_WEB") matchesQuick = isVisibleInWeb;
+    else if (options.quickFilter === "NO_VISIBLES") matchesQuick = !isVisibleInWeb;
+    else if (options.quickFilter === "DESTACADOS") matchesQuick = Boolean(p.destacado);
     else if (options.quickFilter === "SIN_STOCK")
       matchesQuick = tracksProductStock(p) && p.stock <= 0;
     else if (options.quickFilter === "SIN_PRECIO")
       matchesQuick = !p.precioSistema || p.precioSistema <= 0;
+    else if (options.quickFilter === "BAJA_APOLO") matchesQuick = p.erpActive === false;
     else if (options.quickFilter === "SIN_FOTO")
       matchesQuick = !p.imagenes || p.imagenes.length === 0;
     else if (options.quickFilter === "OCULTOS") matchesQuick = !p.activo;

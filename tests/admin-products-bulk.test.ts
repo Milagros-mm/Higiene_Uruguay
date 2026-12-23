@@ -161,8 +161,8 @@ test("filterAndSortAdminProducts sorts by name and price cleanly", () => {
   );
 });
 
-test("filterAndSortAdminProducts filters SIN_PRECIO for zero-price products", () => {
-  const withZeroPrice: AdminFilterableProduct[] = [
+test("filterAndSortAdminProducts filters SIN_PRECIO, VISIBLES_WEB, NO_VISIBLES, and BAJA_APOLO", () => {
+  const mixedCatalog: AdminFilterableProduct[] = [
     ...SAMPLE_PRODUCTS,
     {
       id: "p4",
@@ -174,20 +174,35 @@ test("filterAndSortAdminProducts filters SIN_PRECIO for zero-price products", ()
       esSuelto: false,
       imagenes: [],
       activo: true,
+      erpActive: true,
+      destacado: false,
+    },
+    {
+      id: "p5",
+      nombre: "Baja en Apolo",
+      sku: "01005",
+      rubroId: "",
+      precioSistema: 4200,
+      stock: 0,
+      esSuelto: false,
+      imagenes: [],
+      activo: true,
+      erpActive: false,
       destacado: false,
     },
   ];
 
-  const sinPrecio = filterAndSortAdminProducts(withZeroPrice, {
-    query: "",
-    rubroFilter: "TODOS",
-    marcaFilter: "TODAS",
-    quickFilter: "SIN_PRECIO",
-    sortBy: "RECIENTES",
-  });
+  const filterWith = (quickFilter: "SIN_PRECIO" | "VISIBLES_WEB" | "NO_VISIBLES" | "BAJA_APOLO") =>
+    filterAndSortAdminProducts(mixedCatalog, {
+      query: "",
+      rubroFilter: "TODOS",
+      marcaFilter: "TODAS",
+      quickFilter,
+      sortBy: "RECIENTES",
+    }).map((p) => p.id);
 
-  assert.deepEqual(
-    sinPrecio.map((p) => p.id),
-    ["p4"],
-  );
+  assert.deepEqual(filterWith("SIN_PRECIO"), ["p4"]);
+  assert.deepEqual(filterWith("BAJA_APOLO"), ["p5"]);
+  assert.deepEqual(filterWith("VISIBLES_WEB"), ["p1", "p2", "p3"]);
+  assert.deepEqual(filterWith("NO_VISIBLES"), ["p4", "p5"]);
 });

@@ -4,6 +4,7 @@ import {
   buildCatalogAlertSummary,
   computeTopSellingProducts,
   computeTopViewedProducts,
+  countHiddenStoreProducts,
   countOutOfStockActiveProducts,
   countVisibleStoreProducts,
   DashboardOrderInput,
@@ -61,23 +62,38 @@ const SAMPLE_PRODUCTS: DashboardProductInput[] = [
   },
 ];
 
-test("countVisibleStoreProducts excludes erpInactive, webInactive, and zero-price items", () => {
+test("countVisibleStoreProducts and countHiddenStoreProducts partition the catalog cleanly", () => {
   assert.equal(countVisibleStoreProducts(SAMPLE_PRODUCTS), 1);
+  assert.equal(countHiddenStoreProducts(SAMPLE_PRODUCTS), 3);
 });
 
 test("countOutOfStockActiveProducts counts only active ERP+web items with zero stock", () => {
   assert.equal(countOutOfStockActiveProducts(SAMPLE_PRODUCTS), 1);
 });
 
-test("buildCatalogAlertSummary groups active catalog alerts with filtered links", () => {
+test("buildCatalogAlertSummary groups active and hidden catalog alerts with filtered links", () => {
   const summary = buildCatalogAlertSummary(SAMPLE_PRODUCTS);
   assert.deepEqual(summary, [
     {
       id: "SIN_PRECIO",
       count: 1,
-      label: "1 producto sin precio",
+      label: "1 producto sin precio (no visibles en la web)",
       href: "/admin/productos?filtro=SIN_PRECIO",
       critical: true,
+    },
+    {
+      id: "BAJA_APOLO",
+      count: 1,
+      label: "1 producto desactivados en Apolo (no visibles en la web)",
+      href: "/admin/productos?filtro=BAJA_APOLO",
+      critical: true,
+    },
+    {
+      id: "OCULTOS",
+      count: 1,
+      label: "1 producto ocultos manualmente (no visibles en la web)",
+      href: "/admin/productos?filtro=OCULTOS",
+      critical: false,
     },
     {
       id: "SIN_STOCK",

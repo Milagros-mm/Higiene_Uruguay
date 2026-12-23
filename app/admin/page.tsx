@@ -15,6 +15,7 @@ import {
   buildCatalogAlertSummary,
   computeTopSellingProducts,
   computeTopViewedProducts,
+  countHiddenStoreProducts,
   countOutOfStockActiveProducts,
   countVisibleStoreProducts,
 } from "@/frontend/utils/adminDashboard";
@@ -31,6 +32,7 @@ export default function AdminDashboardPage() {
   const ventasPeriodo = pedidosPeriodo.reduce((acc, p) => acc + p.total, 0);
 
   const productosVisibles = countVisibleStoreProducts(productos);
+  const productosNoVisibles = countHiddenStoreProducts(productos);
   const productosSinStockCount = countOutOfStockActiveProducts(productos);
   const avisosAgrupados = buildCatalogAlertSummary(productos);
   const masVendidos = computeTopSellingProducts(productos, pedidos, periodoDias);
@@ -98,13 +100,16 @@ export default function AdminDashboardPage() {
           </Link>
 
           <Link
-            href="/admin/productos"
+            href="/admin/productos?filtro=VISIBLES_WEB"
             className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
           >
-            <div className="text-sm text-slate-600">Productos activos</div>
+            <div className="text-sm text-slate-600">Visibles en la web</div>
             <div className="mt-2 flex items-baseline justify-between gap-2">
               <span className="text-3xl font-semibold text-[#0f172a]">{productosVisibles}</span>
-              <span className="text-xs text-slate-500">visibles de {productos.length}</span>
+              <span className="text-xs text-slate-500 text-right">
+                de {productos.length} sincronizados
+                {productosNoVisibles > 0 ? ` · ${productosNoVisibles} ocultos` : ""}
+              </span>
             </div>
           </Link>
 
@@ -130,7 +135,17 @@ export default function AdminDashboardPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           {/* Resumen agrupado de avisos */}
           <div className="lg:col-span-2 bg-white rounded-lg border border-slate-200 p-5">
-            <h2 className="text-base font-semibold text-slate-900 mb-3">Avisos del catálogo</h2>
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <h2 className="text-base font-semibold text-slate-900">Avisos del catálogo</h2>
+              {productosNoVisibles > 0 && (
+                <Link
+                  href="/admin/productos?filtro=NO_VISIBLES"
+                  className="text-xs font-medium text-[#0891b2] hover:underline shrink-0"
+                >
+                  Ver los {productosNoVisibles} no visibles →
+                </Link>
+              )}
+            </div>
 
             {avisosAgrupados.length > 0 ? (
               <div className="divide-y divide-slate-100">

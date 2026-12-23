@@ -41,9 +41,12 @@ const ITEMS_PER_PAGE = 10;
 const BULK_CLEAR_SENTINEL = "__CLEAR__";
 const VALID_QUICK_FILTERS: readonly AdminProductQuickFilter[] = [
   "TODOS",
+  "VISIBLES_WEB",
+  "NO_VISIBLES",
   "DESTACADOS",
   "SIN_STOCK",
   "SIN_PRECIO",
+  "BAJA_APOLO",
   "SIN_FOTO",
   "OCULTOS",
   "SUELTOS",
@@ -597,11 +600,14 @@ function ProductosCatalogContent() {
                   {(
                     [
                       { id: "TODOS", label: "Todos" },
-                      { id: "DESTACADOS", label: "Destacados" },
-                      { id: "SIN_STOCK", label: "Sin stock" },
+                      { id: "VISIBLES_WEB", label: "Visibles en web" },
+                      { id: "NO_VISIBLES", label: "No visibles" },
                       { id: "SIN_PRECIO", label: "Sin precio" },
-                      { id: "SIN_FOTO", label: "Sin foto" },
+                      { id: "BAJA_APOLO", label: "Baja en Apolo" },
                       { id: "OCULTOS", label: "Ocultos" },
+                      { id: "SIN_STOCK", label: "Sin stock" },
+                      { id: "SIN_FOTO", label: "Sin foto" },
+                      { id: "DESTACADOS", label: "Destacados" },
                       { id: "SUELTOS", label: "Sueltos" },
                     ] as const
                   ).map((item) => (
@@ -793,7 +799,18 @@ function ProductosCatalogContent() {
                               <td className="py-3 px-4">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="font-medium text-slate-900">{prod.nombre}</span>
-                                  <StatusBadge active={prod.activo} />
+                                  {prod.erpActive === false ? (
+                                    <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                                      Baja en Apolo
+                                    </span>
+                                  ) : (
+                                    <StatusBadge active={prod.activo} />
+                                  )}
+                                  {prod.precioSistema <= 0 && (
+                                    <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-red-50 text-red-700 border border-red-200">
+                                      Precio $0
+                                    </span>
+                                  )}
                                   {prod.esSuelto && prod.controlarStock && (
                                     <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
                                       Suelto
