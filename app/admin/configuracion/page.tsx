@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Upload, Plus, Eye, EyeOff, KeyRound } from "lucide-react";
+import { Upload, Plus, Eye, EyeOff, KeyRound, Trash2, Loader2 } from "lucide-react";
 import {
   useAdminCatalog,
   AdminPageHeader,
@@ -26,6 +26,7 @@ import {
   fetchPanelUsersApi,
   revokePanelUserApi,
   updatePanelUserApi,
+  uploadImageDirectlyToCloudinary,
 } from "@/frontend/services/adminApi";
 import { toSafeImageSrc } from "@/frontend/utils/safeUrl";
 
@@ -69,10 +70,12 @@ export default function TiendaConfigPage() {
     setPromoConfig(getStoredPromotionConfig());
   }, [isHydrated, storeConfig]);
 
-  // Gestión de usuarios del panel (PostgreSQL: SUPER_ADMIN gestiona cuentas ADMIN)
+  // Gestión de usuarios del panel (PostgreSQL: exclusivo SUPER_ADMIN)
   const [panelUsers, setPanelUsers] = useState<ApiPanelUser[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string>("");
   const [canManageUsers, setCanManageUsers] = useState<boolean>(DATA_SOURCE !== "api");
+  const [uploadingImageField, setUploadingImageField] = useState<string | null>(null);
+  const [imageUploadError, setImageUploadError] = useState<string>("");
   const [userDrawerOpen, setUserDrawerOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<ApiPanelUser | null>(null);
   const [userName, setUserName] = useState("");
@@ -92,8 +95,10 @@ export default function TiendaConfigPage() {
       setPanelUsers(data.users);
       setCurrentUserId(data.currentUserId);
       setCanManageUsers(data.canManageUsers);
-    } catch (error) {
-      console.error("Error cargando usuarios del panel:", error);
+    } catch {
+      // Non-SUPER_ADMIN users receive 403 and must not see the Users tab.
+      setCanManageUsers(false);
+      setPanelUsers([]);
     }
   };
 
@@ -107,54 +112,104 @@ export default function TiendaConfigPage() {
         setCurrentUserId(data.currentUserId);
         setCanManageUsers(data.canManageUsers);
       })
-      .catch((error) => {
-        console.error("Error cargando usuarios del panel:", error);
+      .catch(() => {
+        if (cancelled) return;
+        setCanManageUsers(false);
+        setPanelUsers([]);
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const handleLogoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setFormData((prev) => ({ ...prev, logoUrl: reader.result as string }));
+  const readOrUploadStoreImage = async (file: File, fieldKey: string): Promise<string | null> => {
+    setImageUploadError("");
+    if (DATA_SOURCE === "api") {
+      setUploadingImageField(fieldKey);
+      try {
+        const uploaded = await uploadImageDirectlyToCloudinary(file, "store");
+        return uploaded.url;
+      } catch (error) {
+        setImageUploadError(
+          error instanceof Error ? error.message : "No se pudo subir la imagen a Cloudinary.",
+        );
+        return null;
+      } finally {
+        setUploadingImageField(null);
       }
-    };
-    reader.readAsDataURL(file);
+    }
+
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
   };
 
-  const handleHomeImageFile = (
-    field: "heroFotoUrl" | "nuestraTiendaFotoUrl",
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handleLogoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setFormData((prev) => ({
-          ...prev,
-          home: { ...prev.home, [field]: reader.result as string },
-        }));
-      }
-    };
-    reader.readAsDataURL(file);
+    const url = await readOrUploadStoreImage(file, "logo");
+    if (url) {
+      setFormData((prev) => ({ ...prev, logoUrl: url }));
+    }
   };
 
-  const handleHomeCardChange = (index: number, key: "titulo" | "texto", value: string) => {
+  const handleStorePhotoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const url = await readOrUploadStoreImage(file, "storePhoto");
+    if (url) {
+      setFormData((prev) => ({
+        ...prev,
+        home: { ...prev.home, nuestraTiendaFotoUrl: url },
+      }));
+    }
+  };
+
+  const currentHeroPhotos =
+    formData.home.heroFotos && formData.home.heroFotos.length > 0
+      ? formData.home.heroFotos
+      : formData.home.heroFotoUrl
+        ? [formData.home.heroFotoUrl]
+        : ["/banners/hero-1.jpg"];
+
+  const setHeroPhotos = (nextPhotos: string[]) => {
+    const cleaned = nextPhotos.filter(Boolean);
     setFormData((prev) => ({
       ...prev,
       home: {
         ...prev.home,
-        tarjetas: prev.home.tarjetas.map((card, i) =>
-          i === index ? { ...card, [key]: value } : card,
-        ),
+        heroFotos: cleaned,
+        heroFotoUrl: cleaned[0] || "",
       },
     }));
+  };
+
+  const handleAddHeroPhotoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const url = await readOrUploadStoreImage(file, "hero");
+    if (url) {
+      setHeroPhotos([...currentHeroPhotos, url]);
+    }
+  };
+
+  const handleTogglePresetHeroPhoto = (url: string) => {
+    if (currentHeroPhotos.includes(url)) {
+      if (currentHeroPhotos.length === 1) return;
+      setHeroPhotos(currentHeroPhotos.filter((item) => item !== url));
+      return;
+    }
+    setHeroPhotos([...currentHeroPhotos, url]);
+  };
+
+  const handleRemoveHeroPhoto = (index: number) => {
+    setHeroPhotos(currentHeroPhotos.filter((_, idx) => idx !== index));
   };
 
   const handleWhatsappChange = (value: string) => {
@@ -300,9 +355,15 @@ export default function TiendaConfigPage() {
             { id: "tienda", label: "Datos de la tienda" },
             { id: "inicio", label: "Página de inicio" },
             { id: "envios-pagos", label: "Envíos y pagos" },
-            { id: "usuarios", label: "Usuarios del panel" },
+            ...(canManageUsers ? [{ id: "usuarios", label: "Usuarios del panel" }] : []),
           ]}
         />
+
+        {imageUploadError && (
+          <div className="mb-4 p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">
+            {imageUploadError}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* ============================================================== */}
@@ -356,11 +417,18 @@ export default function TiendaConfigPage() {
                   <div className="space-y-2">
                     <div className="text-sm font-medium text-slate-900">Logo de la tienda</div>
                     <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>Cambiar imagen</span>
+                      {uploadingImageField === "logo" ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {uploadingImageField === "logo" ? "Subiendo..." : "Cambiar imagen"}
+                      </span>
                       <input
                         type="file"
                         accept="image/*"
+                        disabled={uploadingImageField === "logo"}
                         onChange={handleLogoFile}
                         className="hidden"
                       />
@@ -422,7 +490,7 @@ export default function TiendaConfigPage() {
                       checked={Boolean(formData.mostrarTelefonoPublico)}
                       onChange={(val) => setFormData({ ...formData, mostrarTelefonoPublico: val })}
                       label="Mostrar teléfono público para permitir llamadas"
-                      description="Si está desactivado, el número de teléfono para llamadas directas queda oculto en la tienda, menú móvil y contacto (se mantiene únicamente WhatsApp)."
+                      description="Si está apagado, el número de teléfono para llamadas directas queda oculto en la tienda, menú móvil y contacto (se mantiene únicamente WhatsApp)."
                     />
                   </div>
 
@@ -524,101 +592,82 @@ export default function TiendaConfigPage() {
                   />
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-4 pt-1">
-                  <div className="w-36 h-24 rounded-md bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
-                    {formData.home.heroFotoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={toSafeImageSrc(formData.home.heroFotoUrl, "/banners/hero-1.jpg")}
-                        alt="Foto del hero"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span className="text-xs text-slate-400">Sin foto</span>
-                    )}
+                <div className="space-y-3 pt-1">
+                  <div className="text-sm font-medium text-slate-900">
+                    Fotos del banner ({currentHeroPhotos.length})
                   </div>
-                  <div className="space-y-2 flex-1">
-                    <div className="text-sm font-medium text-slate-900">Foto del hero</div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>Subir otra imagen</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => handleHomeImageFile("heroFotoUrl", e)}
-                          className="hidden"
+                  <p className="text-xs text-slate-500">
+                    Si hay 1 foto queda fija. Si cargás 2 o más, rotan automáticamente en la portada
+                    cada 5 segundos (sin flechas ni puntos).
+                  </p>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {currentHeroPhotos.map((photo, idx) => (
+                      <div
+                        key={`${photo}-${idx}`}
+                        className="relative rounded-md bg-slate-100 border border-slate-200 overflow-hidden aspect-[16/10]"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={toSafeImageSrc(photo, "/banners/hero-1.jpg")}
+                          alt={`Banner ${idx + 1}`}
+                          className="w-full h-full object-cover"
                         />
-                      </label>
-                      {(
-                        [
-                          { label: "Banner 1 (Local)", url: "/banners/hero-1.jpg" },
-                          { label: "Banner 2", url: "/banners/hero-2.jpg" },
-                          { label: "Banner 3", url: "/banners/hero-3.jpg" },
-                          { label: "Foto showroom", url: "/showroom/local.jpg" },
-                        ] as const
-                      ).map((preset) => (
+                        {currentHeroPhotos.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveHeroPhoto(idx)}
+                            aria-label={`Quitar foto ${idx + 1}`}
+                            className="absolute top-1.5 right-1.5 h-7 w-7 rounded-md bg-slate-900/75 hover:bg-red-600 text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
+                      {uploadingImageField === "hero" ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {uploadingImageField === "hero" ? "Subiendo..." : "Agregar foto de banner"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingImageField === "hero"}
+                        onChange={handleAddHeroPhotoFile}
+                        className="hidden"
+                      />
+                    </label>
+                    {(
+                      [
+                        { label: "Banner del local", url: "/banners/hero-1.jpg" },
+                        { label: "Foto showroom", url: "/showroom/local.jpg" },
+                      ] as const
+                    ).map((preset) => {
+                      const isIncluded = currentHeroPhotos.includes(preset.url);
+                      return (
                         <button
                           key={preset.url}
                           type="button"
-                          onClick={() =>
-                            setFormData({
-                              ...formData,
-                              home: { ...formData.home, heroFotoUrl: preset.url },
-                            })
-                          }
+                          onClick={() => handleTogglePresetHeroPhoto(preset.url)}
                           className={`px-2.5 py-1.5 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
-                            formData.home.heroFotoUrl === preset.url
+                            isIncluded
                               ? "border-[#0f172a] bg-[#0f172a] text-white"
                               : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                           }`}
                         >
                           {preset.label}
                         </button>
-                      ))}
-                    </div>
+                      );
+                    })}
                   </div>
-                </div>
-              </div>
-
-              {/* Tres tarjetas informativas */}
-              <div className="bg-white rounded-lg border border-slate-200 p-6 space-y-5">
-                <h2 className="text-base font-semibold text-slate-900 pb-3 border-b border-slate-100">
-                  Tarjetas informativas de la portada
-                </h2>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {formData.home.tarjetas.map((card, index) => (
-                    <div
-                      key={card.id}
-                      className="p-4 rounded-md border border-slate-200 bg-slate-50/50 space-y-3"
-                    >
-                      <div className="text-xs font-semibold text-slate-500">
-                        Tarjeta {index + 1}
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
-                          Título
-                        </label>
-                        <input
-                          type="text"
-                          value={card.titulo}
-                          onChange={(e) => handleHomeCardChange(index, "titulo", e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-md border border-slate-300 bg-white text-sm text-slate-900 focus:border-[#0f172a] outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
-                          Texto breve
-                        </label>
-                        <AutoResizeTextarea
-                          rows={2}
-                          value={card.texto}
-                          onChange={(e) => handleHomeCardChange(index, "texto", e.target.value)}
-                        />
-                      </div>
-                    </div>
-                  ))}
                 </div>
               </div>
 
@@ -663,12 +712,19 @@ export default function TiendaConfigPage() {
                   <div className="space-y-2 flex-1">
                     <div className="text-sm font-medium text-slate-900">Foto del local</div>
                     <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>Cambiar imagen</span>
+                      {uploadingImageField === "storePhoto" ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {uploadingImageField === "storePhoto" ? "Subiendo..." : "Cambiar imagen"}
+                      </span>
                       <input
                         type="file"
                         accept="image/*"
-                        onChange={(e) => handleHomeImageFile("nuestraTiendaFotoUrl", e)}
+                        disabled={uploadingImageField === "storePhoto"}
+                        onChange={handleStorePhotoFile}
                         className="hidden"
                       />
                     </label>
@@ -950,7 +1006,7 @@ export default function TiendaConfigPage() {
           {/* ============================================================== */}
           {/* PESTAÑA 3: USUARIOS DEL PANEL (PostgreSQL: SUPER_ADMIN / ADMIN) */}
           {/* ============================================================== */}
-          {activeTab === "usuarios" && (
+          {activeTab === "usuarios" && canManageUsers && (
             <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
                 <div>
@@ -1032,18 +1088,20 @@ export default function TiendaConfigPage() {
             </div>
           )}
 
-          {/* Barra fija inferior única con Guardar cambios */}
-          <div className="fixed bottom-0 left-0 lg:left-60 right-0 bg-white border-t border-slate-200 px-6 sm:px-8 py-3.5 z-30">
-            <div className="max-w-4xl mx-auto flex items-center justify-end">
-              <button
-                type="submit"
-                disabled={isSaving}
-                className="px-5 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-sm font-medium transition-colors disabled:opacity-60 cursor-pointer"
-              >
-                {isSaving ? "Guardando..." : "Guardar cambios"}
-              </button>
+          {/* Barra fija inferior única con Guardar cambios (no aplica a Usuarios del panel) */}
+          {activeTab !== "usuarios" && (
+            <div className="fixed bottom-0 left-0 lg:left-60 right-0 bg-white border-t border-slate-200 px-6 sm:px-8 py-3.5 z-30">
+              <div className="max-w-4xl mx-auto flex items-center justify-end">
+                <button
+                  type="submit"
+                  disabled={isSaving || Boolean(uploadingImageField)}
+                  className="px-5 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-sm font-medium transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  {isSaving ? "Guardando..." : "Guardar cambios"}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </form>
       </div>
 

@@ -100,7 +100,7 @@ export default function SyncPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
             <h2 className="text-base font-semibold text-slate-900">Estado actual</h2>
             <span className="text-xs text-slate-500">
-              Sincronización automática programada cada 10–15 min desde la PC del local (Apolo)
+              Sincronización automática programada cada 10–15 min desde la PC del local (Apollo)
             </span>
           </div>
 
@@ -137,7 +137,7 @@ export default function SyncPage() {
             </summary>
             <div className="mt-2.5 space-y-1.5 leading-relaxed">
               <p>
-                1. El agente local consulta Apolo cada 10–15 minutos y envía solo los productos
+                1. El agente local consulta Apollo cada 10–15 minutos y envía solo los productos
                 nuevos, modificados o dados de baja.
               </p>
               <p>2. Actualiza precio, stock físico y disponibilidad de venta del sistema.</p>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { CheckCircle2, AlertTriangle, X, Info, Package } from "lucide-react";
 import { allProducts } from "@/frontend/mock/mock-data";
 import {
@@ -236,6 +237,7 @@ export interface AdminHomeConfig {
   heroTitulo: string;
   heroTexto: string;
   heroFotoUrl: string;
+  heroFotos?: string[];
   tarjetas: AdminHomeCard[];
   nuestraTiendaTexto: string;
   nuestraTiendaFotoUrl: string;
@@ -1007,6 +1009,7 @@ const INITIAL_HOME_CONFIG: AdminHomeConfig = {
   heroTexto:
     "Venta directa para hogares, comercios e instituciones en Concepción del Uruguay. Armá tu pedido online y coordiná la entrega o el retiro en el local por WhatsApp.",
   heroFotoUrl: "/banners/hero-1.jpg",
+  heroFotos: ["/banners/hero-1.jpg"],
   tarjetas: [
     {
       id: "card-1",
@@ -1217,6 +1220,7 @@ function buildInitialProductViews(): ProductViewEvent[] {
 }
 
 export function AdminCatalogProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [rubros, setRubros] = useState<AdminRubro[]>(DATA_SOURCE === "api" ? [] : INITIAL_RUBROS);
   const [subrubros, setSubrubros] = useState<AdminSubrubro[]>(
     DATA_SOURCE === "api" ? [] : INITIAL_SUBRUBROS,
@@ -1246,14 +1250,18 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   const [isSyncing, setIsSyncing] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const lastToastRef = useRef<{ title: string; time: number } | null>(null);
+  const publicCatalogLoadedRef = useRef(false);
+  const adminCatalogLoadedRef = useRef(false);
+  const adminCustomersLoadedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
 
     const hydrate = async () => {
       if (DATA_SOURCE === "api") {
-        const isAdminRoute =
-          typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
+        const isAdminRoute = Boolean(pathname?.startsWith("/admin"));
+        const isCustomersRoute = Boolean(pathname?.startsWith("/admin/clientes"));
+        const isHomeRoute = pathname === "/";
 
         try {
           const configPromise = fetchPublicStoreConfigApi().catch(() => ({
@@ -1262,20 +1270,31 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
           }));
 
           if (isAdminRoute) {
+            const shouldLoadAdminCatalog = !adminCatalogLoadedRef.current;
+            const shouldLoadCustomers = isCustomersRoute && !adminCustomersLoadedRef.current;
+
             const [snapshot, customers, remoteConfig] = await Promise.all([
-              fetchAdminCatalogSnapshot(),
-              fetchAdminCustomersApi().catch(() => []),
+              shouldLoadAdminCatalog ? fetchAdminCatalogSnapshot() : Promise.resolve(null),
+              shouldLoadCustomers
+                ? fetchAdminCustomersApi().catch(() => [])
+                : Promise.resolve(null),
               configPromise,
             ]);
             if (cancelled) return;
-            setRubros(snapshot.rubros);
-            setSubrubros(snapshot.subrubros);
-            setMarcas(snapshot.marcas);
-            setProductos(snapshot.productos);
-            setDescuentos(snapshot.descuentos);
-            setPedidos(snapshot.pedidos);
-            setSyncLogs(snapshot.syncLogs);
-            setClientes(customers);
+            if (snapshot) {
+              adminCatalogLoadedRef.current = true;
+              setRubros(snapshot.rubros);
+              setSubrubros(snapshot.subrubros);
+              setMarcas(snapshot.marcas);
+              setProductos(snapshot.productos);
+              setDescuentos(snapshot.descuentos);
+              setPedidos(snapshot.pedidos);
+              setSyncLogs(snapshot.syncLogs);
+            }
+            if (customers !== null) {
+              adminCustomersLoadedRef.current = true;
+              setClientes(customers);
+            }
             if (remoteConfig.storeConfig) {
               setStoreConfig((prev) => ({
                 ...prev,
@@ -1290,16 +1309,21 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
               });
             }
           } else {
+            const shouldLoadPublicCatalog = !isHomeRoute && !publicCatalogLoadedRef.current;
+            // The Home page receives its own lightweight SSR snapshot; skip downloading all 1,300 products there.
             const [publicSnapshot, remoteConfig] = await Promise.all([
-              fetchPublicCatalogSnapshot(),
+              shouldLoadPublicCatalog ? fetchPublicCatalogSnapshot() : Promise.resolve(null),
               configPromise,
             ]);
             if (cancelled) return;
-            setRubros(publicSnapshot.rubros);
-            setSubrubros(publicSnapshot.subrubros);
-            setMarcas(publicSnapshot.marcas);
-            setProductos(publicSnapshot.productos);
-            setDescuentos(publicSnapshot.descuentos);
+            if (publicSnapshot) {
+              publicCatalogLoadedRef.current = true;
+              setRubros(publicSnapshot.rubros);
+              setSubrubros(publicSnapshot.subrubros);
+              setMarcas(publicSnapshot.marcas);
+              setProductos(publicSnapshot.productos);
+              setDescuentos(publicSnapshot.descuentos);
+            }
             setPedidos([]);
             setClientes([]);
             setConsultas([]);
@@ -1371,7 +1395,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
       window.removeEventListener("product-views-updated", handleViewsUpdate);
       window.removeEventListener("storage", handleViewsUpdate);
     };
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     if (!isHydrated || DATA_SOURCE === "api") return;

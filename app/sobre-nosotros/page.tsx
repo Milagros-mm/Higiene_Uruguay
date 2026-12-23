@@ -56,7 +56,11 @@ export default function SobreNosotrosPage() {
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-brand-cyan shrink-0 mt-0.5" />
-                  <span>Retiro en el local y envíos en Concepción del Uruguay.</span>
+                  <span>
+                    {storeConfig.envioDomicilioHabilitado
+                      ? "Retiro en el local y envíos a coordinar por WhatsApp en Concepción del Uruguay."
+                      : "Retiro gratis en el local en Concepción del Uruguay."}
+                  </span>
                 </li>
               </ul>
             </div>

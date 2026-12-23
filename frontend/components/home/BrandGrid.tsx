@@ -7,9 +7,18 @@ import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { getVisibleBrands } from "@/frontend/services/storeData";
 import { toSafeIdSegment, toSafeImageSrc } from "@/frontend/utils/safeUrl";
 
-export function BrandGrid() {
+interface BrandGridProps {
+  initialBrands?: { id: string; name: string; slug: string; logoUrl?: string }[];
+}
+
+export function BrandGrid({ initialBrands }: BrandGridProps) {
   const { marcas, productos } = useAdminCatalog();
-  const visibleBrands = useMemo(() => getVisibleBrands(marcas, productos), [marcas, productos]);
+  const visibleBrands = useMemo(() => {
+    if (marcas.length === 0 && initialBrands) {
+      return initialBrands;
+    }
+    return getVisibleBrands(marcas, productos);
+  }, [marcas, productos, initialBrands]);
 
   if (visibleBrands.length === 0) return null;
 

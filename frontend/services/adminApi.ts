@@ -173,7 +173,7 @@ export function mapApiSyncLogToAdmin(log: ApiSyncLogItem): AdminSyncLog {
     log.status === "ERROR" ? "Con avisos" : log.status === "PARTIAL" ? "Con avisos" : "Completada";
 
   const detailParts: string[] = [];
-  if (log.totalRead > 0) detailParts.push(`${log.totalRead} leídos en Apolo`);
+  if (log.totalRead > 0) detailParts.push(`${log.totalRead} leídos en Apollo`);
   if (log.deactivatedCount > 0) detailParts.push(`${log.deactivatedCount} desactivados`);
   if (log.durationMs > 0) detailParts.push(`${(log.durationMs / 1000).toFixed(1)}s`);
   if (log.errorMessage) detailParts.push(log.errorMessage);
@@ -752,6 +752,7 @@ export async function patchAdminOrderApi(
 
 export async function uploadImageDirectlyToCloudinary(
   file: File,
+  subfolder?: string,
 ): Promise<{ url: string; publicId: string }> {
   const sign = await fetchJson<{
     apiKey: string;
@@ -761,7 +762,7 @@ export async function uploadImageDirectlyToCloudinary(
     uploadUrl: string;
   }>("/api/admin/upload-signature", {
     method: "POST",
-    body: JSON.stringify({}),
+    body: JSON.stringify(subfolder ? { subfolder } : {}),
   });
 
   const formData = new FormData();

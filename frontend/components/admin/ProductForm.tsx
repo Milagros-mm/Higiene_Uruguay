@@ -519,13 +519,13 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
                     min={0}
                     value={stockInput}
                     readOnly
-                    placeholder="Gestionado desde Apolo"
+                    placeholder="Gestionado desde Apollo"
                     className="w-full px-3.5 pr-9 py-2 rounded-md border text-sm bg-slate-100 border-slate-200 text-slate-700 cursor-not-allowed"
                   />
                   <Lock className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
-                  El stock neto se sincroniza solo desde Apolo (no se edita manualmente en la web).
+                  El stock neto se sincroniza solo desde Apollo (no se edita manualmente en la web).
                 </p>
                 {initialProduct?.stockSinDato && (
                   <p className="text-xs text-amber-700 mt-1">
@@ -572,7 +572,7 @@ export function ProductForm({ initialProduct, isNew = false }: ProductFormProps)
                 markDirty();
               }}
               label="Controlar stock en la tienda"
-              description="Activalo si este producto (aunque sea suelto) ya tiene stock envasado en góndola cargado desde Apolo y querés frenar la venta si llega a 0."
+              description="Activalo si este producto (aunque sea suelto) ya tiene stock envasado en góndola cargado desde Apollo y querés frenar la venta si llega a 0."
             />
           </div>
         </section>

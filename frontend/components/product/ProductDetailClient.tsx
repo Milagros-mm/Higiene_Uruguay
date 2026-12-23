@@ -398,21 +398,25 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3 text-xs text-slate-600">
-                  <Truck className="w-4 h-4 text-brand-cyan shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="text-slate-800 block">Envíos a cargo del cliente</strong>
-                    <span>
-                      {storeConfig.costoEnvioBase > 0
-                        ? `${money(storeConfig.costoEnvioBase)}${
-                            storeConfig.envioGratisDesde > 0
-                              ? ` · Gratis desde ${money(storeConfig.envioGratisDesde)}`
-                              : ""
-                          } en Concepción del Uruguay`
-                        : "Coordiná por WhatsApp quién y cuándo retira o despacha tu pedido."}
-                    </span>
+                {storeConfig.envioDomicilioHabilitado && (
+                  <div className="flex items-start gap-3 text-xs text-slate-600">
+                    <Truck className="w-4 h-4 text-brand-cyan shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="text-slate-800 block">
+                        Envíos a coordinar por WhatsApp
+                      </strong>
+                      <span>
+                        {storeConfig.costoEnvioBase > 0
+                          ? `${money(storeConfig.costoEnvioBase)}${
+                              storeConfig.envioGratisDesde > 0
+                                ? ` · Gratis desde ${money(storeConfig.envioGratisDesde)}`
+                                : ""
+                            } en Concepción del Uruguay`
+                          : "Coordiná por WhatsApp quién y cuándo retira o despacha tu pedido."}
+                      </span>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             </div>
           </div>

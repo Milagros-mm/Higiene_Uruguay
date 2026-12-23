@@ -457,15 +457,7 @@ function ProductosCatalogContent() {
 
   const headerAction = () => {
     if (activeTab === "productos") {
-      return (
-        <Link
-          href="/admin/productos/nuevo"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-sm font-medium transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nuevo producto</span>
-        </Link>
-      );
+      return undefined;
     }
     if (activeTab === "rubros") {
       return (
@@ -1185,7 +1177,7 @@ function ProductosCatalogContent() {
                     setPromoConfig({ ...promoConfig, stackWithProductDiscounts: checked })
                   }
                   label="Acumular con descuentos por producto o rubro"
-                  description="Si está desactivado, los artículos que ya tienen un descuento vigente no suman este porcentaje adicional."
+                  description="Si está apagado, los artículos que ya tienen un descuento vigente no suman este porcentaje adicional."
                 />
               </div>
 

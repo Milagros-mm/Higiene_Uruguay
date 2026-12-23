@@ -1,8 +1,5 @@
-"use client";
-
-import React from "react";
-import { ProductForm } from "@/frontend/components/admin/ProductForm";
+import { redirect } from "next/navigation";
 
 export default function NewProductPage() {
-  return <ProductForm isNew={true} />;
+  redirect("/admin/productos");
 }

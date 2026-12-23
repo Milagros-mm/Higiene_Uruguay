@@ -29,18 +29,23 @@ function getCategoryIcon(slug: string) {
   return Package;
 }
 
-export function CategoryGrid() {
+interface CategoryGridProps {
+  initialCategories?: { id: string; name: string; slug: string }[];
+}
+
+export function CategoryGrid({ initialCategories }: CategoryGridProps) {
   const { rubros } = useAdminCatalog();
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const categories = useMemo(
-    () =>
-      rubros
-        .filter((r) => r.activo)
-        .sort((a, b) => compareSpanish(a.nombre, b.nombre))
-        .map((r) => ({ id: r.id, name: r.nombre, slug: r.slug })),
-    [rubros],
-  );
+  const categories = useMemo(() => {
+    if (rubros.length === 0 && initialCategories) {
+      return initialCategories;
+    }
+    return rubros
+      .filter((r) => r.activo)
+      .sort((a, b) => compareSpanish(a.nombre, b.nombre))
+      .map((r) => ({ id: r.id, name: r.nombre, slug: r.slug }));
+  }, [rubros, initialCategories]);
 
   const scroll = (direction: "left" | "right") => {
     if (scrollRef.current) {
