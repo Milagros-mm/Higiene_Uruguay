@@ -352,7 +352,7 @@ export function mapAdminProductToStoreProduct(
     discountPercentage,
     transferPrice,
     transferDiscountPercent: appliedPercent,
-    inStock: prod.esSuelto && !prod.controlarStock ? true : prod.stock > 0,
+    inStock: prod.stock > 0,
     stock: prod.stock,
     isBulk: Boolean(prod.esSuelto),
     trackStock: Boolean(prod.controlarStock),
@@ -380,7 +380,7 @@ export function mapStoreProductToCartProduct(product: StoreProduct): Product {
     isBulk: product.isBulk,
     trackStock: Boolean(product.trackStock),
     bulkPresentation: product.presentation,
-    requiresStockInquiry: Boolean(product.isBulk && !product.trackStock),
+    requiresStockInquiry: false,
     stock: product.stock,
   };
 }

@@ -2,12 +2,14 @@ export interface BulkProductAssignmentInput {
   categoryId?: string | null;
   subCategoryId?: string | null;
   brandId?: string | null;
+  isBulk?: boolean;
 }
 
 export interface BulkProductUpdateData {
   categoryId?: string | null;
   subCategoryId?: string | null;
   brandId?: string | null;
+  isBulk?: boolean;
 }
 
 /**
@@ -34,6 +36,10 @@ export function buildBulkProductUpdatePayload(
 
   if (input.brandId !== undefined) {
     data.brandId = input.brandId;
+  }
+
+  if (input.isBulk !== undefined) {
+    data.isBulk = input.isBulk;
   }
 
   return data;

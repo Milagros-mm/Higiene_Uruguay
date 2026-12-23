@@ -129,6 +129,7 @@ function ProductosCatalogContent() {
   const [bulkRubroValue, setBulkRubroValue] = useState("");
   const [bulkSubrubroValue, setBulkSubrubroValue] = useState("");
   const [bulkMarcaValue, setBulkMarcaValue] = useState("");
+  const [bulkSueltoValue, setBulkSueltoValue] = useState<"" | "true" | "false">("");
   const [isBulkSaving, setIsBulkSaving] = useState(false);
   const [bulkError, setBulkError] = useState("");
 
@@ -408,12 +409,13 @@ function ProductosCatalogContent() {
     setBulkRubroValue("");
     setBulkSubrubroValue("");
     setBulkMarcaValue("");
+    setBulkSueltoValue("");
     setBulkError("");
   };
 
   const handleBulkApply = async () => {
     if (selectedProductIds.length === 0) return;
-    if (!bulkRubroValue && !bulkSubrubroValue && !bulkMarcaValue) return;
+    if (!bulkRubroValue && !bulkSubrubroValue && !bulkMarcaValue && !bulkSueltoValue) return;
 
     setBulkError("");
     setIsBulkSaving(true);
@@ -429,6 +431,7 @@ function ProductosCatalogContent() {
         ...(bulkMarcaValue
           ? { brandId: bulkMarcaValue === BULK_CLEAR_SENTINEL ? null : bulkMarcaValue }
           : {}),
+        ...(bulkSueltoValue ? { isBulk: bulkSueltoValue === "true" } : {}),
       });
       clearSelection();
     } catch (error) {
@@ -664,7 +667,7 @@ function ProductosCatalogContent() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-center">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-center">
                   <select
                     value={bulkRubroValue}
                     onChange={(e) => {
@@ -720,10 +723,22 @@ function ProductosCatalogContent() {
                     ))}
                   </select>
 
+                  <select
+                    value={bulkSueltoValue}
+                    onChange={(e) => setBulkSueltoValue(e.target.value as "" | "true" | "false")}
+                    aria-label="Marcar como suelto masivo"
+                    className="px-3 py-2 rounded-md bg-white text-slate-900 text-xs font-medium border border-slate-300 outline-none"
+                  >
+                    <option value="">Suelto: Sin cambios</option>
+                    <option value="true">Marcar como suelto</option>
+                    <option value="false">Quitar marca de suelto</option>
+                  </select>
+
                   <button
                     type="button"
                     disabled={
-                      isBulkSaving || (!bulkRubroValue && !bulkSubrubroValue && !bulkMarcaValue)
+                      isBulkSaving ||
+                      (!bulkRubroValue && !bulkSubrubroValue && !bulkMarcaValue && !bulkSueltoValue)
                     }
                     onClick={handleBulkApply}
                     className="px-4 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
@@ -798,7 +813,7 @@ function ProductosCatalogContent() {
                                   ) : (
                                     <StatusBadge active={prod.activo} />
                                   )}
-                                  {prod.esSuelto && prod.controlarStock && (
+                                  {prod.esSuelto && (
                                     <span className="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
                                       Suelto
                                     </span>
