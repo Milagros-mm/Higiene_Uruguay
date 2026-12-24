@@ -77,16 +77,31 @@ interface ApiProductItem {
   lastSyncedAt?: string | null;
 }
 
+interface ApiSyncEventItem {
+  type: "ERROR" | "INTERRUPTED" | "SKIPPED" | "DEACTIVATED";
+  sku?: string;
+  productId?: string;
+  productName?: string;
+  whatHappened: string;
+  why: string;
+  actionRequired: string;
+}
+
 interface ApiSyncLogItem {
   id: string;
+  runId?: string | null;
   trigger: string;
   status: string;
   totalRead: number;
   createdCount: number;
   updatedCount: number;
   deactivatedCount: number;
+  errorCount?: number;
+  skippedCount?: number;
   durationMs: number;
   errorMessage?: string | null;
+  events?: ApiSyncEventItem[] | null;
+  detailsCleanedAt?: string | null;
   createdAt: string;
 }
 
@@ -170,7 +185,13 @@ export function mapApiProductToAdmin(item: ApiProductItem): AdminProduct {
 
 export function mapApiSyncLogToAdmin(log: ApiSyncLogItem): AdminSyncLog {
   const resultado: AdminSyncLog["resultado"] =
-    log.status === "ERROR" ? "Con avisos" : log.status === "PARTIAL" ? "Con avisos" : "Completada";
+    log.status === "IN_PROGRESS"
+      ? "En curso"
+      : log.status === "INTERRUPTED"
+        ? "Interrumpida"
+        : log.status === "ERROR" || log.status === "PARTIAL"
+          ? "Con errores"
+          : "Completada";
 
   const detailParts: string[] = [];
   if (log.totalRead > 0) detailParts.push(`${log.totalRead} leídos en Apollo`);
@@ -178,14 +199,32 @@ export function mapApiSyncLogToAdmin(log: ApiSyncLogItem): AdminSyncLog {
   if (log.durationMs > 0) detailParts.push(`${(log.durationMs / 1000).toFixed(1)}s`);
   if (log.errorMessage) detailParts.push(log.errorMessage);
 
+  const errorCount = log.errorCount ?? (log.status === "ERROR" ? 1 : 0);
+  const events = Array.isArray(log.events) ? log.events : [];
+
   return {
     id: log.id,
     fecha: formatDateTime(log.createdAt),
     resultado,
     nuevos: log.createdCount,
     actualizados: log.updatedCount,
-    conAviso: log.status === "ERROR" ? 1 : log.deactivatedCount,
-    detalleAviso: detailParts.join(" · ") || "Sin avisos.",
+    desactivados: log.deactivatedCount,
+    errores: errorCount,
+    conAviso: errorCount,
+    totalLeidos: log.totalRead,
+    duracionMs: log.durationMs,
+    detalleAviso: detailParts.join(" · ") || "Sin novedades.",
+    eventos: events.map((ev) => ({
+      tipo: ev.type,
+      sku: ev.sku,
+      productId: ev.productId,
+      productName: ev.productName,
+      quePaso: ev.whatHappened,
+      porQue: ev.why,
+      queHacer: ev.actionRequired,
+    })),
+    eventosOmitidos: log.skippedCount ?? 0,
+    detallesLimpiados: Boolean(log.detailsCleanedAt),
   };
 }
 
@@ -230,6 +269,8 @@ export async function fetchAdminCatalogSnapshot(): Promise<{
   descuentos: AdminDiscount[];
   pedidos: AdminOrder[];
   syncLogs: AdminSyncLog[];
+  syncLogsTotal: number;
+  syncLogsHasMore: boolean;
 }> {
   const [catRes, subRes, brandRes, rawProducts, discountRes, orderRes, logRes] = await Promise.all([
     fetchJson<{ categories: ApiCategoryItem[] }>("/api/admin/categories"),
@@ -240,9 +281,12 @@ export async function fetchAdminCatalogSnapshot(): Promise<{
       discounts: [],
     })),
     fetchJson<{ orders: ApiOrderItem[] }>("/api/admin/orders").catch(() => ({ orders: [] })),
-    fetchJson<{ logs: ApiSyncLogItem[] }>("/api/sync/logs").catch(() => ({ logs: [] })),
+    fetchJson<{ logs: ApiSyncLogItem[]; totalLogs?: number; hasMore?: boolean }>(
+      "/api/sync/logs?limit=20&offset=0",
+    ).catch(() => ({ logs: [], totalLogs: 0, hasMore: false })),
   ]);
 
+  const mappedLogs = logRes.logs.map(mapApiSyncLogToAdmin);
   return {
     rubros: catRes.categories.map((c) => ({
       id: c.id,
@@ -274,7 +318,9 @@ export async function fetchAdminCatalogSnapshot(): Promise<{
     productos: rawProducts.map(mapApiProductToAdmin),
     descuentos: discountRes.discounts.map(mapApiDiscountToAdmin),
     pedidos: orderRes.orders.map(mapApiOrderToAdmin),
-    syncLogs: logRes.logs.map(mapApiSyncLogToAdmin),
+    syncLogs: mappedLogs,
+    syncLogsTotal: logRes.totalLogs ?? mappedLogs.length,
+    syncLogsHasMore: Boolean(logRes.hasMore),
   };
 }
 
@@ -426,9 +472,25 @@ export async function fetchPublicCatalogSnapshot(): Promise<{
   };
 }
 
-export async function fetchSyncLogsSnapshot(): Promise<AdminSyncLog[]> {
-  const res = await fetchJson<{ logs: ApiSyncLogItem[] }>("/api/sync/logs");
-  return res.logs.map(mapApiSyncLogToAdmin);
+export async function fetchSyncLogsSnapshot(
+  limit: number = 20,
+  offset: number = 0,
+): Promise<{
+  logs: AdminSyncLog[];
+  totalLogs: number;
+  hasMore: boolean;
+}> {
+  const res = await fetchJson<{
+    logs: ApiSyncLogItem[];
+    totalLogs?: number;
+    hasMore?: boolean;
+  }>(`/api/sync/logs?limit=${limit}&offset=${offset}`);
+  const mapped = res.logs.map(mapApiSyncLogToAdmin);
+  return {
+    logs: mapped,
+    totalLogs: res.totalLogs ?? mapped.length,
+    hasMore: Boolean(res.hasMore),
+  };
 }
 
 export async function persistAdminCategory(

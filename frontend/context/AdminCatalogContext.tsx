@@ -187,6 +187,16 @@ export interface AdminInquiry {
   respondida: boolean;
 }
 
+export interface AdminSyncEvent {
+  tipo: "ERROR" | "INTERRUPTED" | "SKIPPED" | "DEACTIVATED";
+  sku?: string;
+  productId?: string;
+  productName?: string;
+  quePaso: string;
+  porQue: string;
+  queHacer: string;
+}
+
 export interface AdminSyncNotice {
   productId?: string;
   productName?: string;
@@ -196,11 +206,18 @@ export interface AdminSyncNotice {
 export interface AdminSyncLog {
   id: string;
   fecha: string;
-  resultado: "Completada" | "Con avisos" | "No completada";
+  resultado: "Completada" | "En curso" | "Interrumpida" | "Con errores";
   nuevos: number;
   actualizados: number;
+  desactivados: number;
+  errores: number;
   conAviso: number;
+  totalLeidos?: number;
+  duracionMs?: number;
   detalleAviso?: string;
+  eventos?: AdminSyncEvent[];
+  eventosOmitidos?: number;
+  detallesLimpiados?: boolean;
   avisosProductos?: AdminSyncNotice[];
 }
 
@@ -288,6 +305,8 @@ interface AdminCatalogContextType {
   clientes: AdminCustomer[];
   consultas: AdminInquiry[];
   syncLogs: AdminSyncLog[];
+  syncLogsTotal: number;
+  syncLogsHasMore: boolean;
   isHydrated: boolean;
   isSyncing: boolean;
   storeConfig: AdminStoreConfig;
@@ -373,6 +392,7 @@ interface AdminCatalogContextType {
 
   // Sincronización
   runSyncNow: () => Promise<void>;
+  loadMoreSyncLogs: () => Promise<void>;
 
   // Configuración
   saveStoreConfig: (config: AdminStoreConfig, promoConfig?: StorePromotionConfig) => Promise<void>;
@@ -976,22 +996,28 @@ const INITIAL_SYNC_LOGS: AdminSyncLog[] = [
     resultado: "Completada",
     nuevos: 1,
     actualizados: 16,
+    desactivados: 0,
+    errores: 0,
     conAviso: 0,
   },
   {
     id: "sync-02",
     fecha: "22/11/2026 08:30",
-    resultado: "Con avisos",
+    resultado: "Con errores",
     nuevos: 0,
     actualizados: 15,
+    desactivados: 0,
+    errores: 1,
     conAviso: 1,
-    detalleAviso:
-      "Lavandina Premium 5L llegó sin stock válido y se mantuvo como Sin stock hasta confirmarse si es suelto.",
-    avisosProductos: [
+    detalleAviso: "1 error al actualizar productos.",
+    eventos: [
       {
+        tipo: "ERROR",
         productId: "p17",
         productName: "Lavandina Premium 5L",
-        mensaje: "Llegó sin stock válido (nulo o negativo).",
+        quePaso: "No se pudo actualizar el producto",
+        porQue: "El registro de prueba presentó un error temporal.",
+        queHacer: "Revisá el artículo en el panel o esperá la próxima corrida.",
       },
     ],
   },
@@ -1001,6 +1027,8 @@ const INITIAL_SYNC_LOGS: AdminSyncLog[] = [
     resultado: "Completada",
     nuevos: 2,
     actualizados: 14,
+    desactivados: 0,
+    errores: 0,
     conAviso: 0,
   },
 ];
@@ -1245,6 +1273,10 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   const [syncLogs, setSyncLogs] = useState<AdminSyncLog[]>(
     DATA_SOURCE === "api" ? [] : INITIAL_SYNC_LOGS,
   );
+  const [syncLogsTotal, setSyncLogsTotal] = useState<number>(
+    DATA_SOURCE === "api" ? 0 : INITIAL_SYNC_LOGS.length,
+  );
+  const [syncLogsHasMore, setSyncLogsHasMore] = useState<boolean>(false);
   const [storeConfig, setStoreConfig] = useState<AdminStoreConfig>(INITIAL_STORE_CONFIG);
   const [productViews, setProductViews] = useState<ProductViewEvent[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
@@ -1291,6 +1323,8 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
               setDescuentos(snapshot.descuentos);
               setPedidos(snapshot.pedidos);
               setSyncLogs(snapshot.syncLogs);
+              setSyncLogsTotal(snapshot.syncLogsTotal);
+              setSyncLogsHasMore(snapshot.syncLogsHasMore);
             }
             if (customers !== null) {
               adminCustomersLoadedRef.current = true;
@@ -2056,11 +2090,13 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
 
     if (DATA_SOURCE === "api") {
       try {
-        const [freshLogs, snapshot] = await Promise.all([
-          fetchSyncLogsSnapshot(),
+        const [logsPage, snapshot] = await Promise.all([
+          fetchSyncLogsSnapshot(20, 0),
           fetchAdminCatalogSnapshot(),
         ]);
-        setSyncLogs(freshLogs);
+        setSyncLogs(logsPage.logs);
+        setSyncLogsTotal(logsPage.totalLogs);
+        setSyncLogsHasMore(logsPage.hasMore);
         setProductos(snapshot.productos);
         setRubros(snapshot.rubros);
         setSubrubros(snapshot.subrubros);
@@ -2078,6 +2114,23 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
     await new Promise((resolve) => setTimeout(resolve, 400));
     setIsSyncing(false);
     showToast("Historial actualizado", "info");
+  };
+
+  const loadMoreSyncLogs = async () => {
+    if (DATA_SOURCE !== "api" || !syncLogsHasMore) return;
+    try {
+      const nextPage = await fetchSyncLogsSnapshot(20, syncLogs.length);
+      setSyncLogs((prev) => {
+        const existingIds = new Set(prev.map((item) => item.id));
+        const appended = nextPage.logs.filter((item) => !existingIds.has(item.id));
+        return [...prev, ...appended];
+      });
+      setSyncLogsTotal(nextPage.totalLogs);
+      setSyncLogsHasMore(nextPage.hasMore);
+    } catch (error) {
+      console.error("Error loading more sync logs:", error);
+      showToast("No se pudieron cargar más registros", "warning");
+    }
   };
 
   // --- Configuración ---
@@ -2248,6 +2301,8 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         clientes,
         consultas,
         syncLogs,
+        syncLogsTotal,
+        syncLogsHasMore,
         isHydrated,
         isSyncing,
         storeConfig,
@@ -2277,6 +2332,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         updatePedidoAdjustment,
         toggleConsultaRespondida,
         runSyncNow,
+        loadMoreSyncLogs,
         saveStoreConfig,
         showToast,
       }}

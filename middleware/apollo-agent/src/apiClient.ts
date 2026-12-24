@@ -15,11 +15,23 @@ export interface SyncProductPayloadItem {
   erpActive: boolean;
 }
 
+export interface SyncSkippedItem {
+  sku?: string;
+  productName?: string;
+  reason: string;
+}
+
 export interface SyncBatchRequest {
+  runId: string;
+  batchIndex: number;
+  totalBatches: number;
   products: SyncProductPayloadItem[];
   deletedSkus?: string[];
+  skippedItems?: SyncSkippedItem[];
   trigger: "AUTO" | "CLI";
   isFinalBatch: boolean;
+  aborted?: boolean;
+  abortReason?: string;
   stats?: {
     totalRead: number;
     totalCreatedSoFar: number;
@@ -34,6 +46,7 @@ export interface SyncBatchResponse {
   created: number;
   updated: number;
   deactivated: number;
+  errors?: number;
 }
 
 const MAX_RETRIES = 3;
