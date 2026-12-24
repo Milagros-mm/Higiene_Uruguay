@@ -140,7 +140,8 @@ export async function runSyncCycle(config: AgentConfig, options: SyncRunOptions)
       const start = batchIndex * batchSize;
       const batch = changedProducts.slice(start, start + batchSize);
       const isFinalBatch = batchIndex === totalBatches - 1;
-      const batchSkipped = batchIndex === 0 && skippedItems.length > 0 ? skippedItems.slice(0, 50) : undefined;
+      const batchSkipped =
+        batchIndex === 0 && skippedItems.length > 0 ? skippedItems.slice(0, 50) : undefined;
 
       try {
         const response = await sendSyncBatch(config, {
