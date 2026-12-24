@@ -334,17 +334,26 @@ model Discount {
 }
 
 model SyncLog {
-  id               String   @id @default(cuid())
-  trigger          String   @default("AUTO")    // "AUTO" | "CLI"
-  status           String   @default("SUCCESS") // "SUCCESS" | "PARTIAL" | "ERROR"
-  totalRead        Int      @default(0)
-  createdCount     Int      @default(0)
-  updatedCount     Int      @default(0)
-  deactivatedCount Int      @default(0)
-  durationMs       Int      @default(0)
-  errorMessage     String?  @db.Text
+  id               String    @id @default(cuid())
+  runId            String?   @unique
+  trigger          String    @default("AUTO")    // "AUTO" | "CLI"
+  status           String    @default("SUCCESS") // "IN_PROGRESS" | "SUCCESS" | "PARTIAL" | "INTERRUPTED" | "ERROR"
+  totalRead        Int       @default(0)
+  createdCount     Int       @default(0)
+  updatedCount     Int       @default(0)
+  deactivatedCount Int       @default(0)
+  errorCount       Int       @default(0)
+  skippedCount     Int       @default(0)
+  durationMs       Int       @default(0)
+  errorMessage     String?   @db.Text
+  events           Json?
+  detailsCleanedAt DateTime?
+  lastBatchAt      DateTime  @default(now())
+  finishedAt       DateTime?
 
-  createdAt        DateTime @default(now())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @default(now()) @updatedAt
 
   @@index([createdAt])
+  @@index([status, lastBatchAt])
 }

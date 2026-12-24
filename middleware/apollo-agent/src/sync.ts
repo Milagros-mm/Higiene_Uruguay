@@ -3,7 +3,7 @@ import { AgentConfig } from "./config";
 import { ApoloArticleRow, createApoloPool, fetchAllApoloArticles } from "./db";
 import { cleanGescomText, formatProductName } from "./format";
 import { loadSyncState, saveSyncState } from "./state";
-import { sendSyncBatch, SyncProductPayloadItem } from "./apiClient";
+import { sendSyncBatch, SyncProductPayloadItem, SyncSkippedItem } from "./apiClient";
 import { logger } from "./logger";
 
 export interface SyncRunOptions {
@@ -66,9 +66,11 @@ function computeProductHash(item: SyncProductPayloadItem): string {
 
 export async function runSyncCycle(config: AgentConfig, options: SyncRunOptions): Promise<void> {
   const startedAt = Date.now();
+  const runId = crypto.randomUUID();
   const pool = createApoloPool(config);
 
-  logger.info("Iniciando sincronización Apolo -> Higiene Uruguay", {
+  logger.info("Iniciando sincronización Apollo -> Higiene Uruguay", {
+    runId,
     forceFull: options.forceFull,
     trigger: options.trigger,
   });
@@ -88,10 +90,20 @@ export async function runSyncCycle(config: AgentConfig, options: SyncRunOptions)
     const currentSkus = new Set<string>();
     const pendingHashes = new Map<string, string>();
     const changedProducts: SyncProductPayloadItem[] = [];
+    const skippedItems: SyncSkippedItem[] = [];
 
     for (const row of rows) {
       const mapped = mapApoloRow(row);
-      if (!mapped.sku || !mapped.erpName) continue;
+      if (!mapped.sku || !mapped.erpName) {
+        skippedItems.push({
+          sku: mapped.sku || undefined,
+          productName: mapped.erpName || cleanGescomText(row.rawName) || undefined,
+          reason: !mapped.sku
+            ? "El artículo no tiene código (ACOD) en Apollo."
+            : "El artículo no tiene nombre (ADES) en Apollo.",
+        });
+        continue;
+      }
 
       currentSkus.add(mapped.sku);
       const nextHash = computeProductHash(mapped);
@@ -103,10 +115,10 @@ export async function runSyncCycle(config: AgentConfig, options: SyncRunOptions)
       }
     }
 
-    // Detect SKUs that existed in previous state but were physically removed from Apolo.
+    // Detect SKUs that existed in previous state but were physically removed from Apollo.
     const deletedSkus = Object.keys(syncState.products).filter((sku) => !currentSkus.has(sku));
 
-    if (changedProducts.length === 0 && deletedSkus.length === 0) {
+    if (changedProducts.length === 0 && deletedSkus.length === 0 && skippedItems.length === 0) {
       logger.info("Sin cambios detectados desde la última sincronización (0 requests enviados).");
       return;
     }
@@ -114,6 +126,7 @@ export async function runSyncCycle(config: AgentConfig, options: SyncRunOptions)
     logger.info("Cambios detectados para enviar", {
       changedOrNew: changedProducts.length,
       deletedSkus: deletedSkus.length,
+      skippedItems: skippedItems.length,
     });
 
     const batchSize = config.batchSize;
@@ -127,50 +140,73 @@ export async function runSyncCycle(config: AgentConfig, options: SyncRunOptions)
       const start = batchIndex * batchSize;
       const batch = changedProducts.slice(start, start + batchSize);
       const isFinalBatch = batchIndex === totalBatches - 1;
+      const batchSkipped = batchIndex === 0 && skippedItems.length > 0 ? skippedItems.slice(0, 50) : undefined;
 
-      const response = await sendSyncBatch(config, {
-        products: batch,
-        deletedSkus: isFinalBatch && deletedSkus.length > 0 ? deletedSkus : undefined,
-        trigger: options.trigger,
-        isFinalBatch,
-        stats: isFinalBatch
-          ? {
-              totalRead: rows.length,
-              totalCreatedSoFar: totalCreated,
-              totalUpdatedSoFar: totalUpdated,
-              totalDeactivatedSoFar: totalDeactivated,
-              durationMs: Date.now() - startedAt,
-            }
-          : undefined,
-      });
+      try {
+        const response = await sendSyncBatch(config, {
+          runId,
+          batchIndex,
+          totalBatches,
+          products: batch,
+          deletedSkus: isFinalBatch && deletedSkus.length > 0 ? deletedSkus : undefined,
+          skippedItems: batchSkipped,
+          trigger: options.trigger,
+          isFinalBatch,
+          stats: isFinalBatch
+            ? {
+                totalRead: rows.length,
+                totalCreatedSoFar: totalCreated,
+                totalUpdatedSoFar: totalUpdated,
+                totalDeactivatedSoFar: totalDeactivated,
+                durationMs: Date.now() - startedAt,
+              }
+            : undefined,
+        });
 
-      totalCreated += response.created;
-      totalUpdated += response.updated;
-      totalDeactivated += response.deactivated;
+        totalCreated += response.created;
+        totalUpdated += response.updated;
+        totalDeactivated += response.deactivated;
 
-      // Persist state incrementally after each successful batch so progress survives interruptions.
-      for (const item of batch) {
-        const hash = pendingHashes.get(item.sku);
-        if (hash) {
-          syncState.products[item.sku] = hash;
+        // Persist state incrementally after each successful batch so progress survives interruptions.
+        for (const item of batch) {
+          const hash = pendingHashes.get(item.sku);
+          if (hash) {
+            syncState.products[item.sku] = hash;
+          }
         }
-      }
-      if (isFinalBatch) {
-        for (const sku of deletedSkus) {
-          delete syncState.products[sku];
+        if (isFinalBatch) {
+          for (const sku of deletedSkus) {
+            delete syncState.products[sku];
+          }
         }
-      }
-      syncState.lastSyncAt = new Date().toISOString();
-      saveSyncState(syncState);
+        syncState.lastSyncAt = new Date().toISOString();
+        saveSyncState(syncState);
 
-      logger.info(`Lote ${batchIndex + 1}/${totalBatches} procesado`, {
-        created: response.created,
-        updated: response.updated,
-        deactivated: response.deactivated,
-      });
+        logger.info(`Lote ${batchIndex + 1}/${totalBatches} procesado`, {
+          created: response.created,
+          updated: response.updated,
+          deactivated: response.deactivated,
+        });
+      } catch (batchError) {
+        const abortReason =
+          batchError instanceof Error ? batchError.message : "Error al enviar lote";
+        // Best-effort abort notice so the admin panel shows the exact failure immediately.
+        await sendSyncBatch(config, {
+          runId,
+          batchIndex,
+          totalBatches,
+          products: [],
+          trigger: options.trigger,
+          isFinalBatch: false,
+          aborted: true,
+          abortReason: `Se interrumpió en el lote ${batchIndex + 1}/${totalBatches}: ${abortReason}`,
+        }).catch(() => {});
+        throw batchError;
+      }
     }
 
     logger.info("Sincronización finalizada correctamente", {
+      runId,
       totalRead: rows.length,
       totalCreated,
       totalUpdated,
