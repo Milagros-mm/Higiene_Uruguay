@@ -416,6 +416,9 @@ export default function TiendaConfigPage() {
 
                   <div className="space-y-2">
                     <div className="text-sm font-medium text-slate-900">Logo de la tienda</div>
+                    <p className="text-xs text-slate-500">
+                      Se muestra en el encabezado superior, el pie de página y el panel.
+                    </p>
                     <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
                       {uploadingImageField === "logo" ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -447,6 +450,9 @@ export default function TiendaConfigPage() {
                       onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
                       className="w-full px-3.5 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#0f172a] outline-none"
                     />
+                    <p className="text-xs text-slate-500 mt-1">
+                      Aparece en el pie de página, textos legales y mensajes de pedidos.
+                    </p>
                   </div>
 
                   <div>
@@ -459,6 +465,9 @@ export default function TiendaConfigPage() {
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       className="w-full px-3.5 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#0f172a] outline-none"
                     />
+                    <p className="text-xs text-slate-500 mt-1">
+                      Visible en la página de Contacto y horarios (si lo dejás vacío se oculta).
+                    </p>
                   </div>
 
                   <div>
@@ -471,6 +480,9 @@ export default function TiendaConfigPage() {
                       onChange={(e) => setFormData({ ...formData, telefono: e.target.value })}
                       className="w-full px-3.5 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#0f172a] outline-none"
                     />
+                    <p className="text-xs text-slate-500 mt-1">
+                      Se muestra en Contacto y Nuestra tienda solo si activás la opción de abajo.
+                    </p>
                   </div>
 
                   <div>
@@ -483,6 +495,10 @@ export default function TiendaConfigPage() {
                       onChange={(e) => setFormData({ ...formData, direccion: e.target.value })}
                       className="w-full px-3.5 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#0f172a] outline-none"
                     />
+                    <p className="text-xs text-slate-500 mt-1">
+                      Se muestra en Nuestra tienda, Contacto (y su mapa), Preguntas frecuentes y
+                      retiro en local.
+                    </p>
                   </div>
 
                   <div className="sm:col-span-2 rounded-md border border-slate-200 bg-slate-50/70 p-3.5">
@@ -503,6 +519,11 @@ export default function TiendaConfigPage() {
                       value={formData.horarios}
                       onChange={(e) => setFormData({ ...formData, horarios: e.target.value })}
                     />
+                    <p className="text-xs text-slate-500 mt-1">
+                      Se muestra en Nuestra tienda, Contacto y Preguntas frecuentes. Podés separar
+                      cada grupo de días en una línea o con &ldquo;|&rdquo; (ej: Lun a Vie: 8:30 a
+                      12:30 · 16:00 a 20:00 | Sáb: 9:00 a 12:30 · 17:00 a 20:00).
+                    </p>
                   </div>
 
                   <div>
@@ -516,6 +537,9 @@ export default function TiendaConfigPage() {
                       placeholder="https://instagram.com/higieneuruguay"
                       className="w-full px-3.5 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#0f172a] outline-none"
                     />
+                    <p className="text-xs text-slate-500 mt-1">
+                      Enlace del ícono de Instagram en el pie de página y en Contacto.
+                    </p>
                   </div>
 
                   <div>
@@ -529,6 +553,9 @@ export default function TiendaConfigPage() {
                       placeholder="https://facebook.com/higieneuruguay"
                       className="w-full px-3.5 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#0f172a] outline-none"
                     />
+                    <p className="text-xs text-slate-500 mt-1">
+                      Enlace del ícono de Facebook en el pie de página y en Contacto.
+                    </p>
                   </div>
 
                   <div className="sm:col-span-2">
@@ -542,6 +569,10 @@ export default function TiendaConfigPage() {
                       placeholder="https://maps.app.goo.gl/..."
                       className="w-full px-3.5 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#0f172a] outline-none"
                     />
+                    <p className="text-xs text-slate-500 mt-1">
+                      Enlace que abre el botón &ldquo;Cómo llegar&rdquo; en Nuestra tienda y en el
+                      mapa de Contacto.
+                    </p>
                   </div>
                 </div>
               </div>

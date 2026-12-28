@@ -459,32 +459,8 @@ function ProductosCatalogContent() {
   const editingMarcaProductsCount = editingMarca ? countProductsByMarca(editingMarca.id) : 0;
 
   const headerAction = () => {
-    if (activeTab === "productos") {
+    if (activeTab === "productos" || activeTab === "rubros" || activeTab === "marcas") {
       return undefined;
-    }
-    if (activeTab === "rubros") {
-      return (
-        <button
-          type="button"
-          onClick={openCreateRubro}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-sm font-medium transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nuevo rubro</span>
-        </button>
-      );
-    }
-    if (activeTab === "marcas") {
-      return (
-        <button
-          type="button"
-          onClick={openCreateMarca}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-sm font-medium transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nueva marca</span>
-        </button>
-      );
     }
     return (
       <button
@@ -954,79 +930,122 @@ function ProductosCatalogContent() {
         {/* PESTAÑA 2: RUBROS Y SUBRUBROS (D.8)                              */}
         {/* ================================================================ */}
         {activeTab === "rubros" && (
-          <div className="bg-white rounded-lg border border-slate-200 divide-y divide-slate-200">
-            {rubros.map((rubro) => {
-              const hijos = subrubros.filter((s) => s.rubroId === rubro.id);
-              const cantProd = countProductsByRubro(rubro.id);
+          <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">Rubros y subrubros</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Organizá las categorías visibles en el menú y los filtros de la tienda.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openCreateRubro}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Nuevo rubro</span>
+              </button>
+            </div>
 
-              return (
-                <div key={rubro.id} className="p-5 space-y-3">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="text-base font-semibold text-slate-900">{rubro.nombre}</span>
-                      {cantProd > 0 && (
-                        <span className="text-xs text-slate-500">
-                          ({cantProd} {cantProd === 1 ? "producto" : "productos"})
-                        </span>
-                      )}
-                      <StatusBadge active={rubro.activo} />
-                    </div>
+            {rubros.length > 0 ? (
+              <div className="divide-y divide-slate-200">
+                {rubros.map((rubro) => {
+                  const hijos = subrubros.filter((s) => s.rubroId === rubro.id);
+                  const cantProd = countProductsByRubro(rubro.id);
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => openCreateSubrubro(rubro.id)}
-                        className="px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                      >
-                        + Agregar subrubro
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEditRubro(rubro)}
-                        className="px-3 py-1.5 rounded-md border border-slate-200 hover:border-slate-300 bg-white text-xs font-medium text-slate-700 hover:text-slate-900"
-                      >
-                        Editar
-                      </button>
-                    </div>
-                  </div>
+                  return (
+                    <div key={rubro.id} className="p-5 space-y-3">
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-base font-semibold text-slate-900">
+                            {rubro.nombre}
+                          </span>
+                          {cantProd > 0 && (
+                            <span className="text-xs text-slate-500">
+                              ({cantProd} {cantProd === 1 ? "producto" : "productos"})
+                            </span>
+                          )}
+                          <StatusBadge active={rubro.activo} />
+                        </div>
 
-                  {hijos.length > 0 && (
-                    <div className="pl-4 border-l-2 border-slate-200 divide-y divide-slate-100">
-                      {hijos.map((sub) => {
-                        const cantSub = countProductsBySubrubro(sub.id);
-                        return (
-                          <div
-                            key={sub.id}
-                            onClick={() => openEditSubrubro(sub)}
-                            className="py-2 px-3 rounded-md hover:bg-slate-50 cursor-pointer flex items-center justify-between gap-4"
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openCreateSubrubro(rubro.id)}
+                            className="px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
                           >
-                            <div className="flex items-center gap-2.5">
-                              <span className="text-sm text-slate-800">{sub.nombre}</span>
-                              {cantSub > 0 && (
-                                <span className="text-xs text-slate-500">
-                                  ({cantSub} {cantSub === 1 ? "producto" : "productos"})
-                                </span>
-                              )}
-                              <StatusBadge active={sub.activo} />
-                            </div>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openEditSubrubro(sub);
-                              }}
-                              className="px-3 py-1.5 rounded-md border border-slate-200 hover:border-slate-300 bg-white text-xs font-medium text-slate-700 hover:text-slate-900"
-                            >
-                              Editar
-                            </button>
-                          </div>
-                        );
-                      })}
+                            + Agregar subrubro
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditRubro(rubro)}
+                            className="px-3 py-1.5 rounded-md border border-slate-200 hover:border-slate-300 bg-white text-xs font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
+                          >
+                            Editar
+                          </button>
+                        </div>
+                      </div>
+
+                      {hijos.length > 0 && (
+                        <div className="pl-4 border-l-2 border-slate-200 divide-y divide-slate-100">
+                          {hijos.map((sub) => {
+                            const cantSub = countProductsBySubrubro(sub.id);
+                            return (
+                              <div
+                                key={sub.id}
+                                onClick={() => openEditSubrubro(sub)}
+                                className="py-2 px-3 rounded-md hover:bg-slate-50 cursor-pointer flex items-center justify-between gap-4"
+                              >
+                                <div className="flex items-center gap-2.5">
+                                  <span className="text-sm text-slate-800">{sub.nombre}</span>
+                                  {cantSub > 0 && (
+                                    <span className="text-xs text-slate-500">
+                                      ({cantSub} {cantSub === 1 ? "producto" : "productos"})
+                                    </span>
+                                  )}
+                                  <StatusBadge active={sub.activo} />
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openEditSubrubro(sub);
+                                  }}
+                                  className="px-3 py-1.5 rounded-md border border-slate-200 hover:border-slate-300 bg-white text-xs font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
+                                >
+                                  Editar
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  )}
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="p-10 sm:p-12 text-center space-y-3">
+                <p className="text-sm font-semibold text-slate-900">
+                  Todavía no hay rubros creados
+                </p>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  Creá tu primer rubro para agrupar los productos en categorías y que los clientes
+                  puedan filtrar la tienda fácilmente.
+                </p>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={openCreateRubro}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Crear primer rubro</span>
+                  </button>
                 </div>
-              );
-            })}
+              </div>
+            )}
           </div>
         )}
 
@@ -1035,51 +1054,90 @@ function ProductosCatalogContent() {
         {/* ================================================================ */}
         {activeTab === "marcas" && (
           <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-            <table className="w-full text-left text-sm border-collapse">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
-                  <th className="py-3 px-5 w-16">Logo</th>
-                  <th className="py-3 px-5">Marca</th>
-                  <th className="py-3 px-5 text-right">Acción</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {marcas.map((marca) => (
-                  <tr
-                    key={marca.id}
-                    onClick={() => openEditMarca(marca)}
-                    className="hover:bg-slate-50 cursor-pointer transition-colors"
-                  >
-                    <td className="py-3 px-5">
-                      <div className="w-11 h-11 rounded-md bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0 p-1">
-                        {marca.logoUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={toSafeImageSrc(marca.logoUrl)}
-                            alt={marca.nombre}
-                            className="max-w-full max-h-full object-contain"
-                          />
-                        ) : (
-                          <span className="text-xs font-semibold text-slate-500">
-                            {marca.nombre.slice(0, 2).toUpperCase()}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-3 px-5 font-medium text-slate-900">{marca.nombre}</td>
-                    <td className="py-3 px-5 text-right" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        onClick={() => openEditMarca(marca)}
-                        className="px-3 py-1.5 rounded-md border border-slate-200 hover:border-slate-300 bg-white text-xs font-medium text-slate-700 hover:text-slate-900"
-                      >
-                        Editar
-                      </button>
-                    </td>
+            <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">Marcas</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Las marcas cargadas aparecen en el inicio y como filtro en el catálogo.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openCreateMarca}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Nueva marca</span>
+              </button>
+            </div>
+
+            {marcas.length > 0 ? (
+              <table className="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <th className="py-3 px-5 w-16">Logo</th>
+                    <th className="py-3 px-5">Marca</th>
+                    <th className="py-3 px-5 text-right">Acción</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {marcas.map((marca) => (
+                    <tr
+                      key={marca.id}
+                      onClick={() => openEditMarca(marca)}
+                      className="hover:bg-slate-50 cursor-pointer transition-colors"
+                    >
+                      <td className="py-3 px-5">
+                        <div className="w-11 h-11 rounded-md bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0 p-1">
+                          {marca.logoUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={toSafeImageSrc(marca.logoUrl)}
+                              alt={marca.nombre}
+                              className="max-w-full max-h-full object-contain"
+                            />
+                          ) : (
+                            <span className="text-xs font-semibold text-slate-500">
+                              {marca.nombre.slice(0, 2).toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3 px-5 font-medium text-slate-900">{marca.nombre}</td>
+                      <td className="py-3 px-5 text-right" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => openEditMarca(marca)}
+                          className="px-3 py-1.5 rounded-md border border-slate-200 hover:border-slate-300 bg-white text-xs font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
+                        >
+                          Editar
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <div className="p-10 sm:p-12 text-center space-y-3">
+                <p className="text-sm font-semibold text-slate-900">
+                  Todavía no hay marcas cargadas
+                </p>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  Agregá las marcas que trabajás en el local para destacarlas en la portada y
+                  permitir filtrar productos por marca.
+                </p>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={openCreateMarca}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Crear primera marca</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

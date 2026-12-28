@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, Award, Store, ChevronDown, ShoppingBag, Tags, Percent, X } from "lucide-react";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { getVisibleBrands, getVisibleCategoriesWithProducts } from "@/frontend/services/storeData";
@@ -13,7 +13,22 @@ type OpenMenu = null | "categorias" | "marcas";
 export function QuickNav() {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { rubros, subrubros, marcas, productos } = useAdminCatalog();
+
+  const isOffersActive = pathname === "/catalogo" && searchParams.get("ofertas") === "true";
+  const hasCategoryParam = Boolean(searchParams.get("rubro") || searchParams.get("categoria"));
+  const hasBrandParam = Boolean(searchParams.get("marca") || searchParams.get("marcas"));
+  const isCategoriesActive =
+    pathname.startsWith("/categoria") || (pathname === "/catalogo" && hasCategoryParam);
+  const isBrandsActive = pathname === "/marcas" || (pathname === "/catalogo" && hasBrandParam);
+  const isCatalogActive =
+    (pathname === "/catalogo" || pathname === "/productos") &&
+    !isOffersActive &&
+    !hasCategoryParam &&
+    !hasBrandParam;
+  const isWholesaleActive = pathname === "/mayoristas";
+  const isStoreSectionActive = pathname === "/sobre-nosotros" || pathname === "/contacto";
 
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -116,18 +131,29 @@ export function QuickNav() {
             className={`relative inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 group shrink-0 cursor-pointer ${
               openMenu === "categorias"
                 ? "text-brand-cyan bg-cyan-50/70"
-                : "text-brand-slate hover:text-brand-cyan hover:bg-cyan-50/50"
+                : isCategoriesActive
+                  ? "bg-[#0f172a] text-white"
+                  : "text-brand-slate hover:text-brand-cyan hover:bg-cyan-50/50"
             }`}
             aria-expanded={openMenu === "categorias"}
             aria-haspopup="true"
+            aria-current={isCategoriesActive ? "page" : undefined}
           >
-            <LayoutGrid className="h-4 w-4 text-brand-cyan shrink-0" />
+            <LayoutGrid
+              className={`h-4 w-4 shrink-0 ${
+                isCategoriesActive && openMenu !== "categorias"
+                  ? "text-cyan-300"
+                  : "text-brand-cyan"
+              }`}
+            />
             <span>Categorías</span>
             <ChevronDown
               className={`h-3.5 w-3.5 transition-transform duration-200 ${
                 openMenu === "categorias"
                   ? "rotate-180 text-brand-cyan"
-                  : "text-slate-400 group-hover:text-brand-cyan"
+                  : isCategoriesActive
+                    ? "text-slate-300"
+                    : "text-slate-400 group-hover:text-brand-cyan"
               }`}
             />
           </button>
@@ -146,18 +172,27 @@ export function QuickNav() {
             className={`relative inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 group shrink-0 cursor-pointer ${
               openMenu === "marcas"
                 ? "text-brand-cyan bg-cyan-50/70"
-                : "text-brand-slate hover:text-brand-cyan hover:bg-cyan-50/50"
+                : isBrandsActive
+                  ? "bg-[#0f172a] text-white"
+                  : "text-brand-slate hover:text-brand-cyan hover:bg-cyan-50/50"
             }`}
             aria-expanded={openMenu === "marcas"}
             aria-haspopup="true"
+            aria-current={isBrandsActive ? "page" : undefined}
           >
-            <Award className="h-4 w-4 text-brand-cyan shrink-0" />
+            <Award
+              className={`h-4 w-4 shrink-0 ${
+                isBrandsActive && openMenu !== "marcas" ? "text-cyan-300" : "text-brand-cyan"
+              }`}
+            />
             <span>Marcas</span>
             <ChevronDown
               className={`h-3.5 w-3.5 transition-transform duration-200 ${
                 openMenu === "marcas"
                   ? "rotate-180 text-brand-cyan"
-                  : "text-slate-400 group-hover:text-brand-cyan"
+                  : isBrandsActive
+                    ? "text-slate-300"
+                    : "text-slate-400 group-hover:text-brand-cyan"
               }`}
             />
           </button>
@@ -165,36 +200,64 @@ export function QuickNav() {
           <Link
             href="/catalogo"
             onClick={() => setOpenMenu(null)}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-brand-slate hover:text-brand-cyan hover:bg-cyan-50/50 transition-all shrink-0"
+            aria-current={isCatalogActive ? "page" : undefined}
+            className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all shrink-0 ${
+              isCatalogActive
+                ? "bg-[#0f172a] text-white"
+                : "text-brand-slate hover:text-brand-cyan hover:bg-cyan-50/50"
+            }`}
           >
-            <ShoppingBag className="h-4 w-4 text-brand-cyan shrink-0" />
+            <ShoppingBag
+              className={`h-4 w-4 shrink-0 ${isCatalogActive ? "text-cyan-300" : "text-brand-cyan"}`}
+            />
             <span>Catálogo</span>
           </Link>
 
           <Link
             href="/catalogo?ofertas=true"
             onClick={() => setOpenMenu(null)}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-brand-cyan bg-cyan-50/80 border border-cyan-200/80 hover:bg-cyan-100/70 transition-all shrink-0"
+            aria-current={isOffersActive ? "page" : undefined}
+            className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all shrink-0 ${
+              isOffersActive
+                ? "bg-[#0f172a] text-white border border-[#0f172a]"
+                : "text-brand-cyan bg-cyan-50/80 border border-cyan-200/80 hover:bg-cyan-100/70"
+            }`}
           >
-            <Percent className="h-4 w-4 text-brand-cyan shrink-0" />
+            <Percent
+              className={`h-4 w-4 shrink-0 ${isOffersActive ? "text-cyan-300" : "text-brand-cyan"}`}
+            />
             <span>Ofertas</span>
           </Link>
 
           <Link
             href="/mayoristas"
             onClick={() => setOpenMenu(null)}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-brand-slate hover:text-brand-cyan hover:bg-cyan-50/50 transition-all shrink-0"
+            aria-current={isWholesaleActive ? "page" : undefined}
+            className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all shrink-0 ${
+              isWholesaleActive
+                ? "bg-[#0f172a] text-white"
+                : "text-brand-slate hover:text-brand-cyan hover:bg-cyan-50/50"
+            }`}
           >
-            <Tags className="h-4 w-4 text-brand-cyan shrink-0" />
+            <Tags
+              className={`h-4 w-4 shrink-0 ${isWholesaleActive ? "text-cyan-300" : "text-brand-cyan"}`}
+            />
             <span>Cotización mayorista</span>
           </Link>
 
           <Link
             href="/#nuestra-tienda"
             onClick={handleNuestraTienda}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-brand-slate hover:text-brand-cyan hover:bg-cyan-50/50 transition-all shrink-0"
+            aria-current={isStoreSectionActive ? "page" : undefined}
+            className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all shrink-0 ${
+              isStoreSectionActive
+                ? "bg-[#0f172a] text-white"
+                : "text-brand-slate hover:text-brand-cyan hover:bg-cyan-50/50"
+            }`}
           >
-            <Store className="h-4 w-4 text-brand-cyan shrink-0" />
+            <Store
+              className={`h-4 w-4 shrink-0 ${isStoreSectionActive ? "text-cyan-300" : "text-brand-cyan"}`}
+            />
             <span>Nuestra Tienda</span>
           </Link>
         </div>

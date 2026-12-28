@@ -40,7 +40,7 @@ const providers: NextAuthConfig["providers"] = [
           where: { email },
         });
 
-        if (!user || !user.password) {
+        if (!user || user.deletedAt || !user.password) {
           return null;
         }
 
@@ -102,16 +102,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     ...authConfig.callbacks,
     async signIn({ user, account }) {
-      if (process.env.SITE_PRIVATE_MODE === "true" && account?.provider === "google") {
-        const email = user.email?.toLowerCase().trim();
-        if (!email) return false;
+      const email = user.email?.toLowerCase().trim();
+      if (email) {
         const dbUser = await prisma.user.findUnique({
           where: { email },
-          select: { role: true },
+          select: { role: true, deletedAt: true },
         });
-        if (!dbUser || !isAdminRole(dbUser.role)) {
+        if (dbUser?.deletedAt) {
           return false;
         }
+        if (process.env.SITE_PRIVATE_MODE === "true" && account?.provider === "google") {
+          if (!dbUser || !isAdminRole(dbUser.role)) {
+            return false;
+          }
+        }
+      } else if (process.env.SITE_PRIVATE_MODE === "true" && account?.provider === "google") {
+        return false;
       }
       return true;
     },

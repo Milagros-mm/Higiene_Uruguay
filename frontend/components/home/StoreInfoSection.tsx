@@ -100,12 +100,32 @@ export function StoreInfoSection({ initialConfig }: StoreInfoSectionProps) {
                     <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-brand-cyan shrink-0">
                       <Clock className="w-5 h-5" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="font-semibold text-sm text-[#0f172a]">Horarios</h3>
-                      <div className="text-xs text-slate-600 mt-0.5 space-y-0.5">
-                        {hoursLines.map((line, i) => (
-                          <p key={i}>{line}</p>
-                        ))}
+                      <div className="text-xs text-slate-600 mt-1 space-y-1">
+                        {hoursLines.map((line, i) => {
+                          const colonIdx = line.indexOf(":");
+                          const dayLabel = colonIdx > 0 ? line.slice(0, colonIdx + 1) : "";
+                          const ranges = (colonIdx > 0 ? line.slice(colonIdx + 1) : line)
+                            .split("·")
+                            .map((seg) => seg.trim())
+                            .filter(Boolean);
+                          return (
+                            <p key={i} className="leading-snug">
+                              {dayLabel && (
+                                <span className="font-semibold text-slate-800 mr-1">
+                                  {dayLabel}
+                                </span>
+                              )}
+                              {ranges.map((range, rIdx) => (
+                                <React.Fragment key={rIdx}>
+                                  {rIdx > 0 && <span className="mx-1 text-slate-400">·</span>}
+                                  <span className="whitespace-nowrap">{range}</span>
+                                </React.Fragment>
+                              ))}
+                            </p>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>

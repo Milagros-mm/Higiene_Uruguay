@@ -12,6 +12,8 @@ import {
   ChevronDown,
   CheckCircle2,
   Trash2,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 import { Header } from "@/frontend/components/layout/Header";
 import { Footer } from "@/frontend/components/layout/Footer";
@@ -20,7 +22,6 @@ import { WhatsAppFloatingBtn } from "@/frontend/components/layout/WhatsAppFloati
 import {
   useAdminCatalog,
   OrderStatusBadge,
-  CustomerType,
   AdminOrder,
 } from "@/frontend/context/AdminCatalogContext";
 import { useCart } from "@/frontend/context/CartContext";
@@ -31,7 +32,13 @@ import {
   mapAdminProductToStoreProduct,
   mapStoreProductToCartProduct,
 } from "@/frontend/services/storeData";
-import { fetchMyOrdersApi } from "@/frontend/services/adminApi";
+import {
+  deleteMyAccountApi,
+  fetchMyAccountApi,
+  fetchMyOrdersApi,
+  MyAccountSummary,
+  updateMyAccountApi,
+} from "@/frontend/services/adminApi";
 
 const CUSTOMER_PROFILE_STORAGE_KEY = "higiene_uruguay_customer_profile";
 
@@ -40,9 +47,6 @@ interface StoredProfile {
   phone: string;
   email: string;
   address: string;
-  tipoCliente: CustomerType;
-  razonSocial: string;
-  cuit: string;
 }
 
 function readStoredProfile(): Partial<StoredProfile> {
@@ -58,7 +62,7 @@ function readStoredProfile(): Partial<StoredProfile> {
 function MiCuentaContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { data: session, status } = useSession();
+  const { data: session, status, update: updateSession } = useSession();
   const {
     pedidos,
     productos,
@@ -85,27 +89,41 @@ function MiCuentaContent() {
   const [phone, setPhone] = useState(storedProfile.phone || "");
   const [email, setEmail] = useState(storedProfile.email || "");
   const [address, setAddress] = useState(storedProfile.address || "");
-  const [tipoCliente, setTipoCliente] = useState<CustomerType>(
-    storedProfile.tipoCliente === "Empresa" ? "Empresa" : "Particular",
-  );
-  const [razonSocial, setRazonSocial] = useState(storedProfile.razonSocial || "");
-  const [cuit, setCuit] = useState(storedProfile.cuit || "");
   const [savedNotice, setSavedNotice] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [accountSummary, setAccountSummary] = useState<MyAccountSummary | null>(null);
   const [apiOrders, setApiOrders] = useState<AdminOrder[]>([]);
 
   useEffect(() => {
     if (DATA_SOURCE !== "api" || !isAuthenticated) return;
     let cancelled = false;
-    fetchMyOrdersApi()
-      .then((orders) => {
-        if (!cancelled) setApiOrders(orders);
-      })
-      .catch((err) => {
+    Promise.all([
+      fetchMyOrdersApi().catch((err) => {
         console.error("Error cargando pedidos del usuario:", err);
-      });
+        return [] as AdminOrder[];
+      }),
+      fetchMyAccountApi().catch((err) => {
+        console.error("Error cargando datos de cuenta:", err);
+        return null;
+      }),
+    ]).then(([orders, account]) => {
+      if (cancelled) return;
+      setApiOrders(orders);
+      if (account) {
+        setAccountSummary(account);
+        if (account.name) setName(account.name);
+        if (account.phone) setPhone(account.phone);
+        if (account.email) setEmail(account.email);
+      }
+    });
     return () => {
       cancelled = true;
     };
@@ -128,48 +146,63 @@ function MiCuentaContent() {
     );
   }, [apiOrders, pedidos, effectiveEmail, effectivePhone]);
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    setProfileError(null);
     const profile: StoredProfile = {
       name: effectiveName.trim(),
       phone: effectivePhone.trim(),
       email: effectiveEmail.trim(),
       address: address.trim(),
-      tipoCliente,
-      razonSocial: tipoCliente === "Empresa" ? razonSocial.trim() : "",
-      cuit: tipoCliente === "Empresa" ? cuit.trim() : "",
     };
 
-    try {
-      localStorage.setItem(CUSTOMER_PROFILE_STORAGE_KEY, JSON.stringify(profile));
-      localStorage.setItem(
-        GUEST_CHECKOUT_STORAGE_KEY,
-        JSON.stringify({
-          customerName: profile.name,
-          phone: profile.phone,
-          email: profile.email,
-          address: profile.address,
-          cornerStreet: "",
-        }),
-      );
-    } catch {
-      // ignore storage errors
+    if (!profile.name) {
+      setProfileError("Ingresá tu nombre y apellido.");
+      return;
     }
 
-    // Reflejar datos en Clientes del panel (/admin/clientes)
-    upsertStoreCustomer({
-      nombre: profile.name || "Cliente",
-      telefono: profile.phone,
-      email: profile.email,
-      direccion: profile.address,
-      tipoCliente: profile.tipoCliente,
-      razonSocial: profile.razonSocial || undefined,
-      cuit: profile.cuit || undefined,
-      tieneCuenta: true,
-    });
+    setProfileSaving(true);
+    try {
+      if (DATA_SOURCE === "api") {
+        await updateMyAccountApi({
+          name: profile.name,
+          phone: profile.phone,
+        });
+        await updateSession({ name: profile.name, phone: profile.phone }).catch(() => {});
+      }
 
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 2500);
+      try {
+        localStorage.setItem(CUSTOMER_PROFILE_STORAGE_KEY, JSON.stringify(profile));
+        localStorage.setItem(
+          GUEST_CHECKOUT_STORAGE_KEY,
+          JSON.stringify({
+            customerName: profile.name,
+            phone: profile.phone,
+            email: profile.email,
+            address: profile.address,
+            cornerStreet: "",
+          }),
+        );
+      } catch {
+        // ignore storage errors
+      }
+
+      upsertStoreCustomer({
+        nombre: profile.name || "Cliente",
+        telefono: profile.phone,
+        email: profile.email,
+        direccion: profile.address,
+        tipoCliente: "Particular",
+        tieneCuenta: true,
+      });
+
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 2500);
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : "No se pudieron guardar tus datos.");
+    } finally {
+      setProfileSaving(false);
+    }
   };
 
   const handleReorder = (order: AdminOrder) => {
@@ -209,15 +242,29 @@ function MiCuentaContent() {
     router.push("/carrito");
   };
 
-  const handleDeleteAccount = () => {
+  const handleDeleteAccount = async () => {
+    setDeleteError(null);
+    setDeleteLoading(true);
     try {
-      localStorage.removeItem(CUSTOMER_PROFILE_STORAGE_KEY);
-      localStorage.removeItem(GUEST_CHECKOUT_STORAGE_KEY);
-    } catch {
-      // ignore
+      if (DATA_SOURCE === "api") {
+        await deleteMyAccountApi({
+          password: accountSummary?.hasPassword ? deletePassword : undefined,
+          confirmationText: accountSummary?.hasPassword ? undefined : deleteConfirmText,
+        });
+      }
+
+      try {
+        localStorage.removeItem(CUSTOMER_PROFILE_STORAGE_KEY);
+        localStorage.removeItem(GUEST_CHECKOUT_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+      setShowDeleteConfirm(false);
+      await signOut({ callbackUrl: "/" });
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "No se pudo eliminar tu cuenta.");
+      setDeleteLoading(false);
     }
-    setShowDeleteConfirm(false);
-    signOut({ callbackUrl: "/" });
   };
 
   if (isLoading) {
@@ -357,8 +404,8 @@ function MiCuentaContent() {
                 <input
                   type="email"
                   value={effectiveEmail}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#06b6d4] outline-none"
+                  readOnly
+                  className="w-full px-3 py-2 rounded-md border border-slate-200 bg-slate-50 text-sm text-slate-600 cursor-not-allowed outline-none"
                 />
               </div>
 
@@ -374,64 +421,23 @@ function MiCuentaContent() {
                   className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#06b6d4] outline-none"
                 />
               </div>
-
-              <div className="sm:col-span-2 pt-2 border-t border-slate-100">
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Tipo de cliente (opcional)
-                </label>
-                <div className="inline-flex rounded-md border border-slate-300 overflow-hidden">
-                  {(["Particular", "Empresa"] as const).map((tipo) => (
-                    <button
-                      key={tipo}
-                      type="button"
-                      onClick={() => setTipoCliente(tipo)}
-                      className={`px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                        tipoCliente === tipo
-                          ? "bg-[#0f172a] text-white"
-                          : "bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      {tipo}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {tipoCliente === "Empresa" && (
-                <>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Razón social (opcional)
-                    </label>
-                    <input
-                      type="text"
-                      value={razonSocial}
-                      onChange={(e) => setRazonSocial(e.target.value)}
-                      className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#06b6d4] outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      CUIT (opcional)
-                    </label>
-                    <input
-                      type="text"
-                      value={cuit}
-                      onChange={(e) => setCuit(e.target.value)}
-                      placeholder="30-12345678-9"
-                      className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm text-slate-900 focus:border-[#06b6d4] outline-none"
-                    />
-                  </div>
-                </>
-              )}
             </div>
+
+            {profileError && (
+              <p className="text-xs text-red-600 flex items-center gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{profileError}</span>
+              </p>
+            )}
 
             <div className="flex items-center justify-between gap-3 pt-2">
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-lg bg-[#0f172a] hover:bg-[#1e293b] text-white text-sm font-semibold transition-colors cursor-pointer"
+                disabled={profileSaving}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#0f172a] hover:bg-[#1e293b] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
               >
-                Guardar datos
+                {profileSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{profileSaving ? "Guardando..." : "Guardar datos"}</span>
               </button>
 
               {savedNotice && (
@@ -444,38 +450,114 @@ function MiCuentaContent() {
           </form>
 
           {/* Eliminar cuenta */}
-          <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-semibold text-[#0f172a]">Eliminar cuenta</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Eliminá tus datos guardados y cerrá sesión de forma permanente.
-              </p>
+          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-[#0f172a]">Eliminar cuenta</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Dá de baja tu cuenta web de forma permanente. Tus datos de acceso se eliminarán;
+                  si realizaste compras cerradas, el comercio conserva el comprobante del pedido
+                  solo para respaldo y contabilidad.
+                </p>
+              </div>
+              {!accountSummary?.isAdmin &&
+                (accountSummary?.activeOrdersCount ?? 0) === 0 &&
+                !showDeleteConfirm && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteError(null);
+                      setDeletePassword("");
+                      setDeleteConfirmText("");
+                      setShowDeleteConfirm(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold shrink-0 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Eliminar mi cuenta</span>
+                  </button>
+                )}
             </div>
-            {!showDeleteConfirm ? (
-              <button
-                type="button"
-                onClick={() => setShowDeleteConfirm(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold shrink-0 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Eliminar mi cuenta</span>
-              </button>
-            ) : (
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteConfirm(false)}
-                  className="px-3 py-1.5 rounded-md border border-slate-300 text-xs font-medium text-slate-700 cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDeleteAccount}
-                  className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
-                >
-                  Confirmar eliminación
-                </button>
+
+            {accountSummary?.isAdmin && (
+              <div className="rounded-md bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600">
+                Las cuentas de administrador no pueden eliminarse desde esta pantalla para proteger
+                el acceso al panel de gestión.
+              </div>
+            )}
+
+            {!accountSummary?.isAdmin && (accountSummary?.activeOrdersCount ?? 0) > 0 && (
+              <div className="rounded-md bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900">
+                Tenés{" "}
+                {accountSummary?.activeOrdersCount === 1
+                  ? "1 pedido pendiente o en curso"
+                  : `${accountSummary?.activeOrdersCount} pedidos pendientes o en curso`}
+                . Esperá a que se entreguen o cancelen antes de eliminar tu cuenta.
+              </div>
+            )}
+
+            {showDeleteConfirm && (
+              <div className="rounded-lg border border-red-200 bg-red-50/50 p-4 space-y-3">
+                <p className="text-xs text-slate-700 leading-relaxed">
+                  {accountSummary?.hasPassword
+                    ? "Para confirmar la baja definitiva, ingresá tu contraseña actual:"
+                    : "Para confirmar la baja definitiva de tu cuenta, escribí la palabra ELIMINAR:"}
+                </p>
+
+                {accountSummary?.hasPassword ? (
+                  <input
+                    type="password"
+                    value={deletePassword}
+                    onChange={(e) => {
+                      setDeletePassword(e.target.value);
+                      setDeleteError(null);
+                    }}
+                    placeholder="Tu contraseña actual"
+                    autoComplete="current-password"
+                    className="w-full max-w-sm px-3 py-2 rounded-md border border-slate-300 bg-white text-sm text-slate-900 focus:border-red-500 outline-none"
+                  />
+                ) : (
+                  <input
+                    type="text"
+                    value={deleteConfirmText}
+                    onChange={(e) => {
+                      setDeleteConfirmText(e.target.value);
+                      setDeleteError(null);
+                    }}
+                    placeholder="Escribí ELIMINAR"
+                    className="w-full max-w-sm px-3 py-2 rounded-md border border-slate-300 bg-white text-sm text-slate-900 focus:border-red-500 outline-none"
+                  />
+                )}
+
+                {deleteError && (
+                  <p className="text-xs text-red-700 font-medium flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{deleteError}</span>
+                  </p>
+                )}
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={deleteLoading}
+                    onClick={() => {
+                      setShowDeleteConfirm(false);
+                      setDeleteError(null);
+                    }}
+                    className="px-3 py-1.5 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleteLoading}
+                    onClick={handleDeleteAccount}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                  >
+                    {deleteLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>{deleteLoading ? "Eliminando..." : "Confirmar eliminación"}</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>

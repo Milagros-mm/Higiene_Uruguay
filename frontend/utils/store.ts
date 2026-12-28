@@ -9,8 +9,8 @@ export const STORE = {
   instagramUrl: "https://instagram.com/higieneuruguay",
   mapsUrl: "https://maps.app.goo.gl/CKugiZ3vtFDUKaSU9",
   hours: {
-    weekdays: "Lun a Vie: 8:30–12:30 y 16:00–20:00 hs",
-    saturday: "Sáb: 9:00–12:30 y 17:00–20:00 hs",
+    weekdays: "Lun a Vie: 8:30 a 12:30 · 16:00 a 20:00",
+    saturday: "Sáb: 9:00 a 12:30 · 17:00 a 20:00",
     sunday: "Dom: cerrado",
   },
   freeShippingThreshold: 25000,
@@ -25,7 +25,8 @@ export const money = (n: number) =>
   }).format(n);
 
 /**
- * Divide horarios configurados con "|" o saltos de línea en líneas limpias individuales.
+ * Normaliza y divide horarios configurados con "|" o saltos de línea en bloques claros por día
+ * con formato uniforme (ej. "Lun a Vie: 8:30 a 12:30 · 16:00 a 20:00").
  */
 export function formatHoursLines(raw?: string | null): string[] {
   if (!raw || !raw.trim()) {
@@ -33,7 +34,14 @@ export function formatHoursLines(raw?: string | null): string[] {
   }
   return raw
     .split(/\||\n/)
-    .map((part) => part.trim())
+    .map((part) =>
+      part
+        .trim()
+        .replace(/(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})/g, "$1 a $2")
+        .replace(/(\d{1,2}:\d{2})\s+y\s+(\d{1,2}:\d{2})/gi, "$1 · $2")
+        .replace(/\s+hs\.?$/i, "")
+        .trim(),
+    )
     .filter(Boolean);
 }
 

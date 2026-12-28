@@ -1,3 +1,5 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
 import { ShoppingBag, ClipboardList, ArrowRight } from "lucide-react";
@@ -6,38 +8,38 @@ import { Header } from "@/frontend/components/layout/Header";
 import { Footer } from "@/frontend/components/layout/Footer";
 import { Breadcrumbs } from "@/frontend/components/ui/Breadcrumbs";
 import { WhatsAppFloatingBtn } from "@/frontend/components/layout/WhatsAppFloatingBtn";
-
-export const metadata = {
-  title: "Cómo comprar | Higiene Uruguay",
-  description:
-    "Conocé los 3 pasos simples para armar tu pedido online y coordinar la entrega o retiro por WhatsApp.",
-};
-
-const STEPS = [
-  {
-    number: "1",
-    icon: ShoppingBag,
-    title: "Elegí tus productos",
-    description:
-      "Recorré el catálogo por rubro o buscador, seleccioná las cantidades que necesitás y agregalas al carrito.",
-  },
-  {
-    number: "2",
-    icon: ClipboardList,
-    title: "Completá tus datos y entrega",
-    description:
-      "Ingresá tu nombre y teléfono (podés comprar sin cuenta), elegí retiro en el local o entrega a coordinar por WhatsApp y tu medio de pago preferido.",
-  },
-  {
-    number: "3",
-    icon: WhatsAppIcon,
-    title: "Confirmá por WhatsApp",
-    description:
-      "Al finalizar, el pedido queda registrado con su número y se abre WhatsApp con el detalle listo para coordinar entrega y pago con nuestro equipo.",
-  },
-];
+import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 
 export default function ComoComprarPage() {
+  const { storeConfig } = useAdminCatalog();
+  const deliveryEnabled = Boolean(storeConfig.envioDomicilioHabilitado);
+
+  const steps = [
+    {
+      number: "1",
+      icon: ShoppingBag,
+      title: "Elegí tus productos",
+      description:
+        "Recorré el catálogo por categoría o buscador, seleccioná las cantidades que necesitás y agregalas al carrito.",
+    },
+    {
+      number: "2",
+      icon: ClipboardList,
+      title: deliveryEnabled ? "Completá tus datos y entrega" : "Completá tus datos de retiro",
+      description: deliveryEnabled
+        ? "Ingresá tu nombre y teléfono (podés comprar sin cuenta), elegí retiro gratis en el local o envío a coordinar por WhatsApp y tu medio de pago preferido."
+        : "Ingresá tu nombre y teléfono (podés comprar sin cuenta), seleccioná retiro gratis en nuestro local y elegí tu medio de pago preferido.",
+    },
+    {
+      number: "3",
+      icon: WhatsAppIcon,
+      title: "Confirmá por WhatsApp",
+      description: deliveryEnabled
+        ? "Al finalizar, el pedido queda registrado con su número y se abre WhatsApp con el detalle listo para coordinar entrega y pago con nuestro equipo."
+        : "Al finalizar, el pedido queda registrado con su número y se abre WhatsApp con el detalle listo para coordinar horario de retiro y pago con nuestro equipo.",
+    },
+  ];
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Header />
@@ -50,13 +52,12 @@ export default function ComoComprarPage() {
             Cómo comprar
           </h1>
           <p className="text-sm sm:text-base text-slate-600">
-            Comprar en Higiene Uruguay es simple y directo, sin registros obligatorios ni pasarelas
-            complejas.
+            Comprar en Higiene Uruguay es simple y directo, sin necesidad de crear cuenta.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {STEPS.map((step) => {
+          {steps.map((step) => {
             const Icon = step.icon;
             return (
               <div
@@ -84,7 +85,7 @@ export default function ComoComprarPage() {
               ¿Necesitás presupuesto para tu empresa, club o consorcio?
             </h2>
             <p className="text-sm text-slate-600 mt-0.5">
-              Armá tu lista en la sección mayorista y te respondemos por WhatsApp.
+              Armá tu lista de productos en la sección de cotización mayorista.
             </p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
