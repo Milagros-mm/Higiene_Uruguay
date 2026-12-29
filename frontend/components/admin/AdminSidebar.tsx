@@ -11,6 +11,7 @@ import {
   Package,
   RefreshCw,
   Settings,
+  Store,
   LogOut,
   X,
 } from "lucide-react";
@@ -117,12 +118,20 @@ export function AdminSidebar({ isOpenMobile = false, onCloseMobile }: AdminSideb
         })}
       </nav>
 
-      {/* Cerrar sesión al pie */}
-      <div className="p-3 border-t border-slate-800">
+      {/* Ir a la tienda y cerrar sesión al pie */}
+      <div className="p-3 border-t border-slate-800 space-y-1">
+        <Link
+          href="/"
+          onClick={onCloseMobile}
+          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md text-cyan-300 hover:text-white hover:bg-[#1e293b] text-sm font-medium transition-colors"
+        >
+          <Store className="w-4 h-4 text-[#22d3ee] shrink-0" />
+          <span>Ver tienda</span>
+        </Link>
         <button
           type="button"
           onClick={() => signOut({ callbackUrl: "/login" })}
-          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md text-slate-300 hover:text-white hover:bg-[#1e293b] text-sm font-medium transition-colors"
+          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md text-slate-300 hover:text-white hover:bg-[#1e293b] text-sm font-medium transition-colors cursor-pointer"
         >
           <LogOut className="w-4 h-4 text-slate-400 shrink-0" />
           <span>Cerrar sesión</span>
