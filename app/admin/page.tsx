@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { RefreshCw, AlertCircle } from "lucide-react";
 import {
@@ -11,8 +11,10 @@ import {
 import { money } from "@/frontend/utils/store";
 import { toSafeIdSegment } from "@/frontend/utils/safeUrl";
 import { DATA_SOURCE } from "@/frontend/services/storeData";
+import { AdminDashboardSummary, fetchAdminSummaryApi } from "@/frontend/services/adminApi";
 import {
   buildCatalogAlertSummary,
+  CatalogAlertGroup,
   computeTopSellingProducts,
   computeTopViewedProducts,
   countHiddenStoreProducts,
@@ -20,29 +22,193 @@ import {
   countVisibleStoreProducts,
 } from "@/frontend/utils/adminDashboard";
 
+function buildSummaryAlerts(products: AdminDashboardSummary["products"]): CatalogAlertGroup[] {
+  const alerts: CatalogAlertGroup[] = [];
+  if (products.sinPrecio > 0) {
+    alerts.push({
+      id: "SIN_PRECIO",
+      label: `${products.sinPrecio} ${products.sinPrecio === 1 ? "producto sin precio válido" : "productos sin precio válido"} (no visibles en la tienda)`,
+      count: products.sinPrecio,
+      href: "/admin/productos?filtro=SIN_PRECIO",
+      critical: true,
+    });
+  }
+  if (products.bajaApollo > 0) {
+    alerts.push({
+      id: "BAJA_APOLO",
+      label: `${products.bajaApollo} ${products.bajaApollo === 1 ? "producto dado de baja en Apollo" : "productos dados de baja en Apollo"}`,
+      count: products.bajaApollo,
+      href: "/admin/productos?filtro=BAJA_APOLO",
+      critical: false,
+    });
+  }
+  if (products.ocultosManual > 0) {
+    alerts.push({
+      id: "OCULTOS",
+      label: `${products.ocultosManual} ${products.ocultosManual === 1 ? "producto oculto manualmente en la web" : "productos ocultos manualmente en la web"}`,
+      count: products.ocultosManual,
+      href: "/admin/productos?filtro=OCULTOS",
+      critical: false,
+    });
+  }
+  if (products.outOfStock > 0) {
+    alerts.push({
+      id: "SIN_STOCK",
+      label: `${products.outOfStock} ${products.outOfStock === 1 ? "producto activo sin stock" : "productos activos sin stock"}`,
+      count: products.outOfStock,
+      href: "/admin/productos?filtro=SIN_STOCK",
+      critical: true,
+    });
+  }
+  if (products.sinRubro > 0) {
+    alerts.push({
+      id: "SIN_RUBRO",
+      label: `${products.sinRubro} ${products.sinRubro === 1 ? "producto activo sin rubro asignado" : "productos activos sin rubro asignado"}`,
+      count: products.sinRubro,
+      href: "/admin/productos?filtro=SIN_RUBRO",
+      critical: false,
+    });
+  }
+  if (products.sinFoto > 0) {
+    alerts.push({
+      id: "SIN_FOTO",
+      label: `${products.sinFoto} ${products.sinFoto === 1 ? "producto activo sin foto" : "productos activos sin foto"}`,
+      count: products.sinFoto,
+      href: "/admin/productos?filtro=SIN_FOTO",
+      critical: false,
+    });
+  }
+  return alerts;
+}
+
 export default function AdminDashboardPage() {
   const { productos, pedidos, syncLogs, isSyncing, runSyncNow, getProductViewsCount } =
     useAdminCatalog();
   const [periodoDias, setPeriodoDias] = useState<7 | 30 | 90>(30);
+  const [summary, setSummary] = useState<AdminDashboardSummary | null>(null);
+  const [summaryLoadedAt, setSummaryLoadedAt] = useState<number>(0);
+  const [summaryLoading, setSummaryLoading] = useState(DATA_SOURCE === "api");
 
-  const pedidosPeriodo = pedidos.filter(
-    (p) => p.diasAtras <= periodoDias && p.estado !== "Cancelado",
+  const loadSummary = useCallback(async () => {
+    if (DATA_SOURCE !== "api") return;
+    setSummaryLoading(true);
+    try {
+      const data = await fetchAdminSummaryApi();
+      setSummary(data);
+      setSummaryLoadedAt(Date.now());
+    } catch (error) {
+      console.error("Error cargando resumen del panel:", error);
+    } finally {
+      setSummaryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (DATA_SOURCE !== "api") return;
+    let cancelled = false;
+    fetchAdminSummaryApi()
+      .then((data) => {
+        if (cancelled) return;
+        setSummary(data);
+        setSummaryLoadedAt(Date.now());
+      })
+      .catch((error) => {
+        console.error("Error cargando resumen del panel:", error);
+      })
+      .finally(() => {
+        if (!cancelled) setSummaryLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleRefreshHistory = async () => {
+    await Promise.all([runSyncNow(), loadSummary()]);
+  };
+
+  const summaryOrdersInPeriod = useMemo(() => {
+    if (!summary || !summaryLoadedAt) return [];
+    const cutoffMs = summaryLoadedAt - periodoDias * 24 * 60 * 60 * 1000;
+    return summary.orders.recent.filter((ord) => {
+      const ts = Date.parse(ord.createdAt);
+      return !Number.isNaN(ts) && ts >= cutoffMs;
+    });
+  }, [summary, summaryLoadedAt, periodoDias]);
+
+  const pedidosPendientes = summary
+    ? summary.orders.pending
+    : pedidos.filter((p) => p.estado === "Pendiente").length;
+
+  const pedidosPeriodoCount = summary
+    ? summaryOrdersInPeriod.length
+    : pedidos.filter((p) => p.diasAtras <= periodoDias && p.estado !== "Cancelado").length;
+
+  const ventasPeriodo = summary
+    ? summaryOrdersInPeriod.reduce((acc, o) => acc + o.total, 0)
+    : pedidos
+        .filter((p) => p.diasAtras <= periodoDias && p.estado !== "Cancelado")
+        .reduce((acc, p) => acc + p.total, 0);
+
+  const totalProductosSincronizados = summary ? summary.products.total : productos.length;
+  const productosVisibles = summary
+    ? summary.products.visible
+    : countVisibleStoreProducts(productos);
+  const productosNoVisibles = summary
+    ? summary.products.hidden
+    : countHiddenStoreProducts(productos);
+  const productosSinStockCount = summary
+    ? summary.products.outOfStock
+    : countOutOfStockActiveProducts(productos);
+
+  const avisosAgrupados = useMemo(
+    () => (summary ? buildSummaryAlerts(summary.products) : buildCatalogAlertSummary(productos)),
+    [summary, productos],
   );
-  const pedidosPendientes = pedidos.filter((p) => p.estado === "Pendiente").length;
-  const ventasPeriodo = pedidosPeriodo.reduce((acc, p) => acc + p.total, 0);
 
-  const productosVisibles = countVisibleStoreProducts(productos);
-  const productosNoVisibles = countHiddenStoreProducts(productos);
-  const productosSinStockCount = countOutOfStockActiveProducts(productos);
-  const avisosAgrupados = buildCatalogAlertSummary(productos);
-  const masVendidos = computeTopSellingProducts(productos, pedidos, periodoDias);
+  const masVendidos = useMemo(() => {
+    if (summary) {
+      const byProduct = new Map<
+        string,
+        { productId: string; nombre: string; cantidad: number; precio: number }
+      >();
+      for (const ord of summaryOrdersInPeriod) {
+        for (const item of ord.items) {
+          const qty = Number(item.cantidad) || 0;
+          if (qty <= 0) continue;
+          const key = item.productId || item.nombre;
+          const existing = byProduct.get(key);
+          if (existing) {
+            existing.cantidad += qty;
+          } else {
+            byProduct.set(key, {
+              productId: item.productId || key,
+              nombre: item.nombre || "Producto",
+              cantidad: qty,
+              precio: Number(item.precioUnitario) || 0,
+            });
+          }
+        }
+      }
+      return Array.from(byProduct.values())
+        .sort((a, b) => b.cantidad - a.cantidad)
+        .slice(0, 6)
+        .map((item) => ({
+          ...item,
+          imagen: undefined as string | undefined,
+          hasProductLink: Boolean(item.productId),
+        }));
+    }
+    return computeTopSellingProducts(productos, pedidos, periodoDias);
+  }, [summary, summaryOrdersInPeriod, productos, pedidos, periodoDias]);
+
   // Storefront product views are not persisted server-side yet; avoid showing browser-local counts in API mode.
   const masVistos =
     DATA_SOURCE === "api"
       ? []
       : computeTopViewedProducts(productos, getProductViewsCount, periodoDias);
 
-  const ultimaSync = syncLogs[0];
+  const ultimaSync = summary ? summary.lastSyncLog : syncLogs[0];
 
   return (
     <div className="min-h-full pb-12">
@@ -55,7 +221,7 @@ export default function AdminDashboardPage() {
                 key={dias}
                 type="button"
                 onClick={() => setPeriodoDias(dias)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                   periodoDias === dias
                     ? "bg-white text-[#0f172a] font-semibold border border-slate-200/80"
                     : "text-slate-600 hover:text-slate-900"
@@ -70,82 +236,98 @@ export default function AdminDashboardPage() {
 
       <div className="px-6 sm:px-8 max-w-6xl mx-auto space-y-6">
         {/* 5 Tarjetas de Resumen */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          <Link
-            href="/admin/pedidos"
-            className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
-          >
-            <div className="text-sm text-slate-600">Pedidos pendientes</div>
-            <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-3xl font-semibold text-[#0f172a]">{pedidosPendientes}</span>
-              {pedidosPendientes > 0 && (
-                <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
-                  Por revisar
+        {summaryLoading && !summary ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="bg-white p-5 rounded-lg border border-slate-200 space-y-3 animate-pulse"
+              >
+                <div className="h-3.5 w-28 bg-slate-200 rounded" />
+                <div className="h-8 w-20 bg-slate-200 rounded" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <Link
+              href="/admin/pedidos"
+              className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
+            >
+              <div className="text-sm text-slate-600">Pedidos pendientes</div>
+              <div className="mt-2 flex items-baseline justify-between">
+                <span className="text-3xl font-semibold text-[#0f172a]">{pedidosPendientes}</span>
+                {pedidosPendientes > 0 && (
+                  <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                    Por revisar
+                  </span>
+                )}
+              </div>
+            </Link>
+
+            <Link
+              href="/admin/pedidos"
+              className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
+            >
+              <div className="text-sm text-slate-600">Ventas ({periodoDias} días)</div>
+              <div className="mt-2 flex items-baseline justify-between">
+                <span className="text-3xl font-semibold text-[#0f172a]">
+                  {money(ventasPeriodo)}
                 </span>
-              )}
-            </div>
-          </Link>
-
-          <Link
-            href="/admin/pedidos"
-            className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
-          >
-            <div className="text-sm text-slate-600">Ventas ({periodoDias} días)</div>
-            <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-3xl font-semibold text-[#0f172a]">{money(ventasPeriodo)}</span>
-              <span className="text-xs text-slate-500">
-                {pedidosPeriodo.length} {pedidosPeriodo.length === 1 ? "pedido" : "pedidos"}
-              </span>
-            </div>
-          </Link>
-
-          <Link
-            href="/admin/productos?filtro=VISIBLES_WEB"
-            className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
-          >
-            <div className="text-sm text-slate-600">Visibles en la web</div>
-            <div className="mt-2 flex items-baseline justify-between gap-2">
-              <span className="text-3xl font-semibold text-[#0f172a]">{productosVisibles}</span>
-              <span className="text-xs text-slate-500 text-right">
-                de {productos.length} sincronizados
-              </span>
-            </div>
-          </Link>
-
-          <Link
-            href="/admin/productos?filtro=NO_VISIBLES"
-            className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
-          >
-            <div className="text-sm text-slate-600">Ocultos en la web</div>
-            <div className="mt-2 flex items-baseline justify-between gap-2">
-              <span className="text-3xl font-semibold text-[#0f172a]">{productosNoVisibles}</span>
-              {productosNoVisibles > 0 ? (
-                <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
-                  Revisar
+                <span className="text-xs text-slate-500">
+                  {pedidosPeriodoCount} {pedidosPeriodoCount === 1 ? "pedido" : "pedidos"}
                 </span>
-              ) : (
-                <span className="text-xs text-slate-500">Ninguno</span>
-              )}
-            </div>
-          </Link>
+              </div>
+            </Link>
 
-          <Link
-            href="/admin/productos?filtro=SIN_STOCK"
-            className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
-          >
-            <div className="text-sm text-slate-600">Productos sin stock</div>
-            <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-3xl font-semibold text-[#0f172a]">
-                {productosSinStockCount}
-              </span>
-              {productosSinStockCount > 0 && (
-                <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200">
-                  Revisar
+            <Link
+              href="/admin/productos?filtro=VISIBLES_WEB"
+              className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
+            >
+              <div className="text-sm text-slate-600">Visibles en la web</div>
+              <div className="mt-2 flex items-baseline justify-between gap-2">
+                <span className="text-3xl font-semibold text-[#0f172a]">{productosVisibles}</span>
+                <span className="text-xs text-slate-500 text-right">
+                  de {totalProductosSincronizados} sincronizados
                 </span>
-              )}
-            </div>
-          </Link>
-        </div>
+              </div>
+            </Link>
+
+            <Link
+              href="/admin/productos?filtro=NO_VISIBLES"
+              className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
+            >
+              <div className="text-sm text-slate-600">Ocultos en la web</div>
+              <div className="mt-2 flex items-baseline justify-between gap-2">
+                <span className="text-3xl font-semibold text-[#0f172a]">{productosNoVisibles}</span>
+                {productosNoVisibles > 0 ? (
+                  <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                    Revisar
+                  </span>
+                ) : (
+                  <span className="text-xs text-slate-500">Ninguno</span>
+                )}
+              </div>
+            </Link>
+
+            <Link
+              href="/admin/productos?filtro=SIN_STOCK"
+              className="bg-white p-5 rounded-lg border border-slate-200 hover:border-slate-300 transition-colors"
+            >
+              <div className="text-sm text-slate-600">Productos sin stock</div>
+              <div className="mt-2 flex items-baseline justify-between">
+                <span className="text-3xl font-semibold text-[#0f172a]">
+                  {productosSinStockCount}
+                </span>
+                {productosSinStockCount > 0 && (
+                  <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200">
+                    Revisar
+                  </span>
+                )}
+              </div>
+            </Link>
+          </div>
+        )}
 
         {/* Avisos del catálogo + Tarjeta compacta de última sincronización */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -153,7 +335,13 @@ export default function AdminDashboardPage() {
           <div className="lg:col-span-2 bg-white rounded-lg border border-slate-200 p-5">
             <h2 className="text-base font-semibold text-slate-900 mb-3">Avisos del catálogo</h2>
 
-            {avisosAgrupados.length > 0 ? (
+            {summaryLoading && !summary ? (
+              <div className="space-y-3 animate-pulse">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div key={idx} className="h-5 bg-slate-100 rounded w-full" />
+                ))}
+              </div>
+            ) : avisosAgrupados.length > 0 ? (
               <div className="divide-y divide-slate-100">
                 {avisosAgrupados.map((aviso) => (
                   <div
@@ -193,7 +381,9 @@ export default function AdminDashboardPage() {
               {ultimaSync && (
                 <span
                   className={`text-xs font-medium ${
-                    ultimaSync.conAviso > 0 ? "text-amber-700" : "text-emerald-700"
+                    ultimaSync.errores > 0 || ultimaSync.resultado === "Interrumpida"
+                      ? "text-amber-700"
+                      : "text-emerald-700"
                   }`}
                 >
                   {ultimaSync.resultado}
@@ -201,7 +391,12 @@ export default function AdminDashboardPage() {
               )}
             </div>
 
-            {ultimaSync ? (
+            {summaryLoading && !summary ? (
+              <div className="space-y-2 animate-pulse">
+                <div className="h-4 bg-slate-100 rounded w-3/4" />
+                <div className="h-4 bg-slate-100 rounded w-1/2" />
+              </div>
+            ) : ultimaSync ? (
               <div className="space-y-1 text-xs text-slate-600">
                 <div className="flex items-center justify-between">
                   <span>Fecha y hora:</span>
@@ -220,12 +415,16 @@ export default function AdminDashboardPage() {
 
             <button
               type="button"
-              onClick={runSyncNow}
-              disabled={isSyncing}
-              className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-xs font-medium transition-colors disabled:opacity-60"
+              onClick={handleRefreshHistory}
+              disabled={isSyncing || summaryLoading}
+              className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-md bg-[#06b6d4] hover:bg-[#0891b2] text-white text-xs font-medium transition-colors disabled:opacity-60 cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
-              <span>{isSyncing ? "Actualizando..." : "Actualizar historial"}</span>
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${isSyncing || summaryLoading ? "animate-spin" : ""}`}
+              />
+              <span>
+                {isSyncing || summaryLoading ? "Actualizando..." : "Actualizar historial"}
+              </span>
             </button>
           </div>
         </div>

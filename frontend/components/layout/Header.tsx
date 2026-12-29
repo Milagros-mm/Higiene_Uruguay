@@ -225,35 +225,36 @@ export function Header() {
               </div>
             </div>
           </div>
+
+          {/* Buscador móvil fijo dentro del encabezado sticky al hacer scroll */}
+          <div className="px-3 pb-2 pt-0.5">
+            <form onSubmit={handleSearch} className="relative w-full">
+              <div className="relative flex items-center">
+                <Search className="absolute left-3.5 h-4 w-4 text-muted-foreground pointer-events-none" />
+                <input
+                  type="search"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder={SEARCH_PLACEHOLDER}
+                  className="w-full h-9 pl-10 pr-24 rounded-full border border-slate-200 bg-slate-50 text-brand-slate text-sm placeholder:text-muted-foreground focus:bg-white focus:border-brand-cyan focus:outline-none focus:ring-2 focus:ring-brand-cyan/20 transition-all"
+                />
+                <button
+                  type="submit"
+                  className="absolute right-1 top-1 bottom-1 px-3.5 bg-brand-cyan hover:bg-brand-cyan-dark text-white rounded-full text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Buscar
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       </header>
 
-      {/* 3. Barra de categorías (escritorio) y buscador móvil fuera del sticky para eliminar reflujos */}
+      {/* 3. Barra de categorías (escritorio) fuera del sticky para eliminar reflujos */}
       <div className="hidden lg:block bg-white border-b border-border">
         <Suspense fallback={<div className="h-11 bg-white" />}>
           <QuickNav />
         </Suspense>
-      </div>
-
-      <div className="lg:hidden bg-white border-b border-border px-3 py-1.5">
-        <form onSubmit={handleSearch} className="relative w-full">
-          <div className="relative flex items-center">
-            <Search className="absolute left-3.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-            <input
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={SEARCH_PLACEHOLDER}
-              className="w-full h-9 pl-10 pr-24 rounded-full border border-slate-200 bg-slate-50 text-brand-slate text-sm placeholder:text-muted-foreground focus:bg-white focus:border-brand-cyan focus:outline-none focus:ring-2 focus:ring-brand-cyan/20 transition-all"
-            />
-            <button
-              type="submit"
-              className="absolute right-1 top-1 bottom-1 px-3.5 bg-brand-cyan hover:bg-brand-cyan-dark text-white rounded-full text-xs font-semibold transition-colors cursor-pointer"
-            >
-              Buscar
-            </button>
-          </div>
-        </form>
       </div>
 
       {/* Menú lateral izquierdo */}

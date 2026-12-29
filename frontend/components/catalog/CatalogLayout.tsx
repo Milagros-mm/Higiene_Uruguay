@@ -5,13 +5,13 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Filter,
+  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
   Package,
   X,
   RotateCcw,
-  Loader2,
   Tags,
   ArrowRight,
 } from "lucide-react";
@@ -19,11 +19,17 @@ import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { useCart } from "@/frontend/context/CartContext";
 import {
   CatalogSortOption,
+  DATA_SOURCE,
   filterAndSortStoreProducts,
+  getCategoryPlaceholderImage,
+  getEffectiveTransferPrice,
   getVisibleCategoriesWithProducts,
   isProductVisibleInStore,
   mapAdminProductToStoreProduct,
+  StoreCategory,
+  StoreProduct,
 } from "@/frontend/services/storeData";
+import type { BackendCatalogResponse, BackendProduct } from "@/backend/types/catalog";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Breadcrumbs, BreadcrumbItem } from "@/frontend/components/ui/Breadcrumbs";
 import { PriceRangeFilter } from "./PriceRangeFilter";
@@ -35,7 +41,8 @@ interface CatalogLayoutProps {
   initialSubcategorySlug?: string;
 }
 
-const ITEMS_PER_PAGE = 12;
+const ITEMS_PER_PAGE = 48;
+const SKELETON_CARD_COUNT = 12;
 const COLLAPSED_LIST_LIMIT = 7;
 
 const SORT_OPTIONS: Array<{ value: CatalogSortOption; label: string }> = [
@@ -115,6 +122,7 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
   const paginaParam = Math.max(1, Number(searchParams.get("pagina")) || 1);
 
   const allStoreProducts = useMemo(() => {
+    if (DATA_SOURCE === "api") return [] as StoreProduct[];
     return productos
       .filter(isProductVisibleInStore)
       .map((p) =>
@@ -130,45 +138,218 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
       );
   }, [productos, rubros, subrubros, marcas, descuentos, storeConfig, promoConfig]);
 
-  const hasAnyOffer = useMemo(
-    () => allStoreProducts.some((p) => Boolean(p.discountPercentage && p.discountPercentage > 0)),
-    [allStoreProducts],
-  );
+  const serverQueryString = useMemo(() => {
+    const params = new URLSearchParams();
+    if (categoryParam) params.set("rubro", categoryParam);
+    if (subcategoryParam) params.set("subrubro", subcategoryParam);
+    if (selectedBrands.length > 0) params.set("marca", selectedBrands.join(","));
+    if (precioMinParam !== undefined && Number.isFinite(precioMinParam)) {
+      params.set("precio_min", String(precioMinParam));
+    }
+    if (precioMaxParam !== undefined && Number.isFinite(precioMaxParam)) {
+      params.set("precio_max", String(precioMaxParam));
+    }
+    if (qParam) params.set("q", qParam);
+    if (destacadosParam) params.set("destacados", "true");
+    if (ofertasParam) params.set("ofertas", "true");
+    params.set("orden", ordenParam === "destacados" ? "destacado" : ordenParam);
+    params.set("pagina", String(paginaParam));
+    params.set("limite", String(ITEMS_PER_PAGE));
+    return params.toString();
+  }, [
+    categoryParam,
+    subcategoryParam,
+    selectedBrands,
+    precioMinParam,
+    precioMaxParam,
+    qParam,
+    destacadosParam,
+    ofertasParam,
+    ordenParam,
+    paginaParam,
+  ]);
 
-  const categories = useMemo(
-    () => getVisibleCategoriesWithProducts(rubros, subrubros, productos),
-    [rubros, subrubros, productos],
-  );
+  const [serverState, setServerState] = useState<{
+    queryKey: string;
+    data: BackendCatalogResponse | null;
+    error: string | null;
+  }>({ queryKey: "", data: null, error: null });
 
-  const result = useMemo(
-    () =>
-      filterAndSortStoreProducts(allStoreProducts, {
-        rubro: categoryParam || undefined,
-        subrubro: subcategoryParam || undefined,
-        marcas: selectedBrands,
-        precioMin: precioMinParam,
-        precioMax: precioMaxParam,
-        q: qParam || undefined,
-        destacados: destacadosParam,
-        soloOfertas: ofertasParam,
-        orden: ordenParam,
-        pagina: paginaParam,
-        limite: ITEMS_PER_PAGE,
-      }),
-    [
-      allStoreProducts,
-      categoryParam,
-      subcategoryParam,
-      selectedBrands,
-      precioMinParam,
-      precioMaxParam,
-      qParam,
-      destacadosParam,
-      ofertasParam,
-      ordenParam,
-      paginaParam,
-    ],
-  );
+  const serverData = serverState.data;
+  const serverError = serverState.queryKey === serverQueryString ? serverState.error : null;
+  const serverLoading = DATA_SOURCE === "api" && serverState.queryKey !== serverQueryString;
+
+  useEffect(() => {
+    if (DATA_SOURCE !== "api") return;
+
+    const controller = new AbortController();
+
+    fetch(`/api/products?${serverQueryString}`, { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("No se pudo cargar el catálogo");
+        return (await res.json()) as BackendCatalogResponse;
+      })
+      .then((data) => {
+        setServerState({ queryKey: serverQueryString, data, error: null });
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        console.error("Error fetching paginated catalog:", err);
+        setServerState((prev) => ({
+          queryKey: serverQueryString,
+          data: prev.data,
+          error: "No se pudieron cargar los productos. Intentá nuevamente.",
+        }));
+      });
+
+    return () => controller.abort();
+  }, [serverQueryString]);
+
+  const mapBackendItemToStoreProduct = useMemo(() => {
+    const transferEnabled = storeConfig.mediosPago.some(
+      (m) => m.id === "transferencia" && m.habilitado,
+    );
+    return (item: BackendProduct): StoreProduct => {
+      const hasProductDiscount = Boolean(item.descuentoPorcentaje && item.descuentoPorcentaje > 0);
+      const { transferPrice, appliedPercent } = transferEnabled
+        ? getEffectiveTransferPrice(
+            item.precio,
+            hasProductDiscount,
+            storeConfig.descuentoTransferenciaPorcentaje,
+            promoConfig.stackWithProductDiscounts,
+          )
+        : {};
+      const placeholder = getCategoryPlaceholderImage(
+        item.rubroSlug || item.rubroNombre,
+        item.nombre,
+      );
+      const images =
+        item.imagenes && item.imagenes.length > 0 && !item.imagenEsIlustrativa
+          ? item.imagenes
+          : [placeholder];
+
+      const categoryName = item.rubroNombre === "General" ? "Otros" : item.rubroNombre;
+      const categorySlug = item.rubroSlug === "general" ? "otros" : item.rubroSlug;
+
+      return {
+        id: item.id,
+        slug: item.slug,
+        sku: item.sku,
+        name: item.nombre,
+        description: item.descripcion || "",
+        instructions: item.modoDeUso,
+        warnings: item.advertencias,
+        suitableSurfaces: item.superficiesAptas,
+        category: {
+          id: item.rubroId,
+          name: categoryName,
+          slug: categorySlug,
+        },
+        subcategory:
+          item.subrubroId && item.subrubroNombre && item.subrubroSlug
+            ? {
+                id: item.subrubroId,
+                name: item.subrubroNombre,
+                slug: item.subrubroSlug,
+              }
+            : undefined,
+        brand: item.marca,
+        presentation: item.contenido,
+        price: Math.round(item.precio),
+        originalPrice: item.precioAnterior ? Math.round(item.precioAnterior) : undefined,
+        discountPercentage: item.descuentoPorcentaje,
+        transferPrice,
+        transferDiscountPercent: appliedPercent,
+        inStock: (item.stockCantidad ?? 0) > 0,
+        stock: item.stockCantidad ?? 0,
+        isBulk: Boolean(item.esSuelto),
+        isFeatured: false,
+        images,
+      };
+    };
+  }, [storeConfig, promoConfig]);
+
+  const hasAnyOffer = useMemo(() => {
+    if (DATA_SOURCE === "api") {
+      return Boolean(serverData?.tieneOfertas);
+    }
+    return allStoreProducts.some((p) => Boolean(p.discountPercentage && p.discountPercentage > 0));
+  }, [serverData, allStoreProducts]);
+
+  const categories = useMemo<StoreCategory[]>(() => {
+    if (DATA_SOURCE === "api" && serverData) {
+      const list: StoreCategory[] = serverData.rubros
+        .filter((r) => (r.cantidadProductos ?? 0) > 0)
+        .map((r) => ({
+          id: r.id,
+          name: r.nombre,
+          slug: r.slug,
+          subcategories: r.subrubros
+            .filter((s) => (s.cantidadProductos ?? 0) > 0)
+            .map((s) => ({
+              id: s.id,
+              name: s.nombre,
+              slug: s.slug,
+              categoryId: r.id,
+            })),
+        }));
+      if (serverData.tieneOtros) {
+        list.push({
+          id: "otros",
+          name: "Otros",
+          slug: "otros",
+          subcategories: [],
+          isOther: true,
+        });
+      }
+      return list;
+    }
+    return getVisibleCategoriesWithProducts(rubros, subrubros, productos);
+  }, [serverData, rubros, subrubros, productos]);
+
+  const result = useMemo(() => {
+    if (DATA_SOURCE === "api") {
+      const items = (serverData?.productos || []).map(mapBackendItemToStoreProduct);
+      return {
+        items,
+        total: serverData?.total ?? 0,
+        page: serverData?.pagina ?? paginaParam,
+        totalPages: serverData?.totalPaginas ?? 1,
+        availableBrands: serverData?.marcasDisponibles ?? [],
+        minPrice: Math.floor(serverData?.precioMinimo ?? 0),
+        maxPrice: Math.ceil(serverData?.precioMaximo ?? 0),
+      };
+    }
+    return filterAndSortStoreProducts(allStoreProducts, {
+      rubro: categoryParam || undefined,
+      subrubro: subcategoryParam || undefined,
+      marcas: selectedBrands,
+      precioMin: precioMinParam,
+      precioMax: precioMaxParam,
+      q: qParam || undefined,
+      destacados: destacadosParam,
+      soloOfertas: ofertasParam,
+      orden: ordenParam,
+      pagina: paginaParam,
+      limite: ITEMS_PER_PAGE,
+    });
+  }, [
+    serverData,
+    mapBackendItemToStoreProduct,
+    allStoreProducts,
+    categoryParam,
+    subcategoryParam,
+    selectedBrands,
+    precioMinParam,
+    precioMaxParam,
+    qParam,
+    destacadosParam,
+    ofertasParam,
+    ordenParam,
+    paginaParam,
+  ]);
+
+  const isLoadingProducts = DATA_SOURCE === "api" ? serverLoading : !isHydrated;
 
   const updateUrlParams = (updates: Record<string, string | undefined>, resetPage = true) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -502,34 +683,54 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setMobileFiltersOpen(true)}
-            className="lg:hidden inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-[#0f172a] cursor-pointer"
+        <div className="hidden lg:flex items-center gap-2">
+          <label htmlFor="catalog-sort" className="text-xs text-slate-600">
+            Ordenar por:
+          </label>
+          <select
+            id="catalog-sort"
+            value={ordenParam}
+            onChange={(e) => updateUrlParams({ orden: e.target.value })}
+            className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-[#0f172a] focus:outline-none focus:border-brand-cyan cursor-pointer"
           >
-            <Filter className="w-4 h-4 text-brand-cyan" />
-            <span>Filtrar</span>
-          </button>
-
-          <div className="flex items-center gap-2">
-            <label htmlFor="catalog-sort" className="text-xs text-slate-600 hidden sm:inline">
-              Ordenar por:
-            </label>
-            <select
-              id="catalog-sort"
-              value={ordenParam}
-              onChange={(e) => updateUrlParams({ orden: e.target.value })}
-              className="min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-[#0f172a] focus:outline-none focus:border-brand-cyan"
-            >
-              {SORT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
+            {SORT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
         </div>
+      </div>
+
+      {/* Barra móvil pareja 50/50: Ordenar | Filtrar */}
+      <div className="lg:hidden grid grid-cols-2 rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xs divide-x divide-slate-200">
+        <div className="relative flex items-center justify-center min-h-[46px] hover:bg-slate-50 transition-colors">
+          <ArrowUpDown className="w-4 h-4 text-brand-cyan shrink-0 mr-2 pointer-events-none" />
+          <span className="text-xs font-bold uppercase tracking-wide text-[#0f172a] pointer-events-none">
+            Ordenar
+          </span>
+          <select
+            aria-label="Ordenar productos"
+            value={ordenParam}
+            onChange={(e) => updateUrlParams({ orden: e.target.value })}
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          >
+            {SORT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setMobileFiltersOpen(true)}
+          className="min-h-[46px] flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wide text-[#0f172a] hover:bg-slate-50 transition-colors cursor-pointer"
+        >
+          <Filter className="w-4 h-4 text-brand-cyan shrink-0" />
+          <span>Filtrar</span>
+        </button>
       </div>
 
       {/* Chips de filtros activos */}
@@ -630,10 +831,41 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
         </aside>
 
         <div className="lg:col-span-9 xl:col-span-10 space-y-6">
-          {!isHydrated ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3">
-              <Loader2 className="w-8 h-8 animate-spin text-[#06b6d4] mx-auto" />
-              <p className="text-sm text-slate-500">Cargando productos del catálogo...</p>
+          {isLoadingProducts ? (
+            <div
+              className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"
+              aria-busy="true"
+              aria-label="Cargando productos del catálogo"
+            >
+              {Array.from({ length: SKELETON_CARD_COUNT }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="bg-white rounded-2xl border border-slate-200 overflow-hidden animate-pulse"
+                >
+                  <div className="aspect-square w-full bg-slate-100" />
+                  <div className="p-3.5 sm:p-4 space-y-2.5">
+                    <div className="h-3 w-16 bg-slate-200 rounded" />
+                    <div className="h-4 w-full bg-slate-200 rounded" />
+                    <div className="h-4 w-3/4 bg-slate-200 rounded" />
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div className="h-6 w-20 bg-slate-200 rounded" />
+                      <div className="h-9 w-24 bg-slate-200 rounded-lg" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : serverError ? (
+            <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-3">
+              <p className="text-sm font-medium text-slate-900">{serverError}</p>
+              <button
+                type="button"
+                onClick={() => router.refresh()}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0f172a] text-white text-sm font-medium cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Reintentar</span>
+              </button>
             </div>
           ) : result.items.length > 0 ? (
             <>
@@ -646,31 +878,40 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
               </div>
 
               {result.totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 pt-4">
+                <nav
+                  aria-label="Paginación del catálogo"
+                  className="flex items-center justify-center gap-4 pt-6"
+                >
                   <button
                     type="button"
                     disabled={result.page <= 1}
-                    onClick={() => updateUrlParams({ pagina: String(result.page - 1) }, false)}
-                    className="inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-md border border-slate-300 bg-white text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    aria-label="Página anterior"
+                    onClick={() => {
+                      updateUrlParams({ pagina: String(result.page - 1) }, false);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="h-11 w-11 inline-flex items-center justify-center rounded-full border-2 border-[#06b6d4] bg-cyan-50 text-[#0891b2] hover:bg-[#06b6d4] hover:text-white transition-colors disabled:opacity-35 disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 cursor-pointer disabled:cursor-not-allowed shadow-2xs"
                   >
-                    <ChevronLeft className="w-4 h-4" />
-                    <span>Anterior</span>
+                    <ChevronLeft className="w-5 h-5" />
                   </button>
 
-                  <span className="px-3 text-sm text-slate-600">
-                    Página {result.page} de {result.totalPages}
+                  <span className="min-w-[68px] text-center text-sm font-bold text-[#0f172a] tabular-nums">
+                    {result.page} / {result.totalPages}
                   </span>
 
                   <button
                     type="button"
                     disabled={result.page >= result.totalPages}
-                    onClick={() => updateUrlParams({ pagina: String(result.page + 1) }, false)}
-                    className="inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-md border border-slate-300 bg-white text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    aria-label="Página siguiente"
+                    onClick={() => {
+                      updateUrlParams({ pagina: String(result.page + 1) }, false);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="h-11 w-11 inline-flex items-center justify-center rounded-full border-2 border-[#06b6d4] bg-cyan-50 text-[#0891b2] hover:bg-[#06b6d4] hover:text-white transition-colors disabled:opacity-35 disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 cursor-pointer disabled:cursor-not-allowed shadow-2xs"
                   >
-                    <span>Siguiente</span>
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="w-5 h-5" />
                   </button>
-                </div>
+                </nav>
               )}
             </>
           ) : (
