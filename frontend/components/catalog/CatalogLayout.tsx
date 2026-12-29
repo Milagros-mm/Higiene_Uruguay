@@ -260,7 +260,7 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
         discountPercentage: item.descuentoPorcentaje,
         transferPrice,
         transferDiscountPercent: appliedPercent,
-        inStock: item.enStock,
+        inStock: (item.stockCantidad ?? 0) > 0,
         stock: item.stockCantidad ?? 0,
         isBulk: Boolean(item.esSuelto),
         isFeatured: false,
