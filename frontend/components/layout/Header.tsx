@@ -3,7 +3,9 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShoppingCart, Search, Menu } from "lucide-react";
+import { ShoppingCart, Search, Menu, LayoutDashboard } from "lucide-react";
+import { useSession } from "next-auth/react";
+import { isAdminRole } from "@/backend/auth/roles";
 import { useCart } from "@/frontend/context/CartContext";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { CartMiniPopup } from "@/frontend/components/cart/CartMiniPopup";
@@ -19,9 +21,12 @@ const MIN_SCROLLABLE_MARGIN_PX = 240;
 const SEARCH_PLACEHOLDER = "¿Qué producto estás buscando? (cloro, desengrasante, Spartan...)";
 
 export function Header() {
+  const { data: session, status } = useSession();
   const { totalItems, openCart, closeCart, isOpen: isCartOpen, isLoaded } = useCart();
   const { storeConfig } = useAdminCatalog();
   const safeLogoUrl = storeConfig.logoUrl ? toSafeImageSrc(storeConfig.logoUrl, "") : "";
+  const sessionRole = (session?.user as { role?: string } | undefined)?.role;
+  const isAdmin = status === "authenticated" && isAdminRole(sessionRole);
   const [searchTerm, setSearchTerm] = useState("");
   const [isScrolled, setIsScrolled] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -153,6 +158,15 @@ export function Header() {
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
+              {isAdmin && (
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-colors"
+                >
+                  <LayoutDashboard className="h-3.5 w-3.5 text-brand-cyan" />
+                  <span>Panel admin</span>
+                </Link>
+              )}
               <UserMenuDropdown />
               <div className="relative">
                 <button

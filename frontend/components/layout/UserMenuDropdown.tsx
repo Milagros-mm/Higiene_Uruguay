@@ -3,7 +3,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
-import { User, LogOut, Package, ChevronDown } from "lucide-react";
+import { User, LogOut, Package, ChevronDown, LayoutDashboard } from "lucide-react";
+import { isAdminRole } from "@/backend/auth/roles";
 
 export function UserMenuDropdown() {
   const { data: session, status } = useSession();
@@ -36,6 +37,7 @@ export function UserMenuDropdown() {
   }
 
   const firstName = (user?.name || "Cliente").trim().split(" ")[0];
+  const isAdmin = isAdminRole((user as { role?: string } | undefined)?.role);
 
   return (
     <div ref={dropdownRef} className="relative">
@@ -58,6 +60,21 @@ export function UserMenuDropdown() {
           role="menu"
           className="absolute right-0 top-full mt-1.5 z-[60] w-52 rounded-lg bg-white shadow-lg border border-slate-200 p-1.5 text-slate-800"
         >
+          {isAdmin && (
+            <>
+              <Link
+                href="/admin"
+                role="menuitem"
+                onClick={() => setIsOpen(false)}
+                className="flex items-center gap-2.5 px-3 py-2 text-sm font-semibold text-[#0e7490] bg-cyan-50/70 hover:bg-cyan-100/70 rounded-md transition-colors"
+              >
+                <LayoutDashboard className="w-4 h-4 text-[#0891b2]" />
+                <span>Panel admin</span>
+              </Link>
+              <div className="my-1 border-t border-slate-100" />
+            </>
+          )}
+
           <Link
             href="/cuenta"
             role="menuitem"
