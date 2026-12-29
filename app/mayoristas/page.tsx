@@ -1,8 +1,20 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { Search, Plus, Minus, Trash2, Copy, Check, RefreshCw, Info, Package } from "lucide-react";
+import {
+  Search,
+  Plus,
+  Minus,
+  Trash2,
+  Copy,
+  Check,
+  RefreshCw,
+  Info,
+  Package,
+  ShoppingBag,
+} from "lucide-react";
 import { WhatsAppIcon } from "@/frontend/components/ui/WhatsAppIcon";
 import { Header } from "@/frontend/components/layout/Header";
 import { Footer } from "@/frontend/components/layout/Footer";
@@ -390,7 +402,18 @@ export default function MayoristasPage() {
           {/* Izquierda: Buscador con autocompletado y lista */}
           <div className="lg:col-span-7 space-y-4">
             <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-[#0f172a]">1. Buscá y agregá productos</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[#0f172a]">
+                  1. Buscá y agregá productos
+                </h2>
+                <Link
+                  href="/catalogo?modo=mayorista"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#0f172a] transition-colors"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5 text-brand-cyan" />
+                  <span>Explorar catálogo</span>
+                </Link>
+              </div>
 
               <div className="relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -590,14 +613,21 @@ export default function MayoristasPage() {
                   )}
                 </div>
               ) : (
-                <div className="border border-dashed border-slate-300 rounded-lg p-8 text-center space-y-2">
+                <div className="border border-dashed border-slate-300 rounded-lg p-8 text-center space-y-3">
                   <Package className="w-8 h-8 text-slate-300 mx-auto" />
                   <p className="text-sm font-medium text-slate-700">
                     Tu lista de cotización está vacía
                   </p>
                   <p className="text-xs text-slate-500">
-                    Usá el buscador de arriba para agregar los productos que querés cotizar.
+                    Usá el buscador de arriba o recorré el catálogo para sumar productos a tu lista.
                   </p>
+                  <Link
+                    href="/catalogo?modo=mayorista"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0f172a] hover:bg-[#1e293b] text-white text-xs font-semibold transition-colors"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    <span>Ir al catálogo y elegir productos</span>
+                  </Link>
                 </div>
               )}
             </section>
@@ -700,13 +730,21 @@ export default function MayoristasPage() {
                 </div>
               </div>
 
-              <button
-                type="submit"
-                className="w-full py-3 px-4 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                <WhatsAppIcon className="w-4 h-4" />
-                <span>Consultar por WhatsApp</span>
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="submit"
+                  disabled={enrichedListItems.length === 0}
+                  className="w-full py-3 px-4 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <WhatsAppIcon className="w-4 h-4" />
+                  <span>Enviar lista por WhatsApp</span>
+                </button>
+                {enrichedListItems.length === 0 && (
+                  <p className="text-xs text-slate-500 text-center">
+                    Agregá al menos un producto a la lista para habilitar el envío.
+                  </p>
+                )}
+              </div>
 
               {sentInquiry && (
                 <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2.5">

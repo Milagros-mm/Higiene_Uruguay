@@ -35,6 +35,7 @@ export async function GET() {
     const users = await prisma.user.findMany({
       where: {
         role: { in: [ROLE_SUPER_ADMIN, ROLE_ADMIN] },
+        deletedAt: null,
       },
       orderBy: [{ role: "desc" }, { createdAt: "asc" }],
       select: {

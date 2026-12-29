@@ -147,6 +147,7 @@ export interface AdminOrder {
   clienteNombre: string;
   clienteTelefono: string;
   clienteEmail?: string;
+  clienteCuentaBajaFecha?: string;
   modalidadEntrega: "Retiro en local" | "Envío a domicilio";
   direccionEntrega?: string;
   metodoPago: string;

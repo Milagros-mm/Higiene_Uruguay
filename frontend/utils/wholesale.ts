@@ -69,3 +69,58 @@ export function computeWholesaleRetailReferenceTotal(items: WholesalePriceLineIt
     return acc + Math.round(unit * qty);
   }, 0);
 }
+
+export interface StoredWholesaleListItem {
+  productId: string;
+  name: string;
+  presentation: string;
+  image: string;
+  isBulk: boolean;
+  hasImmediateStock?: boolean;
+  retailUnitPrice?: number;
+  quantity: number;
+}
+
+const WHOLESALE_STORAGE_KEY = "higiene_uruguay_wholesale_list";
+export const WHOLESALE_LIST_UPDATED_EVENT = "wholesale-list-updated";
+
+export function readStoredWholesaleList(): StoredWholesaleListItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(WHOLESALE_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addItemToStoredWholesaleList(
+  incoming: Omit<StoredWholesaleListItem, "quantity">,
+  increment = 1,
+): StoredWholesaleListItem[] {
+  const current = readStoredWholesaleList();
+  const exists = current.find((item) => item.productId === incoming.productId);
+  const next = exists
+    ? current.map((item) =>
+        item.productId === incoming.productId
+          ? {
+              ...item,
+              ...incoming,
+              quantity: normalizeWholesaleQuantity(item.quantity + increment),
+            }
+          : item,
+      )
+    : [...current, { ...incoming, quantity: normalizeWholesaleQuantity(increment) }];
+
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(WHOLESALE_STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event(WHOLESALE_LIST_UPDATED_EVENT));
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return next;
+}

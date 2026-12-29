@@ -171,6 +171,11 @@ function PedidosContent() {
                               Con sueltos
                             </span>
                           )}
+                          {pedido.clienteCuentaBajaFecha && (
+                            <span className="inline-flex px-1.5 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-300">
+                              Cuenta dada de baja el {pedido.clienteCuentaBajaFecha}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">
@@ -295,6 +300,13 @@ function PedidosContent() {
               <h3 className="text-sm font-semibold text-slate-900 pb-2 border-b border-slate-100">
                 Datos de contacto y entrega
               </h3>
+              {selectedOrder.clienteCuentaBajaFecha && (
+                <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  <strong>Cuenta dada de baja el {selectedOrder.clienteCuentaBajaFecha}.</strong>{" "}
+                  Estos datos se conservan únicamente como respaldo ante consultas o reclamos de
+                  este pedido cerrado (no utilizar con fines comerciales).
+                </div>
+              )}
               <div className="flex justify-between py-1">
                 <span className="text-slate-500">Cliente:</span>
                 <span className="font-medium text-slate-900">{selectedOrder.clienteNombre}</span>

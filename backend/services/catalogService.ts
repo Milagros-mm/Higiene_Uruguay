@@ -101,9 +101,18 @@ function mapProductToBackendProduct(
 }
 
 function buildPublicWhere(filters: BackendCatalogFilters): Prisma.ProductWhereInput {
+  const priceFilter: Prisma.FloatFilter = { gt: 0 };
+  if (typeof filters.precioMin === "number" && Number.isFinite(filters.precioMin)) {
+    priceFilter.gte = Math.max(0.01, filters.precioMin);
+  }
+  if (typeof filters.precioMax === "number" && Number.isFinite(filters.precioMax)) {
+    priceFilter.lte = filters.precioMax;
+  }
+
   const where: Prisma.ProductWhereInput = {
     erpActive: true,
     isActive: true,
+    price: priceFilter,
   };
 
   if (filters.rubroSlug && filters.rubroSlug !== "todos") {
@@ -141,13 +150,6 @@ function buildPublicWhere(filters: BackendCatalogFilters): Prisma.ProductWhereIn
         OR: [{ name: { in: filters.marcas } }, { slug: { in: filters.marcas } }],
       },
     };
-  }
-
-  if (typeof filters.precioMin === "number" && Number.isFinite(filters.precioMin)) {
-    where.price = { ...(where.price as Prisma.FloatFilter | undefined), gte: filters.precioMin };
-  }
-  if (typeof filters.precioMax === "number" && Number.isFinite(filters.precioMax)) {
-    where.price = { ...(where.price as Prisma.FloatFilter | undefined), lte: filters.precioMax };
   }
 
   return where;
@@ -218,7 +220,7 @@ export async function getBackendCatalog(
         include: {
           _count: {
             select: {
-              products: { where: { erpActive: true, isActive: true } },
+              products: { where: { erpActive: true, isActive: true, price: { gt: 0 } } },
             },
           },
           subCategories: {
@@ -227,7 +229,7 @@ export async function getBackendCatalog(
             include: {
               _count: {
                 select: {
-                  products: { where: { erpActive: true, isActive: true } },
+                  products: { where: { erpActive: true, isActive: true, price: { gt: 0 } } },
                 },
               },
             },
@@ -290,6 +292,7 @@ export async function getBackendProductBySlug(slug: string): Promise<BackendProd
       where: {
         erpActive: true,
         isActive: true,
+        price: { gt: 0 },
         OR: [{ slug: clean }, { id: clean }, { sku: clean }],
       },
       include: PRODUCT_PUBLIC_INCLUDE,
@@ -326,6 +329,7 @@ export async function getBackendRelatedProducts(
     where: {
       erpActive: true,
       isActive: true,
+      price: { gt: 0 },
       id: { not: productId },
       ...(orFilters.length > 0 ? { OR: orFilters } : {}),
     },
@@ -340,6 +344,7 @@ export async function getBackendRelatedProducts(
       where: {
         erpActive: true,
         isActive: true,
+        price: { gt: 0 },
         id: { notIn: excludeIds },
       },
       include: PRODUCT_PUBLIC_INCLUDE,

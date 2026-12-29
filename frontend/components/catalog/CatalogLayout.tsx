@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Filter,
@@ -11,6 +12,8 @@ import {
   X,
   RotateCcw,
   Loader2,
+  Tags,
+  ArrowRight,
 } from "lucide-react";
 import { useAdminCatalog } from "@/frontend/context/AdminCatalogContext";
 import { useCart } from "@/frontend/context/CartContext";
@@ -25,6 +28,7 @@ import { ProductCard } from "@/components/product/ProductCard";
 import { Breadcrumbs, BreadcrumbItem } from "@/frontend/components/ui/Breadcrumbs";
 import { PriceRangeFilter } from "./PriceRangeFilter";
 import { money } from "@/frontend/utils/store";
+import { readStoredWholesaleList, WHOLESALE_LIST_UPDATED_EVENT } from "@/frontend/utils/wholesale";
 
 interface CatalogLayoutProps {
   initialCategorySlug?: string;
@@ -87,6 +91,23 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
   const qParam = searchParams.get("q") || "";
   const destacadosParam = searchParams.get("destacados") === "true";
   const ofertasParam = searchParams.get("ofertas") === "true";
+  const isWholesaleMode = searchParams.get("modo") === "mayorista";
+  const [wholesaleCount, setWholesaleCount] = useState(0);
+
+  useEffect(() => {
+    if (!isWholesaleMode) return;
+    const syncCount = () => {
+      const items = readStoredWholesaleList();
+      setWholesaleCount(items.reduce((sum, item) => sum + item.quantity, 0));
+    };
+    syncCount();
+    window.addEventListener(WHOLESALE_LIST_UPDATED_EVENT, syncCount);
+    window.addEventListener("storage", syncCount);
+    return () => {
+      window.removeEventListener(WHOLESALE_LIST_UPDATED_EVENT, syncCount);
+      window.removeEventListener("storage", syncCount);
+    };
+  }, [isWholesaleMode]);
   const ordenRaw = (searchParams.get("orden") || "destacados") as CatalogSortOption;
   const ordenParam: CatalogSortOption = SORT_OPTIONS.some((o) => o.value === ordenRaw)
     ? ordenRaw
@@ -181,7 +202,7 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
   };
 
   const handleClearAll = () => {
-    router.push("/catalogo", { scroll: false });
+    router.push(isWholesaleMode ? "/catalogo?modo=mayorista" : "/catalogo", { scroll: false });
   };
 
   const activeCategoryObj = categories.find(
@@ -442,6 +463,34 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
     <div className="space-y-6">
       <Breadcrumbs items={breadcrumbItems} />
 
+      {isWholesaleMode && (
+        <div className="rounded-xl border border-cyan-200 bg-cyan-50/80 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-2.5 text-sm text-[#0f172a]">
+            <Tags className="w-4 h-4 text-[#0891b2] shrink-0 mt-0.5 sm:mt-0" />
+            <div>
+              <span className="font-semibold">Modo lista mayorista activo:</span> los productos que
+              agregues acá se suman directo a tu lista de cotización (no al carrito minorista).
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/mayoristas"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0f172a] hover:bg-[#1e293b] text-white text-xs font-semibold transition-colors"
+            >
+              <span>Volver a mi cotización ({wholesaleCount})</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => updateUrlParams({ modo: undefined }, false)}
+              className="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+            >
+              Salir
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Cabecera del catálogo */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
@@ -591,7 +640,7 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
                 {result.items.map((product) => (
                   <div key={product.id} className="h-full">
-                    <ProductCard product={product} />
+                    <ProductCard product={product} wholesaleMode={isWholesaleMode} />
                   </div>
                 ))}
               </div>
@@ -629,16 +678,19 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
               <Package className="w-10 h-10 text-slate-300 mx-auto" />
               <div className="space-y-1.5">
                 <h2 className="text-base font-semibold text-[#0f172a]">
-                  No encontramos productos con esos filtros
+                  {ofertasParam && !hasAnyOffer
+                    ? "Por el momento no hay productos en oferta"
+                    : "No encontramos productos con esos filtros"}
                 </h2>
                 <p className="text-sm text-slate-600 max-w-md mx-auto">
-                  Probá limpiando los filtros, explorando una categoría o consultanos por WhatsApp
-                  si buscás un producto específico.
+                  {ofertasParam && !hasAnyOffer
+                    ? "Estamos renovando nuestras promociones. Mientras tanto, podés recorrer todo el catálogo disponible."
+                    : "Probá limpiando los filtros o explorando alguna de las categorías del catálogo."}
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                {hasActiveFilters && (
+              {hasActiveFilters && (
+                <div className="flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"
                     onClick={handleClearAll}
@@ -647,21 +699,8 @@ export function CatalogLayout({ initialCategorySlug, initialSubcategorySlug }: C
                     <RotateCcw className="w-4 h-4" />
                     <span>Ver todo el catálogo</span>
                   </button>
-                )}
-
-                <a
-                  href={`https://wa.me/${(storeConfig.whatsapp || "5493442456789").replace(/\D/g, "")}?text=${encodeURIComponent(
-                    qParam
-                      ? `Hola, no encontré "${qParam}" en la tienda online. ¿Lo tienen disponible?`
-                      : "Hola, ¿no encuentro un producto en el catálogo, me pueden asesorar?",
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-lg border-2 border-emerald-600 bg-white hover:bg-emerald-50 text-emerald-800 text-sm font-semibold transition-colors"
-                >
-                  <span>¿No encontrás lo que buscás? Consultanos por WhatsApp</span>
-                </a>
-              </div>
+                </div>
+              )}
 
               {displayedCategories.filter((c) => !c.isOther).length > 0 && (
                 <div className="pt-4 border-t border-slate-100 space-y-2.5">

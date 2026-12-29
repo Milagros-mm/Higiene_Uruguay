@@ -94,19 +94,21 @@ export function Header() {
       >
         {/* === ESCRITORIO (>= 1024px): altura fija de 72px === */}
         <div className="hidden lg:block">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[72px] flex items-center justify-between gap-6">
-            <div className="flex items-center gap-3 shrink-0">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-6">
+            <div className="flex items-center gap-5 shrink-0">
               {isScrolled && (
-                <button
-                  ref={menuButtonRef}
-                  type="button"
-                  onClick={handleOpenDrawer}
-                  aria-label="Abrir menú"
-                  aria-expanded={isDrawerOpen}
-                  className="h-10 w-10 flex items-center justify-center rounded-xl text-brand-blue hover:bg-slate-100 transition-colors cursor-pointer"
-                >
-                  <Menu className="h-5 w-5" />
-                </button>
+                <div className="pr-3 border-r border-slate-200 flex items-center">
+                  <button
+                    ref={menuButtonRef}
+                    type="button"
+                    onClick={handleOpenDrawer}
+                    aria-label="Abrir menú"
+                    aria-expanded={isDrawerOpen}
+                    className="h-10 w-10 flex items-center justify-center rounded-xl text-brand-blue hover:bg-slate-100 transition-colors cursor-pointer"
+                  >
+                    <Menu className="h-5 w-5" />
+                  </button>
+                </div>
               )}
 
               <Link

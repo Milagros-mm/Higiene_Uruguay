@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ShoppingCart, Check } from "lucide-react";
+import { ShoppingCart, Check, Tags } from "lucide-react";
 import { FrontendProduct } from "@/frontend/adapters/productAdapter";
 import {
   DEFAULT_PRODUCT_PLACEHOLDER,
@@ -11,6 +11,7 @@ import {
 } from "@/frontend/services/storeData";
 import { Product } from "@/types";
 import { money } from "@/frontend/utils/store";
+import { addItemToStoredWholesaleList } from "@/frontend/utils/wholesale";
 import { useCart } from "@/frontend/context/CartContext";
 import { toSafeIdSegment, toSafeImageSrc } from "@/frontend/utils/safeUrl";
 
@@ -21,9 +22,10 @@ type ProductCardItem =
 
 interface ProductCardProps {
   product: ProductCardItem;
+  wholesaleMode?: boolean;
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, wholesaleMode = false }: ProductCardProps) {
   const { addItem } = useCart();
   const [isAdded, setIsAdded] = useState(false);
 
@@ -81,6 +83,24 @@ export function ProductCard({ product }: ProductCardProps) {
       isBulk,
       bulkPresentation: presentation || undefined,
       requiresStockInquiry,
+    });
+
+    setIsAdded(true);
+    setTimeout(() => setIsAdded(false), 1400);
+  };
+
+  const handleAddToWholesale = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    addItemToStoredWholesaleList({
+      productId: product.id,
+      name: product.name,
+      presentation,
+      image: imageSrc,
+      isBulk,
+      hasImmediateStock: canBuy,
+      retailUnitPrice: product.price,
     });
 
     setIsAdded(true);
@@ -176,7 +196,29 @@ export function ProductCard({ product }: ProductCardProps) {
           </div>
 
           <div className="flex justify-end">
-            {canBuy ? (
+            {wholesaleMode ? (
+              <button
+                type="button"
+                onClick={handleAddToWholesale}
+                className={`w-full sm:w-auto min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                  isAdded
+                    ? "bg-emerald-700 border-emerald-700 text-white"
+                    : "bg-[#0f172a] hover:bg-[#1e293b] text-white border-[#0f172a]"
+                }`}
+              >
+                {isAdded ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    <span>En lista</span>
+                  </>
+                ) : (
+                  <>
+                    <Tags className="w-3.5 h-3.5" />
+                    <span>A cotización</span>
+                  </>
+                )}
+              </button>
+            ) : canBuy ? (
               <button
                 type="button"
                 onClick={handleAddToCart}

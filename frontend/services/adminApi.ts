@@ -114,6 +114,13 @@ function formatDateTime(iso: string): string {
   )}:${pad(date.getMinutes())}`;
 }
 
+function formatDateOnly(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     ...init,
@@ -356,6 +363,7 @@ interface ApiOrderItem {
   paymentStatus?: string | null;
   status: string;
   userId?: string | null;
+  customerDeletedAt?: string | null;
   createdAt: string;
 }
 
@@ -402,6 +410,9 @@ function mapApiOrderToAdmin(order: ApiOrderItem): AdminOrder {
     clienteNombre: order.customerName,
     clienteTelefono: order.customerPhone,
     clienteEmail: order.customerEmail || undefined,
+    clienteCuentaBajaFecha: order.customerDeletedAt
+      ? formatDateOnly(order.customerDeletedAt)
+      : undefined,
     modalidadEntrega:
       order.deliveryMode === "Envío a domicilio" ? "Envío a domicilio" : "Retiro en local",
     direccionEntrega: order.deliveryAddress || undefined,
@@ -897,6 +908,37 @@ export async function fetchMyOrdersApi(): Promise<AdminOrder[]> {
     cache: "no-store",
   });
   return Array.isArray(res.orders) ? res.orders.map(mapApiOrderToAdmin) : [];
+}
+
+export interface MyAccountSummary {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  isAdmin: boolean;
+  hasPassword: boolean;
+  activeOrdersCount: number;
+}
+
+export async function fetchMyAccountApi(): Promise<MyAccountSummary> {
+  return fetchJson<MyAccountSummary>("/api/account", { cache: "no-store" });
+}
+
+export async function updateMyAccountApi(payload: { name: string; phone: string }): Promise<void> {
+  await fetchJson("/api/account", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteMyAccountApi(payload: {
+  password?: string;
+  confirmationText?: string;
+}): Promise<{ ok: boolean; deletedAt: string }> {
+  return fetchJson("/api/account", {
+    method: "DELETE",
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function fetchPanelUsersApi(): Promise<{

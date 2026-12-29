@@ -16,7 +16,7 @@ export async function GET() {
   try {
     const [users, orders] = await Promise.all([
       prisma.user.findMany({
-        where: { role: ROLE_CUSTOMER },
+        where: { role: ROLE_CUSTOMER, deletedAt: null },
         orderBy: { createdAt: "desc" },
         select: {
           id: true,
@@ -27,6 +27,7 @@ export async function GET() {
         },
       }),
       prisma.order.findMany({
+        where: { customerDeletedAt: null },
         orderBy: { createdAt: "desc" },
         take: 300,
         select: {

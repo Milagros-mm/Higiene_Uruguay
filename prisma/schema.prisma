@@ -20,6 +20,7 @@ model User {
   password      String?                        // Contraseña cifrada (para login con usuario/clave)
   phone         String?                        // Teléfono de contacto / WhatsApp
   role          String    @default("CUSTOMER") // Rol: "ADMIN" (dueños) o "CUSTOMER" (clientes)
+  deletedAt     DateTime?                      // Fecha de baja lógica de la cuenta (anonimizada)
   
   accounts      Account[]                      // Cuentas vinculadas (Google, etc.)
   sessions      Session[]                      // Sesiones activas del usuario
@@ -27,6 +28,8 @@ model User {
 
   createdAt     DateTime  @default(now())      // Fecha de registro
   updatedAt     DateTime  @updatedAt          // Fecha de última modificación
+
+  @@index([deletedAt])
 }
 
 model Account {
@@ -257,14 +260,16 @@ model Order {
   status           String       @default("PENDIENTE") // "PENDIENTE", "Confirmado", "En preparación", etc.
 
   // --- Usuario (Opcional, permite comprar como invitado sin cuenta) ---
-  userId           String?
-  user             User?        @relation(fields: [userId], references: [id])
+  userId            String?
+  user              User?        @relation(fields: [userId], references: [id])
+  customerDeletedAt DateTime?                         // Fecha de baja de la cuenta web (respaldo comercial)
 
-  createdAt        DateTime     @default(now())      // Fecha y hora en que se creó el pedido
-  updatedAt        DateTime     @updatedAt
+  createdAt         DateTime     @default(now())      // Fecha y hora en que se creó el pedido
+  updatedAt         DateTime     @updatedAt
 
   @@index([status])
   @@index([createdAt])
+  @@index([customerDeletedAt])
 }
 
 // =========================================================================
