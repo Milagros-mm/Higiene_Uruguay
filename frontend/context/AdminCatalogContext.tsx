@@ -22,6 +22,7 @@ import {
   deactivateAdminProduct,
   fetchAdminCatalogSnapshot,
   fetchAdminCustomersApi,
+  fetchAdminOrdersOnlyApi,
   fetchPublicCatalogSnapshot,
   fetchPublicStoreConfigApi,
   fetchSyncLogsSnapshot,
@@ -309,6 +310,7 @@ interface AdminCatalogContextType {
   syncLogsTotal: number;
   syncLogsHasMore: boolean;
   isHydrated: boolean;
+  isAdminCatalogLoading: boolean;
   isSyncing: boolean;
   storeConfig: AdminStoreConfig;
   productViews: ProductViewEvent[];
@@ -1283,9 +1285,13 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
   const [isHydrated, setIsHydrated] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [isAdminCatalogLoading, setIsAdminCatalogLoading] = useState(false);
   const lastToastRef = useRef<{ title: string; time: number } | null>(null);
-  const publicCatalogLoadedRef = useRef(false);
+  const publicCatalogMetaLoadedRef = useRef(false);
+  const publicCatalogFullLoadedRef = useRef(false);
   const adminCatalogLoadedRef = useRef(false);
+  const adminOrdersLoadedRef = useRef(false);
+  const adminSyncLogsLoadedRef = useRef(false);
   const adminCustomersLoadedRef = useRef(false);
 
   useEffect(() => {
@@ -1293,9 +1299,18 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
 
     const hydrate = async () => {
       if (DATA_SOURCE === "api") {
-        const isAdminRoute = Boolean(pathname?.startsWith("/admin"));
-        const isCustomersRoute = Boolean(pathname?.startsWith("/admin/clientes"));
-        const isHomeRoute = pathname === "/";
+        const currentPath = pathname || "/";
+        const isAdminRoute = currentPath.startsWith("/admin");
+        const isAdminCatalogRoute =
+          currentPath.startsWith("/admin/productos") ||
+          currentPath.startsWith("/admin/rubros") ||
+          currentPath.startsWith("/admin/subrubros") ||
+          currentPath.startsWith("/admin/marcas");
+        const isAdminOrdersRoute = currentPath.startsWith("/admin/pedidos");
+        const isAdminSyncRoute =
+          currentPath.startsWith("/admin/sincronizacion") || currentPath.startsWith("/admin/logs");
+        const isCustomersRoute = currentPath.startsWith("/admin/clientes");
+        const isWholesaleRoute = currentPath.startsWith("/mayoristas");
 
         try {
           const configPromise = fetchPublicStoreConfigApi().catch(() => ({
@@ -1304,19 +1319,37 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
           }));
 
           if (isAdminRoute) {
-            const shouldLoadAdminCatalog = !adminCatalogLoadedRef.current;
+            const shouldLoadAdminCatalog = isAdminCatalogRoute && !adminCatalogLoadedRef.current;
+            const shouldLoadOrdersOnly =
+              isAdminOrdersRoute && !adminOrdersLoadedRef.current && !adminCatalogLoadedRef.current;
+            const shouldLoadSyncLogsOnly =
+              isAdminSyncRoute && !adminSyncLogsLoadedRef.current && !adminCatalogLoadedRef.current;
             const shouldLoadCustomers = isCustomersRoute && !adminCustomersLoadedRef.current;
 
-            const [snapshot, customers, remoteConfig] = await Promise.all([
-              shouldLoadAdminCatalog ? fetchAdminCatalogSnapshot() : Promise.resolve(null),
-              shouldLoadCustomers
-                ? fetchAdminCustomersApi().catch(() => [])
-                : Promise.resolve(null),
-              configPromise,
-            ]);
+            if (shouldLoadAdminCatalog) {
+              setIsAdminCatalogLoading(true);
+            }
+
+            const [snapshot, ordersOnly, syncLogsOnly, customers, remoteConfig] = await Promise.all(
+              [
+                shouldLoadAdminCatalog ? fetchAdminCatalogSnapshot() : Promise.resolve(null),
+                shouldLoadOrdersOnly
+                  ? fetchAdminOrdersOnlyApi().catch(() => [])
+                  : Promise.resolve(null),
+                shouldLoadSyncLogsOnly
+                  ? fetchSyncLogsSnapshot(20, 0).catch(() => null)
+                  : Promise.resolve(null),
+                shouldLoadCustomers
+                  ? fetchAdminCustomersApi().catch(() => [])
+                  : Promise.resolve(null),
+                configPromise,
+              ],
+            );
             if (cancelled) return;
             if (snapshot) {
               adminCatalogLoadedRef.current = true;
+              adminOrdersLoadedRef.current = true;
+              adminSyncLogsLoadedRef.current = true;
               setRubros(snapshot.rubros);
               setSubrubros(snapshot.subrubros);
               setMarcas(snapshot.marcas);
@@ -1327,9 +1360,22 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
               setSyncLogsTotal(snapshot.syncLogsTotal);
               setSyncLogsHasMore(snapshot.syncLogsHasMore);
             }
+            if (ordersOnly !== null) {
+              adminOrdersLoadedRef.current = true;
+              setPedidos(ordersOnly);
+            }
+            if (syncLogsOnly !== null) {
+              adminSyncLogsLoadedRef.current = true;
+              setSyncLogs(syncLogsOnly.logs);
+              setSyncLogsTotal(syncLogsOnly.totalLogs);
+              setSyncLogsHasMore(syncLogsOnly.hasMore);
+            }
             if (customers !== null) {
               adminCustomersLoadedRef.current = true;
               setClientes(customers);
+            }
+            if (shouldLoadAdminCatalog) {
+              setIsAdminCatalogLoading(false);
             }
             if (remoteConfig.storeConfig) {
               setStoreConfig((prev) => ({
@@ -1345,19 +1391,32 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
               });
             }
           } else {
-            const shouldLoadPublicCatalog = !isHomeRoute && !publicCatalogLoadedRef.current;
-            // The Home page receives its own lightweight SSR snapshot; skip downloading all 1,300 products there.
+            const shouldLoadFullPublic = isWholesaleRoute && !publicCatalogFullLoadedRef.current;
+            const shouldLoadMetaPublic =
+              !shouldLoadFullPublic &&
+              !publicCatalogMetaLoadedRef.current &&
+              !publicCatalogFullLoadedRef.current;
+
+            // Load only lightweight category/brand metadata (~2 KB) on normal storefront pages;
+            // /catalogo fetches its visible 48-item page directly from /api/products.
             const [publicSnapshot, remoteConfig] = await Promise.all([
-              shouldLoadPublicCatalog ? fetchPublicCatalogSnapshot() : Promise.resolve(null),
+              shouldLoadFullPublic
+                ? fetchPublicCatalogSnapshot(false)
+                : shouldLoadMetaPublic
+                  ? fetchPublicCatalogSnapshot(true)
+                  : Promise.resolve(null),
               configPromise,
             ]);
             if (cancelled) return;
             if (publicSnapshot) {
-              publicCatalogLoadedRef.current = true;
+              publicCatalogMetaLoadedRef.current = true;
+              if (shouldLoadFullPublic) {
+                publicCatalogFullLoadedRef.current = true;
+                setProductos(publicSnapshot.productos);
+              }
               setRubros(publicSnapshot.rubros);
               setSubrubros(publicSnapshot.subrubros);
               setMarcas(publicSnapshot.marcas);
-              setProductos(publicSnapshot.productos);
               setDescuentos(publicSnapshot.descuentos);
             }
             setPedidos([]);
@@ -1381,6 +1440,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         } catch (error) {
           console.error("No se pudo cargar el catálogo desde la API:", error);
           if (cancelled) return;
+          setIsAdminCatalogLoading(false);
           setRubros([]);
           setSubrubros([]);
           setMarcas([]);
@@ -2305,6 +2365,7 @@ export function AdminCatalogProvider({ children }: { children: React.ReactNode }
         syncLogsTotal,
         syncLogsHasMore,
         isHydrated,
+        isAdminCatalogLoading,
         isSyncing,
         storeConfig,
         productViews,

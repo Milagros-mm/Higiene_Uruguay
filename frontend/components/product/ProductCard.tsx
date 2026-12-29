@@ -118,10 +118,12 @@ export function ProductCard({ product, wholesaleMode = false }: ProductCardProps
         <img
           src={toSafeImageSrc(imageSrc, DEFAULT_PRODUCT_PLACEHOLDER)}
           alt={product.name}
+          loading="lazy"
+          decoding="async"
           className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
         />
 
-        {!canBuy && (
+        {!canBuy && wholesaleMode && (
           <span className="absolute top-2.5 left-2.5 inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold text-white bg-slate-700">
             Sin stock
           </span>

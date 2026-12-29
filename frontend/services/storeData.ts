@@ -223,12 +223,17 @@ export function getVisibleCategoriesWithProducts(
   subrubros: AdminSubrubro[],
   productos: AdminProduct[],
 ): StoreCategory[] {
-  const visibleProducts = productos.filter(isProductVisibleInStore);
+  const useLoadedProducts = productos.length > 0;
+  const visibleProducts = useLoadedProducts ? productos.filter(isProductVisibleInStore) : [];
   const activeRubroIds = new Set(rubros.filter((r) => r.activo).map((r) => r.id));
 
   const categoriesWithProducts: StoreCategory[] = rubros
     .filter((r) => r.activo)
-    .filter((r) => visibleProducts.some((p) => p.rubroId === r.id))
+    .filter((r) =>
+      useLoadedProducts
+        ? visibleProducts.some((p) => p.rubroId === r.id)
+        : (r.cantidadProductos ?? 0) > 0,
+    )
     .sort((a, b) => compareSpanish(a.nombre, b.nombre))
     .map((r) => ({
       id: r.id,
@@ -236,7 +241,11 @@ export function getVisibleCategoriesWithProducts(
       slug: r.slug,
       subcategories: subrubros
         .filter((s) => s.rubroId === r.id && s.activo)
-        .filter((s) => visibleProducts.some((p) => p.subrubroId === s.id))
+        .filter((s) =>
+          useLoadedProducts
+            ? visibleProducts.some((p) => p.subrubroId === s.id)
+            : (s.cantidadProductos ?? 0) > 0,
+        )
         .sort((a, b) => compareSpanish(a.nombre, b.nombre))
         .map((s) => ({
           id: s.id,
@@ -246,9 +255,9 @@ export function getVisibleCategoriesWithProducts(
         })),
     }));
 
-  const hasUncategorized = visibleProducts.some(
-    (p) => !p.rubroId || !activeRubroIds.has(p.rubroId),
-  );
+  const hasUncategorized = useLoadedProducts
+    ? visibleProducts.some((p) => !p.rubroId || !activeRubroIds.has(p.rubroId))
+    : false;
 
   if (hasUncategorized) {
     categoriesWithProducts.push({
@@ -264,6 +273,18 @@ export function getVisibleCategoriesWithProducts(
 }
 
 export function getVisibleBrands(marcas: AdminMarca[], productos: AdminProduct[]): StoreBrand[] {
+  const useLoadedProducts = productos.length > 0;
+  if (!useLoadedProducts) {
+    return marcas
+      .filter((m) => m.activo && (m.cantidadProductos ?? 0) > 0)
+      .sort((a, b) => compareSpanish(a.nombre, b.nombre))
+      .map((m) => ({
+        id: m.id,
+        name: m.nombre,
+        slug: m.slug,
+        logoUrl: m.logoUrl || undefined,
+      }));
+  }
   const visibleProducts = productos.filter(isProductVisibleInStore);
   const usedBrandIds = new Set(visibleProducts.map((p) => p.marcaId).filter(Boolean));
   return marcas

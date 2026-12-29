@@ -37,7 +37,8 @@ import {
 
 type ProductTabId = "productos" | "rubros" | "marcas" | "descuentos";
 
-const ITEMS_PER_PAGE = 10;
+const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
+const DEFAULT_ADMIN_PAGE_SIZE = 25;
 const BULK_CLEAR_SENTINEL = "__CLEAR__";
 const VALID_QUICK_FILTERS: readonly AdminProductQuickFilter[] = [
   "TODOS",
@@ -100,6 +101,7 @@ function ProductosCatalogContent() {
     subrubros,
     marcas,
     descuentos,
+    isAdminCatalogLoading,
     saveRubro,
     deleteRubro,
     saveSubrubro,
@@ -366,12 +368,11 @@ function ProductosCatalogContent() {
     [productos, productQuery, productRubroFilter, productMarcaFilter, quickFilter, sortBy],
   );
 
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / ITEMS_PER_PAGE));
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_ADMIN_PAGE_SIZE);
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
-  const paginatedProducts = filteredProducts.slice(
-    (safePage - 1) * ITEMS_PER_PAGE,
-    safePage * ITEMS_PER_PAGE,
-  );
+  const paginatedProducts = filteredProducts.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const selectedIdSet = useMemo(() => new Set(selectedProductIds), [selectedProductIds]);
   const allPageSelected =
@@ -727,7 +728,26 @@ function ProductosCatalogContent() {
 
             {/* Tabla de productos */}
             <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-              {paginatedProducts.length > 0 ? (
+              {isAdminCatalogLoading && productos.length === 0 ? (
+                <div
+                  className="divide-y divide-slate-100 p-4 space-y-3 animate-pulse"
+                  aria-busy="true"
+                  aria-label="Cargando productos"
+                >
+                  {Array.from({ length: 8 }).map((_, idx) => (
+                    <div key={idx} className="flex items-center gap-4 pt-3 first:pt-0">
+                      <div className="w-4 h-4 rounded bg-slate-200 shrink-0" />
+                      <div className="w-10 h-10 rounded bg-slate-200 shrink-0" />
+                      <div className="flex-1 space-y-1.5">
+                        <div className="h-3.5 w-1/2 bg-slate-200 rounded" />
+                        <div className="h-3 w-1/4 bg-slate-100 rounded" />
+                      </div>
+                      <div className="h-4 w-20 bg-slate-200 rounded" />
+                      <div className="h-7 w-16 bg-slate-100 rounded" />
+                    </div>
+                  ))}
+                </div>
+              ) : paginatedProducts.length > 0 ? (
                 <>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm border-collapse">
@@ -878,39 +898,62 @@ function ProductosCatalogContent() {
                     </table>
                   </div>
 
-                  {/* Paginación */}
-                  {totalPages > 1 && (
-                    <div className="px-4 py-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+                  {/* Paginación y cantidad por página (25 / 50 / 100) */}
+                  <div className="px-4 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+                    <div className="flex flex-wrap items-center gap-3">
                       <span>
-                        Mostrando {(safePage - 1) * ITEMS_PER_PAGE + 1}–
-                        {Math.min(safePage * ITEMS_PER_PAGE, filteredProducts.length)} de{" "}
+                        Mostrando {(safePage - 1) * pageSize + 1}–
+                        {Math.min(safePage * pageSize, filteredProducts.length)} de{" "}
                         {filteredProducts.length}
                       </span>
+                      <div className="inline-flex items-center gap-1.5">
+                        <label htmlFor="admin-products-page-size" className="text-slate-500">
+                          Por página:
+                        </label>
+                        <select
+                          id="admin-products-page-size"
+                          value={pageSize}
+                          onChange={(e) => {
+                            setPageSize(Number(e.target.value));
+                            setCurrentPage(1);
+                          }}
+                          className="px-2 py-1 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-800 focus:border-[#06b6d4] outline-none cursor-pointer"
+                        >
+                          {PAGE_SIZE_OPTIONS.map((size) => (
+                            <option key={size} value={size}>
+                              {size}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {totalPages > 1 && (
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           disabled={safePage <= 1}
                           onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-cyan-300 bg-cyan-50 text-[#0891b2] hover:bg-[#06b6d4] hover:text-white disabled:opacity-40 disabled:border-slate-200 disabled:bg-white disabled:text-slate-400 transition-colors cursor-pointer disabled:cursor-not-allowed"
                         >
                           <ChevronLeft className="w-3.5 h-3.5" />
                           <span>Anterior</span>
                         </button>
-                        <span className="font-medium text-slate-800">
+                        <span className="font-semibold text-slate-800 tabular-nums px-1">
                           {safePage} / {totalPages}
                         </span>
                         <button
                           type="button"
                           disabled={safePage >= totalPages}
                           onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-cyan-300 bg-cyan-50 text-[#0891b2] hover:bg-[#06b6d4] hover:text-white disabled:opacity-40 disabled:border-slate-200 disabled:bg-white disabled:text-slate-400 transition-colors cursor-pointer disabled:cursor-not-allowed"
                         >
                           <span>Siguiente</span>
                           <ChevronRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </>
               ) : (
                 <div className="p-12 text-center">

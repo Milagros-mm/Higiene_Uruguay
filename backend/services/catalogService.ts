@@ -93,6 +93,7 @@ function mapProductToBackendProduct(
     precioTransferencia: Math.round(precio * DEFAULT_TRANSFER_DISCOUNT_RATIO),
     enStock: inStock,
     stockCantidad: availableStock,
+    esSuelto: Boolean(record.isBulk),
     imagenes,
     imagenEsIlustrativa: imagenes.length === 1 && imagenes[0] === DEFAULT_PRODUCT_IMAGE,
     insignia,
@@ -100,7 +101,10 @@ function mapProductToBackendProduct(
   };
 }
 
-function buildPublicWhere(filters: BackendCatalogFilters): Prisma.ProductWhereInput {
+function buildPublicWhere(
+  filters: BackendCatalogFilters,
+  activeDiscounts: ActiveDiscountRecord[] = [],
+): Prisma.ProductWhereInput {
   const priceFilter: Prisma.FloatFilter = { gt: 0 };
   if (typeof filters.precioMin === "number" && Number.isFinite(filters.precioMin)) {
     priceFilter.gte = Math.max(0.01, filters.precioMin);
@@ -115,12 +119,20 @@ function buildPublicWhere(filters: BackendCatalogFilters): Prisma.ProductWhereIn
     price: priceFilter,
   };
 
+  const andClauses: Prisma.ProductWhereInput[] = [];
+
   if (filters.rubroSlug && filters.rubroSlug !== "todos") {
-    where.category = {
-      is: {
-        OR: [{ slug: filters.rubroSlug }, { id: filters.rubroSlug }],
-      },
-    };
+    if (filters.rubroSlug.toLowerCase() === "otros") {
+      andClauses.push({
+        OR: [{ categoryId: null }, { category: { is: { isActive: false } } }],
+      });
+    } else {
+      where.category = {
+        is: {
+          OR: [{ slug: filters.rubroSlug }, { id: filters.rubroSlug }],
+        },
+      };
+    }
   }
 
   if (filters.subrubroSlug && filters.subrubroSlug !== "todos") {
@@ -131,17 +143,36 @@ function buildPublicWhere(filters: BackendCatalogFilters): Prisma.ProductWhereIn
     };
   }
 
+  if (filters.destacados) {
+    where.isFeatured = true;
+  }
+
+  if (filters.soloOfertas) {
+    const productIds = activeDiscounts
+      .filter((d) => d.targetType === "PRODUCT")
+      .map((d) => d.targetId);
+    const categoryIds = activeDiscounts
+      .filter((d) => d.targetType === "CATEGORY")
+      .map((d) => d.targetId);
+    const offerOr: Prisma.ProductWhereInput[] = [{ compareAtPrice: { gt: 0 } }];
+    if (productIds.length > 0) offerOr.push({ id: { in: productIds } });
+    if (categoryIds.length > 0) offerOr.push({ categoryId: { in: categoryIds } });
+    andClauses.push({ OR: offerOr });
+  }
+
   if (filters.q && filters.q.trim() !== "") {
     const term = filters.q.trim();
-    where.OR = [
-      { name: { contains: term, mode: "insensitive" } },
-      { erpName: { contains: term, mode: "insensitive" } },
-      { description: { contains: term, mode: "insensitive" } },
-      { sku: { contains: term, mode: "insensitive" } },
-      { brand: { is: { name: { contains: term, mode: "insensitive" } } } },
-      { category: { is: { name: { contains: term, mode: "insensitive" } } } },
-      { subCategory: { is: { name: { contains: term, mode: "insensitive" } } } },
-    ];
+    andClauses.push({
+      OR: [
+        { name: { contains: term, mode: "insensitive" } },
+        { erpName: { contains: term, mode: "insensitive" } },
+        { description: { contains: term, mode: "insensitive" } },
+        { sku: { contains: term, mode: "insensitive" } },
+        { brand: { is: { name: { contains: term, mode: "insensitive" } } } },
+        { category: { is: { name: { contains: term, mode: "insensitive" } } } },
+        { subCategory: { is: { name: { contains: term, mode: "insensitive" } } } },
+      ],
+    });
   }
 
   if (filters.marcas && filters.marcas.length > 0) {
@@ -150,6 +181,10 @@ function buildPublicWhere(filters: BackendCatalogFilters): Prisma.ProductWhereIn
         OR: [{ name: { in: filters.marcas } }, { slug: { in: filters.marcas } }],
       },
     };
+  }
+
+  if (andClauses.length > 0) {
+    where.AND = andClauses;
   }
 
   return where;
@@ -181,64 +216,88 @@ export async function getBackendCatalog(
   filters: BackendCatalogFilters = {},
 ): Promise<BackendCatalogResponse> {
   const pagina = Math.max(1, Math.floor(filters.pagina || 1));
-  const limite = Math.min(MAX_PAGE_LIMIT, Math.max(1, Math.floor(filters.limite || 12)));
+  const limite = Math.min(MAX_PAGE_LIMIT, Math.max(1, Math.floor(filters.limite || 48)));
   const skip = (pagina - 1) * limite;
 
-  const baseContextWhere = buildPublicWhere({
-    rubroSlug: filters.rubroSlug,
-    subrubroSlug: filters.subrubroSlug,
-    q: filters.q,
-  });
-  const fullWhere = buildPublicWhere(filters);
+  const activeDiscounts = await getActiveDiscounts();
 
-  const [total, products, priceBounds, brandRows, categories, reservedMap, activeDiscounts] =
-    await Promise.all([
-      prisma.product.count({ where: fullWhere }),
-      prisma.product.findMany({
-        where: fullWhere,
-        include: PRODUCT_PUBLIC_INCLUDE,
-        orderBy: resolveOrderBy(filters.orden),
-        skip,
-        take: limite,
-      }),
-      prisma.product.aggregate({
-        where: baseContextWhere,
-        _min: { price: true },
-        _max: { price: true },
-      }),
-      prisma.brand.findMany({
-        where: {
-          isActive: true,
-          products: { some: baseContextWhere },
-        },
-        select: { name: true },
-        orderBy: { name: "asc" },
-      }),
-      prisma.category.findMany({
-        where: { isActive: true },
-        orderBy: [{ order: "asc" }, { name: "asc" }],
-        include: {
-          _count: {
-            select: {
-              products: { where: { erpActive: true, isActive: true, price: { gt: 0 } } },
-            },
+  const baseContextWhere = buildPublicWhere(
+    {
+      rubroSlug: filters.rubroSlug,
+      subrubroSlug: filters.subrubroSlug,
+      q: filters.q,
+      destacados: filters.destacados,
+      soloOfertas: filters.soloOfertas,
+    },
+    activeDiscounts,
+  );
+  const fullWhere = buildPublicWhere(filters, activeDiscounts);
+  const offersCheckWhere = buildPublicWhere({ soloOfertas: true }, activeDiscounts);
+
+  const [
+    total,
+    products,
+    priceBounds,
+    brandRows,
+    categories,
+    reservedMap,
+    uncategorizedCount,
+    offersCount,
+  ] = await Promise.all([
+    prisma.product.count({ where: fullWhere }),
+    prisma.product.findMany({
+      where: fullWhere,
+      include: PRODUCT_PUBLIC_INCLUDE,
+      orderBy: resolveOrderBy(filters.orden),
+      skip,
+      take: limite,
+    }),
+    prisma.product.aggregate({
+      where: baseContextWhere,
+      _min: { price: true },
+      _max: { price: true },
+    }),
+    prisma.brand.findMany({
+      where: {
+        isActive: true,
+        products: { some: baseContextWhere },
+      },
+      select: { name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.category.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+      include: {
+        _count: {
+          select: {
+            products: { where: { erpActive: true, isActive: true, price: { gt: 0 } } },
           },
-          subCategories: {
-            where: { isActive: true },
-            orderBy: [{ order: "asc" }, { name: "asc" }],
-            include: {
-              _count: {
-                select: {
-                  products: { where: { erpActive: true, isActive: true, price: { gt: 0 } } },
-                },
+        },
+        subCategories: {
+          where: { isActive: true },
+          orderBy: { name: "asc" },
+          include: {
+            _count: {
+              select: {
+                products: { where: { erpActive: true, isActive: true, price: { gt: 0 } } },
               },
             },
           },
         },
-      }),
-      getPendingReservedStockMap(),
-      getActiveDiscounts(),
-    ]);
+      },
+    }),
+    getPendingReservedStockMap(),
+    prisma.product.count({
+      where: {
+        erpActive: true,
+        isActive: true,
+        price: { gt: 0 },
+        OR: [{ categoryId: null }, { category: { is: { isActive: false } } }],
+      },
+    }),
+    prisma.product.count({ where: offersCheckWhere }),
+  ]);
 
   const rubros: BackendRubro[] = categories.map((cat) => ({
     id: cat.id,
@@ -281,6 +340,8 @@ export async function getBackendCatalog(
     marcasDisponibles: brandRows.map((b) => b.name),
     precioMinimo: priceBounds._min.price ?? 0,
     precioMaximo: priceBounds._max.price ?? 0,
+    tieneOfertas: offersCount > 0,
+    tieneOtros: uncategorizedCount > 0,
     ordenesDisponibles,
   };
 }

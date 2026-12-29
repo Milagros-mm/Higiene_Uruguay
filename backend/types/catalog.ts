@@ -69,6 +69,7 @@ export interface BackendProduct {
   // Stock e imágenes
   enStock: boolean;
   stockCantidad?: number;
+  esSuelto?: boolean;
   imagenes: string[];
   imagenEsIlustrativa?: boolean;
 
@@ -89,6 +90,8 @@ export interface BackendCatalogFilters {
   precioMin?: number;
   precioMax?: number;
   q?: string;
+  destacados?: boolean;
+  soloOfertas?: boolean;
   orden?:
     | "precio_asc"
     | "precio_desc"
@@ -112,6 +115,8 @@ export interface BackendCatalogResponse {
   marcasDisponibles: string[];
   precioMinimo: number;
   precioMaximo: number;
+  tieneOfertas?: boolean;
+  tieneOtros?: boolean;
   ordenesDisponibles: Array<{
     clave: string;
     etiqueta: string;

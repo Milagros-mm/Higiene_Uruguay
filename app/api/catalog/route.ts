@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/backend/db/prisma";
 import {
   computeVisualStock,
@@ -16,9 +16,14 @@ const PUBLIC_CACHE_HEADERS = {
  * Strictly returns active public items and computes visual stock availability
  * against pending orders without exposing internal admin fields.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const { searchParams } = new URL(request.url);
+    const metaOnly =
+      searchParams.get("metaOnly") === "1" || searchParams.get("metaOnly") === "true";
     const now = new Date();
+    const visibleProductFilter = { erpActive: true, isActive: true, price: { gt: 0 } };
+
     const [categories, subCategories, brands, products, discounts, reservedMap] = await Promise.all(
       [
         prisma.category.findMany({
@@ -31,7 +36,7 @@ export async function GET() {
             description: true,
             order: true,
             isActive: true,
-            _count: { select: { products: { where: { erpActive: true, isActive: true } } } },
+            _count: { select: { products: { where: visibleProductFilter } } },
           },
         }),
         prisma.subCategory.findMany({
@@ -45,7 +50,7 @@ export async function GET() {
             description: true,
             order: true,
             isActive: true,
-            _count: { select: { products: { where: { erpActive: true, isActive: true } } } },
+            _count: { select: { products: { where: visibleProductFilter } } },
           },
         }),
         prisma.brand.findMany({
@@ -57,44 +62,42 @@ export async function GET() {
             slug: true,
             logoUrl: true,
             isActive: true,
-            _count: { select: { products: { where: { erpActive: true, isActive: true } } } },
+            _count: { select: { products: { where: visibleProductFilter } } },
           },
         }),
-        prisma.product.findMany({
-          where: {
-            erpActive: true,
-            isActive: true,
-            price: { gt: 0 },
-          },
-          orderBy: [{ isFeatured: "desc" }, { name: "asc" }],
-          select: {
-            id: true,
-            sku: true,
-            barcode: true,
-            name: true,
-            slug: true,
-            description: true,
-            usageInstructions: true,
-            warnings: true,
-            suitableSurfaces: true,
-            unit: true,
-            price: true,
-            stock: true,
-            trackStock: true,
-            stockWithoutValidData: true,
-            isBulk: true,
-            isActive: true,
-            isFeatured: true,
-            categoryId: true,
-            subCategoryId: true,
-            brandId: true,
-            imageUrl: true,
-            images: {
-              orderBy: { order: "asc" },
-              select: { url: true },
-            },
-          },
-        }),
+        metaOnly
+          ? Promise.resolve([])
+          : prisma.product.findMany({
+              where: visibleProductFilter,
+              orderBy: [{ isFeatured: "desc" }, { name: "asc" }],
+              select: {
+                id: true,
+                sku: true,
+                barcode: true,
+                name: true,
+                slug: true,
+                description: true,
+                usageInstructions: true,
+                warnings: true,
+                suitableSurfaces: true,
+                unit: true,
+                price: true,
+                stock: true,
+                trackStock: true,
+                stockWithoutValidData: true,
+                isBulk: true,
+                isActive: true,
+                isFeatured: true,
+                categoryId: true,
+                subCategoryId: true,
+                brandId: true,
+                imageUrl: true,
+                images: {
+                  orderBy: { order: "asc" },
+                  select: { url: true },
+                },
+              },
+            }),
         prisma.discount.findMany({
           where: {
             isActive: true,
@@ -115,7 +118,7 @@ export async function GET() {
             isActive: true,
           },
         }),
-        getPendingReservedStockMap(),
+        metaOnly ? Promise.resolve(new Map<string, number>()) : getPendingReservedStockMap(),
       ],
     );
 

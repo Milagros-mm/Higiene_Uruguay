@@ -37,13 +37,18 @@ export async function GET(request: NextRequest) {
         ? Number(precioMaxRaw)
         : undefined;
     const q = searchParams.get("q") || undefined;
-    const orden = (searchParams.get("orden") as BackendCatalogFilters["orden"]) || undefined;
+    const destacados = searchParams.get("destacados") === "true";
+    const soloOfertas = searchParams.get("ofertas") === "true";
+    const ordenRaw = searchParams.get("orden") || undefined;
+    const orden = (
+      ordenRaw === "destacados" ? "destacado" : ordenRaw
+    ) as BackendCatalogFilters["orden"];
     const paginaRaw = Number(searchParams.get("pagina") || "1");
-    const limiteRaw = Number(searchParams.get("limite") || "12");
+    const limiteRaw = Number(searchParams.get("limite") || "48");
     const pagina = Number.isFinite(paginaRaw) ? Math.max(1, Math.floor(paginaRaw)) : 1;
     const limite = Number.isFinite(limiteRaw)
       ? Math.min(100, Math.max(1, Math.floor(limiteRaw)))
-      : 12;
+      : 48;
 
     const data = await getBackendCatalog({
       rubroSlug,
@@ -52,6 +57,8 @@ export async function GET(request: NextRequest) {
       precioMin,
       precioMax,
       q,
+      destacados,
+      soloOfertas,
       orden,
       pagina,
       limite,

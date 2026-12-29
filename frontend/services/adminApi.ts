@@ -435,7 +435,7 @@ function mapApiOrderToAdmin(order: ApiOrderItem): AdminOrder {
   };
 }
 
-export async function fetchPublicCatalogSnapshot(): Promise<{
+export async function fetchPublicCatalogSnapshot(metaOnly = false): Promise<{
   rubros: AdminRubro[];
   subrubros: AdminSubrubro[];
   marcas: AdminMarca[];
@@ -448,7 +448,7 @@ export async function fetchPublicCatalogSnapshot(): Promise<{
     brands: ApiBrandItem[];
     products: ApiProductItem[];
     discounts: ApiPublicDiscountItem[];
-  }>("/api/catalog");
+  }>(metaOnly ? "/api/catalog?metaOnly=1" : "/api/catalog");
 
   return {
     rubros: res.categories.map((c) => ({
@@ -901,6 +901,49 @@ export async function fetchAdminCustomersApi(): Promise<AdminCustomer[]> {
     cache: "no-store",
   });
   return Array.isArray(res.customers) ? res.customers : [];
+}
+
+export async function fetchAdminOrdersOnlyApi(): Promise<AdminOrder[]> {
+  const res = await fetchJson<{ orders: ApiOrderItem[] }>("/api/admin/orders", {
+    cache: "no-store",
+  });
+  return Array.isArray(res.orders) ? res.orders.map(mapApiOrderToAdmin) : [];
+}
+
+export interface AdminDashboardSummary {
+  products: {
+    total: number;
+    visible: number;
+    hidden: number;
+    bajaApollo: number;
+    ocultosManual: number;
+    sinPrecio: number;
+    outOfStock: number;
+    sinRubro: number;
+    sinFoto: number;
+  };
+  orders: {
+    pending: number;
+    recent: Array<{
+      createdAt: string;
+      total: number;
+      items: AdminOrderItem[];
+    }>;
+  };
+  lastSyncLog: AdminSyncLog | null;
+}
+
+export async function fetchAdminSummaryApi(): Promise<AdminDashboardSummary> {
+  const res = await fetchJson<{
+    products: AdminDashboardSummary["products"];
+    orders: AdminDashboardSummary["orders"];
+    lastSyncLog: ApiSyncLogItem | null;
+  }>("/api/admin/summary", { cache: "no-store" });
+  return {
+    products: res.products,
+    orders: res.orders,
+    lastSyncLog: res.lastSyncLog ? mapApiSyncLogToAdmin(res.lastSyncLog) : null,
+  };
 }
 
 export async function fetchMyOrdersApi(): Promise<AdminOrder[]> {

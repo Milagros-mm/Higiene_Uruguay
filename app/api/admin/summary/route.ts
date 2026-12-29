@@ -40,7 +40,6 @@ export async function GET() {
           erpActive: true,
           isActive: true,
           stock: { lte: 0 },
-          OR: [{ isBulk: false }, { trackStock: true }],
         },
       }),
       prisma.product.count({ where: { erpActive: true, isActive: true, categoryId: null } }),
@@ -52,10 +51,10 @@ export async function GET() {
           images: { none: {} },
         },
       }),
-      prisma.order.count({ where: { status: "PENDIENTE" } }),
+      prisma.order.count({ where: { status: { in: ["PENDIENTE", "Pendiente"] } } }),
       prisma.order.findMany({
         where: { createdAt: { gte: since90d }, status: { not: "Cancelado" } },
-        select: { createdAt: true, total: true },
+        select: { createdAt: true, total: true, items: true },
       }),
       prisma.syncLog.findFirst({ orderBy: { createdAt: "desc" } }),
     ]);
@@ -77,6 +76,7 @@ export async function GET() {
         recent: recentOrders.map((o) => ({
           createdAt: o.createdAt.toISOString(),
           total: o.total,
+          items: Array.isArray(o.items) ? o.items : [],
         })),
       },
       lastSyncLog,
